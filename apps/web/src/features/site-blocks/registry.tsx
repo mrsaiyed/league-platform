@@ -7,6 +7,7 @@ import type { Block, PageKey } from '@srleagues/contracts';
 import type { ReactNode } from 'react';
 import { AwardsBlock } from './awards/awards-block.tsx';
 import { BannerBlock } from './banner/banner-block.tsx';
+import { BracketBlock } from './bracket/bracket-block.tsx';
 import type {
   AwardsBlockData,
   HomeBlockData,
@@ -14,6 +15,7 @@ import type {
   TeamBlockData,
 } from './block-data.ts';
 import { CallBandBlock } from './call-band/call-band-block.tsx';
+import { ChampionCardBlock } from './champion-card/champion-card-block.tsx';
 import { HeadlineNumbersBlock } from './headline-numbers/headline-numbers-block.tsx';
 import { LeadersBlock } from './leaders/leaders-block.tsx';
 import { RecentResultsBlock } from './recent-results/recent-results-block.tsx';
@@ -22,6 +24,7 @@ import { StandingsBlock } from './standings/standings-block.tsx';
 import { TeamGamesBlock } from './team-games/team-games-block.tsx';
 import { TeamStatsBlock } from './team-stats/team-stats-block.tsx';
 import { TextBlock } from './text/text-block.tsx';
+import { TrophyBlock } from './trophy/trophy-block.tsx';
 import { UpcomingBlock } from './upcoming/upcoming-block.tsx';
 
 type DataOf = {
@@ -62,11 +65,16 @@ export const homeViews: ViewsOf<'home'> = {
     <StandingsBlock id={block.id} options={block.options} data={data} beside={place.beside} />
   ),
   leaders: (_, data, place) => <LeadersBlock data={data} paired={place.paired} />,
-  sponsors: (_, data) => <SponsorsBlock data={data} />,
+  sponsors: (block, data) => <SponsorsBlock options={block.options} data={data} />,
   'call-band': (_, data) => <CallBandBlock data={data} />,
   awards: (block, data) => (
     <AwardsBlock id={block.id} options={block.options} weeks={data.awardWeeks} titled />
   ),
+  'champion-card': (block, data) => (
+    <ChampionCardBlock options={block.options} champions={data.champions} />
+  ),
+  trophy: (block, data) => <TrophyBlock options={block.options} champions={data.champions} />,
+  bracket: (_, data) => <BracketBlock bracket={data.bracket} />,
   text: (block) => <TextBlock options={block.options} />,
 };
 
@@ -74,6 +82,10 @@ export const awardsViews: ViewsOf<'awards'> = {
   awards: (block, data) => (
     <AwardsBlock id={block.id} options={block.options} weeks={data.awardWeeks} titled={false} />
   ),
+  'champion-card': (block, data) => (
+    <ChampionCardBlock options={block.options} champions={data.champions} />
+  ),
+  trophy: (block, data) => <TrophyBlock options={block.options} champions={data.champions} />,
   text: (block) => <TextBlock options={block.options} />,
 };
 

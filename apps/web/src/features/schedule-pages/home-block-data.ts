@@ -4,10 +4,11 @@
 // wording, never league data (T-92). It is the home page's own: the blocks that draw it
 // (site-blocks) depend on this module, never the other way (no import cycle).
 import type { PageDocument } from '@srleagues/contracts';
-import type { PublicAwardWeek } from '@srleagues/core';
+import type { PublicAwardWeek, PublicBracket } from '@srleagues/core';
 import type { DesignDocument } from '@srleagues/site';
 import type { StatStrip, TableKey } from '@srleagues/ui';
 import type { ComponentProps, ReactNode } from 'react';
+import type { SeasonChampion } from '../awards-pages/index.ts';
 import type { SponsorList } from '../sponsors-pages/index.ts';
 import type { StandingsTableView } from '../stats-pages/index.ts';
 import type { HomeLeaders } from './home-leaders.tsx';
@@ -57,6 +58,13 @@ export type HomeBlockData = {
   readonly leadersWaitFor: number | null;
   readonly sponsors: ComponentProps<typeof SponsorList>['sponsors'];
   readonly awardWeeks: readonly PublicAwardWeek[];
+  /**
+   * The league's champions by season, newest first (step 2.307 part c); read only when the
+   * page drawn holds a champion card or a trophy, else empty.
+   */
+  readonly champions: readonly SeasonChampion[];
+  /** The season's playoff bracket; read only when the page drawn holds a bracket block. */
+  readonly bracket: PublicBracket | undefined;
   readonly hrefs: {
     readonly schedule: string;
     readonly standings: string;

@@ -50,6 +50,8 @@ const data: HomeBlockData = {
   leadersWaitFor: null,
   sponsors: [],
   awardWeeks: weeks,
+  champions: [],
+  bracket: undefined,
   hrefs: {
     schedule: '/harbor-city/schedule',
     standings: '/harbor-city/standings',
@@ -114,7 +116,10 @@ describe('HomeBlocks', () => {
 describe('AwardsBlocks and the awards block', () => {
   it("draws the default awards document as today's list, every week, with today's ids", () => {
     const drawn = renderToStaticMarkup(
-      createElement(AwardsBlocks, { page: defaultPages.awards, data: { awardWeeks: weeks } }),
+      createElement(AwardsBlocks, {
+        page: defaultPages.awards,
+        data: { awardWeeks: weeks, champions: [] },
+      }),
     );
     expect(drawn.startsWith('<div class="awards-weeks" data-awards="weeks">')).toBe(true);
     for (const name of ['Ana One', 'Ben Two', 'Cy Season']) expect(drawn).toContain(name);
@@ -140,7 +145,7 @@ describe('AwardsBlocks and the awards block', () => {
             { id: 'season', type: 'awards', options: { cadence: 'season', title: 'Season' } },
           ],
         },
-        data: { awardWeeks: weeks },
+        data: { awardWeeks: weeks, champions: [] },
       }),
     );
     expect(drawn).toContain('id="awards-week-1"');
@@ -157,7 +162,7 @@ describe('AwardsBlocks and the awards block', () => {
             { id: 'week', type: 'awards', options: { title: 'Again' } },
           ],
         },
-        data: { awardWeeks: weeks },
+        data: { awardWeeks: weeks, champions: [] },
       }),
     );
     const ids = [...drawn.matchAll(/ id="([^"]+)"/g)].map((match) => match[1]);

@@ -22,3 +22,4 @@ export {
   type GameView,
   type TeamLogoOf,
 } from './build-schedule.ts';
+export { PublicBracketSection } from './public-bracket.tsx';

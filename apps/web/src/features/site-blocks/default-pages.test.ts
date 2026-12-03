@@ -84,6 +84,8 @@ const base: HomeBlockData = {
   leadersWaitFor: 3,
   sponsors: [],
   awardWeeks: [],
+  champions: [],
+  bracket: undefined,
   hrefs: {
     schedule: '/harbor-city/schedule',
     standings: '/harbor-city/standings',

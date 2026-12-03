@@ -1,5 +1,5 @@
 // The latest results (step 2.307): as many as fit beside the standings by default, or the
-// number the admin chose. With no games at all, the season's empty panel stands in its place.
+// number the admin chose; each a card (today's) or a row (part c). With no games at all, the season's empty panel stands in its place.
 import type { BlockOptions } from '@srleagues/contracts';
 import { EmptyPanel, Section } from '@srleagues/ui';
 import { t } from '../../../server/messages.ts';
@@ -40,7 +40,7 @@ export function RecentResultsBlock({
           colors={data.colors}
           leagueId={data.leagueId}
           games={results}
-          layout="board"
+          layout={options.style === 'rows' ? 'rows' : 'board'}
           across={data.manyTables ? 'two' : 'one'}
         />
       )}

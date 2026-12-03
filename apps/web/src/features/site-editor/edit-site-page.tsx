@@ -14,7 +14,7 @@ import { loadLeaguePage } from '../../server/load-league-page.ts';
 import { t, type TextKey } from '../../server/messages.ts';
 import { shownHere } from '../../server/releases.ts';
 import { editSiteAction, publishSiteAction } from './actions.ts';
-import { draftPage, optionFields, typesOf } from './draft-edits.ts';
+import { draftPage, optionFields, typesOf, type ChoiceOption } from './draft-edits.ts';
 import { editSiteAddress, pageKeyOf } from './site-address.ts';
 
 /** One block of the mirror: the block, its place in the stack, and it drawn. */
@@ -27,13 +27,19 @@ export type Mirror = (
 ) => Promise<ReactNode>;
 
 /** The words of a list option's choices. */
-const choiceWords: Readonly<Record<'cadence' | 'layout', Readonly<Record<string, TextKey>>>> = {
+const choiceWords: Readonly<Record<ChoiceOption, Readonly<Record<string, TextKey>>>> = {
   cadence: {
     all: 'siteEditor.option.cadence.all',
     round: 'siteEditor.option.cadence.round',
     season: 'siteEditor.option.cadence.season',
   },
   layout: { compact: 'siteEditor.option.layout.compact', full: 'siteEditor.option.layout.full' },
+  style: {
+    'banner-wall': 'siteEditor.option.style.banner-wall',
+    cards: 'siteEditor.option.style.cards',
+    list: 'siteEditor.option.style.list',
+    rows: 'siteEditor.option.style.rows',
+  },
 };
 
 type Search = Readonly<Record<string, string | string[] | undefined>>;
