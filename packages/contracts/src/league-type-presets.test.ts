@@ -99,8 +99,9 @@ describe('league-type presets (S-228, T-814)', () => {
     ]);
     for (const key of presetDesignKeys)
       expect(parseDesignDocument(presetDesign(key)).ok).toBe(true);
-    // The association design is today's default until its own is made (part b).
-    expect(presetDesign('association')).toEqual(startingDesign(firstStartingDesign));
+    // The association design is a starting design of its own (part b, T-958), not crest's.
+    expect(presetDesign('association')).toEqual(startingDesign('association'));
+    expect(presetDesign('association')).not.toEqual(startingDesign(firstStartingDesign));
     expect(startingPageSets).toEqual(['recreational', 'association']);
   });
 });

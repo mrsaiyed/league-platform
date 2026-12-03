@@ -192,7 +192,7 @@ export function startingPagesOf(set: StartingPageSet): Partial<Record<PageKey, P
 }
 
 /** JSON with every object's keys in order: the database's jsonb keeps its own key order. */
-function keyedJson(value: unknown): string {
+export function keyedJson(value: unknown): string {
   return JSON.stringify(value, (_key, v: unknown) =>
     v !== null && typeof v === 'object' && !Array.isArray(v)
       ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))

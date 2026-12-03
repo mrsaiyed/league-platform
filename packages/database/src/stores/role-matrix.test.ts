@@ -151,6 +151,7 @@ import {
   publishSitePages,
   readSiteDraft,
   saveSitePages,
+  saveSiteDesignDraft,
   putBackDraftGame,
   putBackDraftRound,
   putBackOnRoster,
@@ -3610,6 +3611,23 @@ const rows: readonly Row[] = [
       };
     },
     run: (c, i) => saveSitePages(c, i, leaguesDeps),
+  },
+  // Step 2.311 (T-959): the draft design saved on its own, under Edit site's own save.
+  {
+    command: 'leagues.save_site_design_draft',
+    name: "save the site's draft design",
+    needs: 'site.edit',
+    prepare: async (league) => {
+      await withSite(league);
+      return {
+        input: {
+          startingDesign: 'association',
+          design: startingDesign('association'),
+          draftVersion: 1,
+        },
+      };
+    },
+    run: (c, i) => saveSiteDesignDraft(c, i, leaguesDeps),
   },
   {
     command: 'leagues.publish_site_pages',

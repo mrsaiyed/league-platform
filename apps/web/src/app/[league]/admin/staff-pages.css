@@ -1352,13 +1352,51 @@ fieldset:disabled .league-setup-choice {
   gap: var(--step-3);
   margin-block-start: var(--step-1);
 }
+/* A design drawn as a swatch card (step 2.311 part b): its page, a band in its main color, a
+   panel with two letters in its title face, and dots of its accent and highlight. The colors
+   come from the design's own checked values, set on the card as --swatch-* (setup-page.tsx). */
 .league-setup-look-picture {
   flex: none;
-  inline-size: 4rem;
-  block-size: 2.5rem;
-  border: 1px dashed var(--color-line);
+  display: flex;
+  flex-direction: column;
+  inline-size: 4.5rem;
+  block-size: 3rem;
+  overflow: hidden;
+  border: 1px solid var(--color-line);
   border-radius: var(--radius);
-  background: var(--color-background);
+  background: var(--swatch-background);
+}
+.league-setup-swatch-band {
+  flex: none;
+  block-size: 0.6rem;
+  background: var(--swatch-primary);
+}
+.league-setup-swatch-panel {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.2rem;
+  margin: 0.3rem;
+  padding-inline: 0.3rem;
+  border-radius: 2px;
+  background: var(--swatch-panel);
+  color: var(--swatch-text);
+  font-family: var(--swatch-heading);
+  font-size: 0.8rem;
+  font-weight: 700;
+  line-height: 1;
+}
+.league-setup-swatch-letters {
+  margin-inline-end: auto;
+}
+.league-setup-swatch-dot {
+  inline-size: 0.45rem;
+  block-size: 0.45rem;
+  border-radius: 50%;
+  background: var(--swatch-accent);
+}
+.league-setup-swatch-dot[data-dot='highlight'] {
+  background: var(--swatch-highlight);
 }
 /* "Starting settings": one white panel of rows, the name on the left, the value on the
    right and a chevron; each row is the link to where that setting is changed. */

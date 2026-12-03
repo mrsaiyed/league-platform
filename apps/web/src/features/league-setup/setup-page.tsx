@@ -30,18 +30,20 @@ import {
   isSportKey,
   leagueTypePreset,
   leagueTypes,
+  presetDesign,
   sportNameMax,
   sportOf,
   sports,
   withSportRules,
   type LeagueType,
+  type PresetDesignKey,
   type SeasonRules,
 } from '@srleagues/contracts';
-import { word } from '@srleagues/site';
+import { fontStacks, word } from '@srleagues/site';
 import { PageHead } from '@srleagues/ui';
 import { cookies } from 'next/headers';
 import { forbidden } from 'next/navigation';
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { commandContextOf } from '../../server/context.ts';
 import { webPorts } from '../../server/container.ts';
 import { loadLeaguePage } from '../../server/load-league-page.ts';
@@ -267,20 +269,50 @@ function KindChoices({
 }
 
 /**
- * A kind's starting design and pages (step 2.311, S-314): the design's name and a line of the
- * pages it starts, beside a plain box where the design's picture goes (part b).
+ * A kind's starting design and pages (step 2.311, S-314): a small drawn picture of the design,
+ * then its name and a line of the pages it starts.
  */
 function KindLook({ type }: { readonly type: LeagueType }) {
   const preset = leagueTypePreset(type);
   return (
     <span className="league-setup-look" data-setup-look={type} data-design={preset.startingDesign}>
-      <span className="league-setup-look-picture" aria-hidden="true" />
+      <DesignSwatch design={preset.startingDesign} />
       <small>
         {t('leagueSetup.look', {
           design: t(`leagueSetup.look.design.${preset.startingDesign}`),
           pages: t(`leagueSetup.look.pages.${preset.startingPages ?? 'none'}`),
         })}
       </small>
+    </span>
+  );
+}
+
+/**
+ * A design drawn as a swatch card (step 2.311 part b, T-960): its page, a band in its main
+ * color, a panel with two letters in its title face and text color, and dots of its accent and
+ * highlight. Only CSS from the design's own checked values (a color as #rrggbb, a face from
+ * the fixed list), so no image file and nothing a design could carry in. A picture only: the
+ * design's name is said in words beside it.
+ */
+function DesignSwatch({ design: key }: { readonly design: PresetDesignKey }) {
+  const design = presetDesign(key);
+  const look = {
+    '--swatch-background': design.colors.background,
+    '--swatch-panel': design.colors.panel,
+    '--swatch-text': design.colors.text,
+    '--swatch-primary': design.colors.primary,
+    '--swatch-accent': design.colors.accent,
+    '--swatch-highlight': design.colors.highlight ?? design.colors.accent,
+    '--swatch-heading': fontStacks[design.fonts.heading],
+  } as CSSProperties;
+  return (
+    <span className="league-setup-look-picture" aria-hidden="true" data-swatch={key} style={look}>
+      <span className="league-setup-swatch-band" />
+      <span className="league-setup-swatch-panel">
+        <span className="league-setup-swatch-letters">{t('leagueSetup.look.swatchLetters')}</span>
+        <span className="league-setup-swatch-dot" data-dot="accent" />
+        <span className="league-setup-swatch-dot" data-dot="highlight" />
+      </span>
     </span>
   );
 }
