@@ -4,6 +4,8 @@ Moved out of `STATUS.md` on 2026-11-22 so that the status stays short (USAGE.md,
 
 ## Entries
 
+- 2026-12-03 02:24 UTC — Step 2.309 landed (one GitHub pass, rule 17): the transfer and the practice start write Home and Awards in the old site's order into the league's draft (never published); a re-run writes only pages the draft does not hold (T-950); S-310, S-311 Decided for you.
+
 - 2026-12-03 01:42 UTC — Step 2.305 landed (2026-12-03, the twenty-third lead): season awards beside the weekly ones (the five come with a transfer and with a new league), given, changed and removed by hand in League settings → Awards, the champion card on the Awards page (team, roster, the league's word for captain); full names and the person picker only with people.read (an editor sees names as a visitor would); migration 0064. S-305, S-306, S-309, T-944. Opus review 1 High (editors saw children's full names) fixed, strongest-model look: closed; one GitHub pass after the captain's word was mended.
 
 - 2026-12-03 01:28 UTC — Step 2.308 landed (2026-12-03, the twenty-third lead): Admin → Edit site: a page picker, the page drawn from the draft with real data, Edit/Move/Hide/Remove and Add a block, Publish as the next site release; saves and publishes refused when someone else changed the page since it was read (T-949); a design publish keeps the pages; released from its first cut (S-307 revised by the lead at landing: the build releases a screen that has a route). T-946, T-947, S-307, S-308, T-949. Opus review 0 High, 1 Medium fixed; one GitHub pass after a test's timing, a test's type and the release rule were mended.

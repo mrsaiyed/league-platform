@@ -407,3 +407,5 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 - 2.307: one page that does not parse drops the league's good pages too (`database-league-sites.ts`); parse page by page, or record the whole-document fallback in T-937.
 
 - 2.307: `no-import-cycle.test.ts` misses `import('...')`, `import '...'` and imports through `server/` and `app/`.
+
+- 2.309: placeStartingPages compares pages with plain JSON.stringify; the database reorders keys, so a transfer re-run reports kept-yours instead of already (sort keys, as 2.311 does)
