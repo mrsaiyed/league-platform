@@ -4,6 +4,8 @@ Moved out of `STATUS.md` on 2026-11-22 so that the status stays short (USAGE.md,
 
 ## Entries
 
+- 2026-12-03 01:28 UTC — Step 2.308 landed (2026-12-03, the twenty-third lead): Admin → Edit site: a page picker, the page drawn from the draft with real data, Edit/Move/Hide/Remove and Add a block, Publish as the next site release; saves and publishes refused when someone else changed the page since it was read (T-949); a design publish keeps the pages; released from its first cut (S-307 revised by the lead at landing: the build releases a screen that has a route). T-946, T-947, S-307, S-308, T-949. Opus review 0 High, 1 Medium fixed; one GitHub pass after a test's timing, a test's type and the release rule were mended.
+
 - 2026-12-03 00:44 UTC — Step 2.303 landed with 2.302 and 2.304 (2026-12-03, the twenty-third lead): Regular/Playoffs/All on the statistics and team pages, the transfer's playoff weeks and bracket, the bracket on the admin and public schedule (S-303, T-943, T-938); migration 0063; totals checked per stage against the export, ruled forfeits in a playoff week kept off the standings; one GitHub pass after a privacy check was taught the stage word.
 
 - 2026-12-02 23:20 UTC — Step 2.286 landed with 2.287 and 2.288 (2026-12-02, the twenty-third lead): the transfer's close: ruled forfeits counted with their standings adjustments, the transfer record, restore and overturn guarded (T-939 to T-941, S-299, S-300, S-304, S-218 Change); migrations 0060 to 0062; Opus review 1 High fixed, strongest-model look 0 High, fix rounds 3 and 4; one GitHub pass.
