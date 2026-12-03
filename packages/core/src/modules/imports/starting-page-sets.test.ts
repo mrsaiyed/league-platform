@@ -26,7 +26,13 @@ describe("a kind's starting pages (step 2.311)", () => {
 
   it('the association starts with the schedule and the district standings first', () => {
     const home = startingPagesOf('association').home?.sections.filter((b) => b.hidden !== true);
-    expect(home?.map((b) => b.type)).toEqual(['banner', 'upcoming', 'standings', 'recent-results']);
+    expect(home?.map((b) => b.type)).toEqual([
+      'banner',
+      'upcoming',
+      'standings',
+      'bracket',
+      'recent-results',
+    ]);
     expect(home?.[2]?.options).toEqual({ layout: 'full' });
   });
 
@@ -35,12 +41,14 @@ describe("a kind's starting pages (step 2.311)", () => {
     expect(types(rec, 'home')).toEqual([
       'banner',
       'headline-numbers',
+      'champion-card',
       'recent-results',
       'standings',
+      'bracket',
       'awards',
       'awards',
     ]);
-    expect(types(rec, 'awards')).toEqual(['awards', 'awards']);
+    expect(types(rec, 'awards')).toEqual(['champion-card', 'awards', 'awards']);
     expect(placePresetPages(rec, 'recreational')).toBeUndefined();
     const school = placePresetPages(rec, 'association');
     expect(types(school, 'home')?.[1]).toBe('upcoming');

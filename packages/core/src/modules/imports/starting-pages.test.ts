@@ -45,8 +45,10 @@ describe('the starting pages (step 2.309)', () => {
     expect(pageOf(document, 'home').sections.map((s) => s.id)).toEqual([
       'banner',
       'numbers',
+      'champion',
       'results',
       'standings',
+      'bracket',
       'week-awards',
       'season-awards',
     ]);
@@ -56,6 +58,7 @@ describe('the starting pages (step 2.309)', () => {
       options: { badge: 'Season Two', line: 'سطر الموسم' },
     });
     expect(pages.awards.sections.map((s) => [s.type, s.options])).toEqual([
+      ['champion-card', {}],
       ['awards', { cadence: 'round' }],
       ['awards', { cadence: 'season' }],
     ]);
@@ -102,6 +105,20 @@ describe('the starting pages (step 2.309)', () => {
     const onlyStandings = { version: 1 as const, pages: { standings: { sections: [] } } };
     const partly = placeStartingPages(onlyStandings, starting);
     expect(partly.next?.pages).toEqual({ standings: { sections: [] }, ...starting });
+
+    // Read back from the database the keys come in jsonb's order: still the same page.
+    const reordered = JSON.parse(
+      JSON.stringify(starting.awards).replace(
+        /"id":("[^"]*"),"type":("[^"]*")/g,
+        '"type":$2,"id":$1',
+      ),
+    ) as typeof starting.awards;
+    expect(JSON.stringify(reordered)).not.toBe(JSON.stringify(starting.awards));
+    const reread = placeStartingPages(
+      { version: 1, pages: { ...starting, awards: reordered } },
+      starting,
+    );
+    expect(reread.outcomes.map((o) => o.outcome)).toEqual(['already', 'already']);
 
     // A stored draft that does not parse is never written over.
     const unreadable = placeStartingPages(undefined, starting);

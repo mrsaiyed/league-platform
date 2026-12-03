@@ -5,8 +5,9 @@
 // results, the standings compact, the latest week's awards, the season's awards; the
 // platform's other home blocks follow, hidden, for the owner to show in Edit site. Awards:
 // every week's awards, then the season's. Nothing here is one league's: what is the old
-// site's comes from the export's text (planSiteTexts' `banner`). The champion card and the
-// trophy join when their blocks exist (2.305, 2.310). Pure.
+// site's comes from the export's text (planSiteTexts' `banner`). The champion card (after the
+// number tiles; first on Awards) and the bracket (after the standings; it draws nothing
+// without one) joined in 2.313; the trophy joins with its 3D style (2.310). Pure.
 import {
   pageKeys,
   parsePagesDocument,
@@ -40,8 +41,10 @@ export function startingPages(
           },
         },
         { id: 'numbers', type: 'headline-numbers', options: {} },
+        { id: 'champion', type: 'champion-card', options: {} },
         { id: 'results', type: 'recent-results', options: {} },
         { id: 'standings', type: 'standings', options: { layout: 'compact' } },
+        { id: 'bracket', type: 'bracket', options: {} },
         { id: 'week-awards', type: 'awards', options: { cadence: 'round', latest: true } },
         { id: 'season-awards', type: 'awards', options: { cadence: 'season' } },
         { id: 'upcoming', type: 'upcoming', options: {}, hidden: true },
@@ -52,6 +55,7 @@ export function startingPages(
     },
     awards: {
       sections: [
+        { id: 'champion', type: 'champion-card', options: {} },
         { id: 'week-awards', type: 'awards', options: { cadence: 'round' } },
         { id: 'season-awards', type: 'awards', options: { cadence: 'season' } },
       ],
@@ -104,7 +108,7 @@ export function placeStartingPages(
       pages[page] = starting[page];
       changed = true;
       outcomes.push({ page, outcome: 'written' });
-    } else if (JSON.stringify(there) === JSON.stringify(starting[page])) {
+    } else if (samePage(there, starting[page])) {
       outcomes.push({ page, outcome: 'already' });
     } else outcomes.push({ page, outcome: 'kept-yours' });
   }
@@ -129,6 +133,7 @@ export function startingPagesOf(set: StartingPageSet): Partial<Record<PageKey, P
             { id: 'banner', type: 'banner', options: {} },
             { id: 'upcoming', type: 'upcoming', options: {} },
             { id: 'standings', type: 'standings', options: { layout: 'full' } },
+            { id: 'bracket', type: 'bracket', options: {} },
             { id: 'results', type: 'recent-results', options: {} },
             { id: 'numbers', type: 'headline-numbers', options: {}, hidden: true },
             { id: 'leaders', type: 'leaders', options: {}, hidden: true },
