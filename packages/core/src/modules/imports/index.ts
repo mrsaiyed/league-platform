@@ -233,11 +233,14 @@ export {
   type SiteTextPlan,
   type SiteTextUnusable,
 } from './plan-site-texts.ts';
+export { placeLeagueTypePages, type LeagueTypePagesOutcome } from './place-league-type-pages.ts';
 export {
   parsePagesDocumentOf,
+  placePresetPages,
   placeStartingPages,
   startingPageKeys,
   startingPages,
+  startingPagesOf,
   type StartingPageKey,
   type StartingPageOutcome,
 } from './starting-pages.ts';

@@ -13,6 +13,7 @@ import {
   leagueTypeChanges,
   listDivisions,
   makeSetupDivisions,
+  placeLeagueTypePages,
   previewSeasonRules,
   readLeagueSettings,
   readLeagueSetup,
@@ -365,6 +366,11 @@ export async function runSetupStep(
           return at('type', { ask: type, ...sportShown });
         }
         if (saved.ok && later) return at('type', { changed: type });
+        // Before the league is set up, its kind's starting pages go into the site's DRAFT
+        // (step 2.311, T-955): never published here, changed in Edit site, and replaced
+        // when another kind is chosen while the pages are still as a kind started them.
+        // Once set up, the draft is the owner's and choosing a kind leaves it alone.
+        if (saved.ok) await placeLeagueTypePages(context, type, deps);
       }
     } else if (later) {
       // A league already set up is never walked through the other screens again: each

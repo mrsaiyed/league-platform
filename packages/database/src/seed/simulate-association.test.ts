@@ -4,6 +4,7 @@
 // two programs, each with its districts and played rounds, under-18s with the school
 // preset's privacy, and every season passes the extended check; all of it under the stated
 // start limit. Faults planted afterwards fail the new checks by name.
+import { startingPagesOf } from '@srleagues/core';
 import { sports } from '@srleagues/contracts';
 import { PGlite } from '@electric-sql/pglite';
 import { describe, expect, it } from 'vitest';
@@ -198,6 +199,19 @@ describe('the extended check', () => {
     ]) {
       expect(privacy?.detail).toContain(said);
     }
+    // The association starts with its own pages in the draft (step 2.311): a draft holding
+    // the rec pages instead fails league-shape by name.
+    await pglite.query(
+      `update sites set pages_draft = jsonb_build_object('version', 1, 'pages', $2::jsonb)
+        where league_id = $1`,
+      [boys.leagueId, JSON.stringify(startingPagesOf('recreational'))],
+    );
+    const shape = (await checkSimulatedLeague(pglite, boys)).checks.find(
+      (c) => c.name === 'league-shape',
+    );
+    expect(shape?.detail).toContain(
+      "the site's draft does not hold the association starting pages",
+    );
     await pglite.close();
   }, 200_000);
 });
