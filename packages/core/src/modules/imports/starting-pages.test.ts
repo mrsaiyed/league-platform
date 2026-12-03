@@ -79,6 +79,42 @@ describe('the starting pages (step 2.309)', () => {
     });
   });
 
+  it('puts the old site’s saying in the banner, its English under it, by the first key that gives one (2.317, S-322)', () => {
+    const plan = planSiteTexts(
+      [
+        text('hero_badge', 'Season Two', 's2'),
+        text('season_tag', 'Nov 7 – Mar 6', 's2'),
+        text('tagline', 'A later key, not used', 's2'),
+        text('hero_line', 'أفضل الأعمال المختلقة', 's2'),
+        text('hero_line_en', '“The best made-up deeds.”', 's2'),
+      ],
+      seasons,
+    );
+    expect(plan.banner.map((b) => [b.field, b.key])).toEqual([
+      ['badge', 'hero_badge'],
+      ['line', 'season_tag'],
+      ['saying', 'hero_line'],
+      ['sayingEnglish', 'hero_line_en'],
+    ]);
+    expect(plan.left).toEqual([]);
+    expect(plan.notUsedRowIds).toHaveLength(1);
+    const pages = startingPages(plan.banner);
+    expect(parsePagesDocument({ version: 1, pages }).ok).toBe(true);
+    // The saying is the text under the title, its English the line under that.
+    expect(pages.home.sections[0]?.options).toEqual({
+      badge: 'Season Two',
+      text: 'أفضل الأعمال المختلقة',
+      line: '“The best made-up deeds.”',
+    });
+    // With no English, the season tag stays the line.
+    const noEnglish = plan.banner.filter((b) => b.field !== 'sayingEnglish');
+    expect(startingPages(noEnglish).home.sections[0]?.options).toEqual({
+      badge: 'Season Two',
+      text: 'أفضل الأعمال المختلقة',
+      line: 'Nov 7 – Mar 6',
+    });
+  });
+
   it('never places a badge too long for the banner, nor JSON: it is listed unusable', () => {
     const plan = planSiteTexts(
       [text('hero_badge', 'x'.repeat(81), 's2'), text('season_tag', '{"a":1}', 's2')],

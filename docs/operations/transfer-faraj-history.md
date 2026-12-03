@@ -199,6 +199,10 @@ Each is taken from the newest season that has one (the export's current season f
 
 Two more go on your starting Home page's banner (step 2.309): `hero_badge` becomes its badge and `season_tag` its second line, chosen the same way.
 
+The old site's saying (its Arabic line) and its English go on the banner too (step 2.317, S-322), when the export keeps them: the saying under the title, right to left, and its English on the line under it (then `season_tag` is not used). The transfer reads the saying from the first of `hero_arabic`, `hero_line`, `hero_quote`, `hero_tagline`, `arabic_line`, `tagline_ar`, `tagline` that has one, and its English from the first of `hero_arabic_en`, `hero_line_en`, `hero_quote_en`, `hero_tagline_en`, `arabic_line_en`, `tagline_en`, `hero_translation`. If your export keeps neither, type them into the banner in **Edit site**.
+
+A week whose awards the export holds but which has no games becomes a week of its own with no day (step 2.317, T-966), so its awards show under that week on Awards and as Home's latest week.
+
 ## Your starting pages
 
 The transfer lays out Home and Awards in the old site's order (step 2.309, 2.313): Home is the banner (the old site's badge and second line), the number tiles, the champion card, the latest results, the standings, the bracket, the latest week's awards, the season's awards and the trophy, with the platform's other home blocks after them, hidden; Awards is the champion card, every week's awards, then the season's. They go into your site's draft and, while nobody has published or changed your site's pages, are published too, so your Home looks like the old site without pressing anything once the league is published (T-956). Run the transfer again and a page you already have in your draft is left as it is, edited or not, and once you have published or changed a page the transfer never publishes again: change and publish them from Admin → **Edit site**. The report's part "Your site's starting pages" says what became of each.
