@@ -10,6 +10,8 @@ import {
 } from '@srleagues/contracts';
 import type { PublicBracket } from '@srleagues/core';
 import { startingDesign } from '@srleagues/site';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
@@ -414,5 +416,183 @@ describe('Edit site offers the new blocks and draws them in its mirror', () => {
     );
     expect(awardsMirror).toContain('data-trophy="banner-wall"');
     expect(awardsMirror).toContain('data-champion-plate=""');
+  });
+});
+
+// Step 2.316: the blocks drawn as the old site draws them (cards, not bare lists).
+describe('drawn as cards, not bare lists (step 2.316)', () => {
+  const blockPage = (sections: unknown[]) =>
+    parsed({ version: 1, pages: { home: pageWith(sections) } }).pages?.home ?? defaultPages.home;
+  const stylesheet = readFileSync(
+    fileURLToPath(new URL('../../app/[league]/league-site.css', import.meta.url)),
+    'utf8',
+  );
+  // Every rule of the site's stylesheet that names the selector (alone or in a group).
+  const rule = (selector: string) =>
+    stylesheet
+      .split('}')
+      .filter((body) =>
+        body
+          .split('{')[0]
+          ?.split(',')
+          .some((s) => s.trim() === selector),
+      )
+      .join('}');
+
+  it('the bracket: a game card per slot, both teams, the score once played, the winner marked', () => {
+    const played = {
+      view: {
+        layout: [
+          { round: 1, position: 1, gameId: 'g1', home: {}, away: {} },
+          { round: 1, position: 2, gameId: 'g2', home: {}, away: {} },
+          { round: 2, position: 1, gameId: 'g3', home: {}, away: {} },
+        ],
+        filled: [
+          { slotId: '1-1', home: 't1', away: 't4', winner: 't1' },
+          { slotId: '1-2', home: 't2', away: 't3', winner: 't3' },
+          { slotId: '2-1', home: 't1', away: 't3', winner: null },
+        ],
+        games: [
+          {
+            id: 'g1',
+            status: 'final',
+            homeTeamId: 't1',
+            awayTeamId: 't4',
+            homeScore: 62,
+            awayScore: 60,
+          },
+          {
+            id: 'g2',
+            status: 'final',
+            homeTeamId: 't2',
+            awayTeamId: 't3',
+            homeScore: 40,
+            awayScore: 44,
+          },
+          {
+            id: 'g3',
+            status: 'scheduled',
+            homeTeamId: 't1',
+            awayTeamId: 't3',
+            homeScore: null,
+            awayScore: null,
+          },
+        ],
+        waitingAfterReopen: [],
+      },
+      teams: [
+        { id: 't1', name: 'Harbor Hawks' },
+        { id: 't2', name: 'Bay Owls' },
+        { id: 't3', name: 'Dock Foxes' },
+        { id: 't4', name: 'Cape Gulls' },
+      ],
+    } as unknown as PublicBracket;
+    const drawn = home(blockPage([{ id: 'bracket', type: 'bracket', options: {} }]), {
+      bracket: played,
+    });
+    // Two columns: the semifinals, then the final they feed.
+    expect(drawn.match(/data-bracket-round="/g)).toHaveLength(2);
+    expect(drawn.match(/class="bracket-game"/g)).toHaveLength(3);
+    expect(drawn.match(/data-bracket-score=""/g)).toHaveLength(4);
+    expect(drawn).toMatch(
+      /data-bracket-side="home" data-won=""><span[^>]*>Harbor Hawks<\/span><span[^>]*>62</,
+    );
+    expect(drawn).toMatch(/<span[^>]*>Cape Gulls<\/span><span[^>]*>60</);
+    // The final is not played: its teams, no score, no winner.
+    const final = drawn.slice(drawn.indexOf('data-bracket-slot="2-1"'));
+    expect(final).not.toContain('data-bracket-score');
+    expect(final).not.toContain('data-won');
+    // Not a sentence: no "v" between the names.
+    expect(drawn).not.toContain(' v ');
+    expect(rule('.public-bracket')).toContain('display: grid');
+  });
+
+  it("the season's awards: a card per award, each with its mark, the champion's roster as a grid", () => {
+    const honours: SeasonHonour[] = [
+      {
+        typeName: 'Championship',
+        winners: [
+          {
+            kind: 'team',
+            text: 'Harbor Hawks',
+            roster: { shared: true, lines: [line('e1', 'captain', 'Ana Captain', '7')] },
+          },
+        ],
+      },
+      { typeName: 'Most Valuable Player', winners: [{ kind: 'person', text: 'Ben Player' }] },
+      { typeName: 'Scoring Leader', winners: [{ kind: 'person', text: 'Cy Owl' }] },
+      { typeName: 'Playoffs MVP', winners: [{ kind: 'not-shown' }] },
+      { typeName: 'Defensive Player of the Year', winners: [{ kind: 'person', text: 'Di Hawk' }] },
+      { typeName: 'Spirit Award', winners: [{ kind: 'person', text: 'Ed Gull' }] },
+    ];
+    const drawn = home(
+      blockPage([{ id: 'season-awards', type: 'awards', options: { cadence: 'season' } }]),
+      { honours },
+    );
+    const marks = [...drawn.matchAll(/data-award-card="([a-z]+)"/g)].map((m) => m[1]);
+    expect(marks).toEqual(['trophy', 'star', 'chart', 'ball', 'shield', 'medal']);
+    expect(drawn.match(/class="award-mark"/g)).toHaveLength(6);
+    expect(drawn).toContain('data-award-cards="season"');
+    expect(drawn).toContain('<ul class="champion-roster" data-champion-roster="grid">');
+    expect(drawn).toContain('Name not shown');
+    // The roster's list draws no bullets: a grid of names.
+    expect(rule('.champion-roster')).toContain('list-style: none');
+    expect(rule('.champion-roster')).toContain('display: grid');
+    expect(stylesheet).toMatch(
+      /\.award-cards,\n\.league-site \.awards-list \{\n {2}display: grid;/,
+    );
+  });
+
+  it("the champion card is a card with the trophy mark; the week's awards are cards with marks", () => {
+    const drawn = home(
+      blockPage([
+        { id: 'champion', type: 'champion-card', options: {} },
+        { id: 'week', type: 'awards', options: { cadence: 'round', latest: true } },
+      ]),
+      {
+        awardWeeks: [
+          {
+            roundNumber: 6,
+            roundLabel: null,
+            awards: [
+              { typeName: 'Character Award', winners: [{ kind: 'person', text: 'Fa Owl' }] },
+            ],
+          },
+        ],
+      },
+    );
+    const plate = drawn.slice(drawn.indexOf('data-champion-plate=""'));
+    expect(plate).toMatch(
+      /^data-champion-plate=""[^>]*><article class="award-card" data-award-card="trophy"><svg/,
+    );
+    expect(drawn).toMatch(
+      /<div class="awards-item award-card"><dt dir="auto"><svg class="award-mark" data-award-mark="medal"/,
+    );
+  });
+
+  it('the trophy hangs as banners: season and champion, no roster list', () => {
+    const drawn = home(
+      blockPage([{ id: 'trophy', type: 'trophy', options: { style: 'banner-wall' } }]),
+    );
+    expect(drawn.match(/<li class="trophy-banner"/g)).toHaveLength(2);
+    expect(drawn).toMatch(
+      /class="trophy-banner"[^>]*><svg class="award-mark" data-award-mark="trophy"/,
+    );
+    expect(drawn).not.toContain('champion-roster');
+    expect(drawn).toContain('Ana Captain');
+    expect(rule('.trophy-banner')).toContain('clip-path');
+  });
+
+  it('the banner names the reigning champions when the admin turns its plate on', () => {
+    const on = home(blockPage([{ id: 'banner', type: 'banner', options: { champion: true } }]));
+    expect(on).toMatch(
+      /data-reigning-champions=""><span[^>]*>Reigning champions<\/span> <span[^>]*>Harbor Hawks</,
+    );
+    const off = home(blockPage([{ id: 'banner', type: 'banner', options: {} }]));
+    expect(off).not.toContain('data-reigning-champions');
+    const none = home(blockPage([{ id: 'banner', type: 'banner', options: { champion: true } }]), {
+      champions: [],
+    });
+    expect(none).not.toContain('data-reigning-champions');
   });
 });

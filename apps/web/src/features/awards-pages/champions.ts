@@ -59,5 +59,11 @@ export function championShown(
 
 /** Whether a page holds a block drawn from the champions (hidden ones too: Edit site shows them). */
 export function pageHoldsChampions(page: PageDocument): boolean {
-  return page.sections.some((block) => block.type === 'champion-card' || block.type === 'trophy');
+  return page.sections.some(
+    (block) =>
+      block.type === 'champion-card' ||
+      block.type === 'trophy' ||
+      // The banner's "Reigning champions" plate (step 2.316).
+      (block.type === 'banner' && block.options.champion === true),
+  );
 }

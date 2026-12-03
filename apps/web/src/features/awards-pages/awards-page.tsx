@@ -6,6 +6,7 @@
 import { pageOf, type PageDocument } from '@srleagues/contracts';
 import { EmptyPanel, PageHead } from '@srleagues/ui';
 import type { PublicAwardWeek, PublicAwardWinner } from '@srleagues/core';
+import type { SeasonHonour } from '../../server/awards.ts';
 import { notFound } from 'next/navigation';
 import { webPorts } from '../../server/container.ts';
 import { seasonsOfLeague } from '../../server/league-seasons.ts';
@@ -13,7 +14,8 @@ import { leagueSites, siteOf } from '../../server/league-site.ts';
 import { loadLeaguePage } from '../../server/load-league-page.ts';
 import { t } from '../../server/messages.ts';
 import type { DrawPage } from '../schedule-pages/index.ts';
-import { pageShowsAwards } from './award-weeks-shown.ts';
+import { AwardMark, awardMarkOf } from './award-mark.tsx';
+import { pageHoldsSeasonAwards, pageShowsAwards } from './award-weeks-shown.ts';
 import { chooseSeason, firstValue, type SearchParams } from '../stats-pages/index.ts';
 import { championsOf, pageHoldsChampions, type SeasonChampion } from './champions.ts';
 import { SeasonAwards } from './season-awards.tsx';
@@ -60,8 +62,11 @@ export function AwardWeeks({
           </h2>
           <dl className="awards-list">
             {week.awards.map((award) => (
-              <div key={award.typeName} className="awards-item">
-                <dt dir="auto">{award.typeName}</dt>
+              <div key={award.typeName} className="awards-item award-card">
+                <dt dir="auto">
+                  <AwardMark kind={awardMarkOf(award.typeName, false)} />
+                  {award.typeName}
+                </dt>
                 {award.winners.map((winner, place) => (
                   <dd key={place} dir="auto" data-winner={winner.kind}>
                     {winnerText(winner)}
@@ -84,6 +89,11 @@ export type AwardsBlockData = {
    * page drawn holds a champion card or a trophy, else empty.
    */
   readonly champions: readonly SeasonChampion[];
+  /**
+   * The season's own awards (step 2.316), drawn as cards by an awards block of cadence
+   * season; none when the season has none.
+   */
+  readonly honours?: readonly SeasonHonour[];
 };
 
 export async function AwardsPage({
@@ -133,7 +143,11 @@ export async function AwardsPage({
     season === undefined || !pageHoldsChampions(document ?? page)
       ? []
       : await championsOf(addressee.id, seasons, awards.seasonHonoursOf);
-  const data: AwardsBlockData = { awardWeeks: weeks, champions };
+  // A page with an awards block of the season's own awards draws them where that block
+  // stands (step 2.316); any other page draws them under its blocks, as before.
+  const drawn = document ?? page;
+  const ownBlock = pageHoldsSeasonAwards(drawn);
+  const data: AwardsBlockData = { awardWeeks: weeks, champions, honours };
   const Area = mirrored ? 'div' : 'main';
   return (
     <Area>
@@ -158,7 +172,7 @@ export async function AwardsPage({
       ) : (
         <>
           {weeks.length === 0 ? (
-            champions.length === 0 ? null : (
+            champions.length === 0 && !ownBlock ? null : (
               draw(page, data)
             )
           ) : pageShowsAwards(page, weeks) ? (
@@ -172,7 +186,7 @@ export async function AwardsPage({
               {honours.length === 0 ? <EmptyPanel text={t('awards.empty')} /> : null}
             </>
           )}
-          {honours.length === 0 ? null : <SeasonAwards awards={honours} />}
+          {honours.length === 0 || ownBlock ? null : <SeasonAwards awards={honours} />}
         </>
       )}
     </Area>

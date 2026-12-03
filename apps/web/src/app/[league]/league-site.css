@@ -1083,3 +1083,169 @@ html {
   margin: 0;
   overflow-wrap: anywhere;
 }
+
+/* Awards, the champion, the bracket and the trophy drawn as cards (step 2.316): one card per
+   award with its mark and title, the champion's roster as a grid of names, a game card per
+   bracket slot with the round's columns side by side on a laptop, the trophy's banners. */
+.award-cards,
+.league-site .awards-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--step-3);
+  margin: 0;
+}
+@media (min-width: 48rem) {
+  .award-cards {
+    grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  }
+}
+.award-card,
+.bracket-game,
+.trophy-banner {
+  background: var(--color-panel);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-small);
+  padding: var(--step-4) var(--step-3);
+  text-align: center;
+}
+.award-cards > .award-card:has(.champion-card) {
+  grid-column: 1 / -1;
+}
+.award-mark {
+  inline-size: var(--step-6);
+  block-size: var(--step-6);
+  fill: none;
+  stroke: var(--color-pop);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.award-card-title,
+.league-site .awards-item dt,
+.trophy-banner-season {
+  margin: var(--step-2) 0;
+  font-family: var(--font-heading);
+  font-size: var(--text-14);
+  letter-spacing: var(--label-tracking);
+  text-transform: uppercase;
+  color: var(--color-pop);
+}
+.league-site .awards-item dt {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-block-start: 0;
+}
+.award-card-kicker,
+.award-card p,
+.league-site .awards-item dd {
+  margin: 0;
+}
+.champion-roster {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr));
+  gap: var(--step-1) var(--step-3);
+  margin: var(--step-2) 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-12);
+  color: var(--color-muted);
+}
+.champion-card-team,
+.trophy-banner-team {
+  font-family: var(--font-heading);
+  font-size: var(--text-18);
+}
+.banner-champions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--step-2);
+}
+.banner-champions-label {
+  font-size: var(--text-12);
+  letter-spacing: var(--label-tracking);
+  text-transform: uppercase;
+}
+.banner-champions-plate {
+  padding: var(--step-1) var(--step-3);
+  border: 1px solid var(--color-pop);
+  border-radius: var(--radius-small);
+  font-family: var(--font-heading);
+}
+.public-bracket {
+  display: grid;
+  gap: var(--step-5);
+}
+.bracket-round {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-around;
+  gap: var(--step-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bracket-round + .bracket-round::before {
+  content: '';
+  align-self: center;
+  block-size: var(--step-5);
+  border-inline-start: 2px solid var(--color-line-strong);
+  margin-block-start: calc(-1 * var(--step-5));
+}
+@media (min-width: 48rem) {
+  .public-bracket {
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+  }
+  .bracket-round + .bracket-round::before {
+    display: none;
+  }
+}
+.bracket-game-name {
+  margin: 0 0 var(--step-2);
+  font-size: var(--text-12);
+  letter-spacing: var(--label-tracking);
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+.bracket-side {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--step-3);
+  margin: 0;
+  padding-block: var(--step-1);
+  text-align: start;
+}
+.bracket-side[data-won] {
+  font-weight: 700;
+  color: var(--color-pop);
+}
+.bracket-score {
+  font-variant-numeric: tabular-nums;
+}
+.bracket-game-winner {
+  margin: var(--step-2) 0 0;
+  font-size: var(--text-12);
+  text-transform: uppercase;
+  color: var(--color-accent-text);
+}
+.league-site .trophy-wall {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  gap: var(--step-5) var(--step-3);
+  padding: var(--step-3) 0 0;
+  list-style: none;
+  border-block-start: 3px solid var(--color-pop);
+}
+.trophy-banner {
+  position: relative;
+  padding-block-end: var(--step-7);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - var(--step-5)), 0 100%);
+}
+.trophy-banner p {
+  margin: 0;
+}
+.league-site .awards-week + .awards-week {
+  margin-block-start: var(--step-6);
+}

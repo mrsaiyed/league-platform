@@ -25,8 +25,10 @@ import {
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const sharp = createRequire(path.resolve('package.json'))('sharp');
-const clone = path.resolve(process.argv[2] ?? '');
-if (!fs.existsSync(path.join(clone, 'index.html'))) {
+// `--ours` takes our pictures only (step 2.316), leaving the old site's as they are.
+const oursOnly = process.argv.includes('--ours');
+const clone = path.resolve(oursOnly ? '.' : (process.argv[2] ?? ''));
+if (!oursOnly && !fs.existsSync(path.join(clone, 'index.html'))) {
   console.error('Give the folder of the old site’s clone.');
   process.exit(1);
 }
@@ -429,8 +431,31 @@ try {
     fs.writeFileSync(file, small);
     shots.push(file);
   };
+  // Ours, the same pages; Home whole (its season awards and trophy come last, step 2.316).
+  const takeOurs = async (label, viewport, cap) => {
+    const ourContext = await browser.newContext({ viewport, storageState: owner });
+    const ours = await ourContext.newPage();
+    ours.setDefaultTimeout(30_000);
+    const pages = oursOnly ? ['home', 'awards'] : ['home', 'standings', 'awards', 'team'];
+    for (const page of pages) {
+      if (page === 'team') {
+        await ours.goto(`${origin}/${slug}/teams`);
+        const href = await ours
+          .locator(`main a[href^="/${slug}/teams/"]`)
+          .first()
+          .getAttribute('href');
+        await ours.goto(`${origin}${href}`);
+      } else {
+        await ours.goto(`${origin}/${slug}${page === 'home' ? '' : `/${page}`}`);
+      }
+      await take(ours, `ours-${page}-${label}`, page === 'home' ? cap * 2 : cap, viewport.width);
+    }
+    await ourContext.close();
+  };
   for (const [label, viewport, cap] of sizes) {
     // The old site: each page by its own menu address; a team's page is its roster, opened.
+    if (oursOnly) await takeOurs(label, viewport, cap);
+    if (oursOnly) continue;
     const oldContext = await browser.newContext({ viewport });
     const old = await oldContext.newPage();
     old.setDefaultTimeout(30_000);
@@ -455,24 +480,7 @@ try {
       }
     }
     await oldContext.close();
-    // Ours, the same pages.
-    const ourContext = await browser.newContext({ viewport, storageState: owner });
-    const ours = await ourContext.newPage();
-    ours.setDefaultTimeout(30_000);
-    for (const page of ['home', 'standings', 'awards', 'team']) {
-      if (page === 'team') {
-        await ours.goto(`${origin}/${slug}/teams`);
-        const href = await ours
-          .locator(`main a[href^="/${slug}/teams/"]`)
-          .first()
-          .getAttribute('href');
-        await ours.goto(`${origin}${href}`);
-      } else {
-        await ours.goto(`${origin}/${slug}${page === 'home' ? '' : `/${page}`}`);
-      }
-      await take(ours, `ours-${page}-${label}`, cap, viewport.width);
-    }
-    await ourContext.close();
+    await takeOurs(label, viewport, cap);
   }
 } finally {
   await browser?.close();

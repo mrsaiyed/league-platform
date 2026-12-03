@@ -1,12 +1,12 @@
 // The trophy (step 2.307 part c, C-5, P5 §6): the league's champions by season, newest
-// first, as a simple list (season, team, captain) or a wall of banners (each the champion's
-// plate). The 3D style is step 2.310 (refused until then, T-91). Names come already shown or
+// first, as a simple list (season, team, captain) or a wall of banners: since 2.316 each a
+// banner hanging from a rod, as the old site's champions hung (the trophy mark, the season,
+// the champion, its captain), the layout in the league's stylesheet. The 3D style is step 2.310 (refused until then, T-91). Names come already shown or
 // not by the league's rules (T-81); nothing is drawn while the league has no champion.
 import type { BlockOptions } from '@srleagues/contracts';
 import { Section } from '@srleagues/ui';
-import type { CSSProperties } from 'react';
 import { t } from '../../../server/messages.ts';
-import { ChampionCard, type SeasonChampion } from '../../awards-pages/index.ts';
+import { AwardMark, type SeasonChampion } from '../../awards-pages/index.ts';
 
 /** The champion's captain as the plate names them, or null when the roster is not shared. */
 function captainOf(champion: SeasonChampion): string | null {
@@ -15,16 +15,6 @@ function captainOf(champion: SeasonChampion): string | null {
   if (line === undefined) return null;
   return line.name.shown ? line.name.text : t('awards.notShown');
 }
-
-// The wall's own layout, in the block (no league-wide stylesheet grows for a page that
-// draws no trophy): banners side by side, as many as fit, each at least a phone's half.
-const wall: CSSProperties = {
-  display: 'grid',
-  gridTemplateColumns: 'repeat(auto-fill, minmax(11rem, 1fr))',
-  gap: '1rem',
-  listStyle: 'none',
-  padding: 0,
-};
 
 export function TrophyBlock({
   options,
@@ -38,19 +28,32 @@ export function TrophyBlock({
   if (options.style === 'banner-wall') {
     return (
       <Section title={title}>
-        <ul className="trophy-wall" data-trophy="banner-wall" style={wall}>
-          {champions.map((champion) => (
-            <li
-              key={champion.seasonSlug}
-              className="trophy-banner"
-              data-season={champion.seasonSlug}
-            >
-              <p className="trophy-banner-season" dir="auto">
-                {champion.seasonName}
-              </p>
-              <ChampionCard winner={champion.team} />
-            </li>
-          ))}
+        <ul className="trophy-wall" data-trophy="banner-wall">
+          {champions.map((champion) => {
+            const captain = captainOf(champion);
+            return (
+              <li
+                key={champion.seasonSlug}
+                className="trophy-banner"
+                data-season={champion.seasonSlug}
+              >
+                <AwardMark kind="trophy" />
+                <p className="trophy-banner-season" dir="auto">
+                  {champion.seasonName}
+                </p>
+                <p className="trophy-banner-team" dir="auto" data-winner="team">
+                  {champion.team.text}
+                </p>
+                {!champion.team.roster.shared ? (
+                  <p data-champion-roster="not-shared">{t('awards.rosterNotShared')}</p>
+                ) : captain === null ? null : (
+                  <p className="trophy-banner-captain" dir="auto" data-captain="">
+                    {captain} {t('awards.captain')}
+                  </p>
+                )}
+              </li>
+            );
+          })}
         </ul>
       </Section>
     );

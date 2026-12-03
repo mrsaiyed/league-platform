@@ -34,6 +34,14 @@ tiles (different ones), recent results as single cards, standings, stat leaders,
 **The gap:** not Faraj's colors or fonts; no Arabic line, no champions plate or strip, no bracket,
 no season awards, no trophy; our numbers count the playoff games (15 + 3).
 
+**Since step 2.316** our Home and Awards pictures are redrawn (`shoot.mjs --ours`, Home whole):
+the banner's "Reigning champions" plate, the champion as a card with a trophy mark and its roster as
+a grid of names, the bracket as game cards with scores and the winner marked, the week's awards
+and the season's awards as cards with marks, the trophy as hanging banners. Still not the same:
+the plate and the champion card name Practice Season 1's champion, because the two seasons come
+in without start dates and so sort by name; Playoffs MVP and Defensive Player of the Year are not
+brought (step 2.317).
+
 ## Standings
 
 | Phone (390)                       | Laptop (1280)                      |

@@ -81,6 +81,7 @@ export const enSiteEditor = {
   'siteEditor.option.cadence.all': 'Every award',
   'siteEditor.option.cadence.round': 'The weekly ones',
   'siteEditor.option.cadence.season': "The season's",
+  'siteEditor.option.champion': 'Show a “Reigning champions” plate naming the newest champion',
   'siteEditor.option.count': 'How many at most (empty: as today)',
   'siteEditor.option.headline': 'Title (empty: the league’s name)',
   'siteEditor.option.latest': 'Only the latest week',

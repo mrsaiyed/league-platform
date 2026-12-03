@@ -68,7 +68,13 @@ export const homeViews: ViewsOf<'home'> = {
   sponsors: (block, data) => <SponsorsBlock options={block.options} data={data} />,
   'call-band': (_, data) => <CallBandBlock data={data} />,
   awards: (block, data) => (
-    <AwardsBlock id={block.id} options={block.options} weeks={data.awardWeeks} titled />
+    <AwardsBlock
+      id={block.id}
+      options={block.options}
+      weeks={data.awardWeeks}
+      honours={data.honours}
+      titled
+    />
   ),
   'champion-card': (block, data) => (
     <ChampionCardBlock options={block.options} champions={data.champions} />
@@ -80,7 +86,13 @@ export const homeViews: ViewsOf<'home'> = {
 
 export const awardsViews: ViewsOf<'awards'> = {
   awards: (block, data) => (
-    <AwardsBlock id={block.id} options={block.options} weeks={data.awardWeeks} titled={false} />
+    <AwardsBlock
+      id={block.id}
+      options={block.options}
+      weeks={data.awardWeeks}
+      honours={data.honours}
+      titled={false}
+    />
   ),
   'champion-card': (block, data) => (
     <ChampionCardBlock options={block.options} champions={data.champions} />

@@ -9,6 +9,7 @@ import type { DesignDocument } from '@srleagues/site';
 import type { StatStrip, TableKey } from '@srleagues/ui';
 import type { ComponentProps, ReactNode } from 'react';
 import type { SeasonChampion } from '../awards-pages/index.ts';
+import type { SeasonHonour } from '../../server/awards.ts';
 import type { SponsorList } from '../sponsors-pages/index.ts';
 import type { StandingsTableView } from '../stats-pages/index.ts';
 import type { HomeLeaders } from './home-leaders.tsx';
@@ -63,6 +64,11 @@ export type HomeBlockData = {
    * page drawn holds a champion card or a trophy, else empty.
    */
   readonly champions: readonly SeasonChampion[];
+  /**
+   * The season's own awards (step 2.316), drawn as cards by an awards block of cadence
+   * season; read only when the page drawn holds one, else none.
+   */
+  readonly honours?: readonly SeasonHonour[];
   /** The season's playoff bracket; read only when the page drawn holds a bracket block. */
   readonly bracket: PublicBracket | undefined;
   readonly hrefs: {
