@@ -128,7 +128,6 @@ describe('transferIntoDraftLeague beside other leagues (T-65)', () => {
         line: 'A made-up line',
       });
       expect(draft?.pages['awards']?.sections.map((b) => b.id)).toEqual([
-        'champion',
         'week-awards',
         'season-awards',
       ]);

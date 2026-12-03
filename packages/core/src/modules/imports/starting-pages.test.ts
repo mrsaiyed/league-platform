@@ -66,7 +66,6 @@ describe('the starting pages (step 2.309)', () => {
       options: { badge: 'Season Two', line: 'سطر الموسم' },
     });
     expect(pages.awards.sections.map((s) => [s.type, s.options])).toEqual([
-      ['champion-card', {}],
       ['awards', { cadence: 'round' }],
       ['awards', { cadence: 'season' }],
     ]);

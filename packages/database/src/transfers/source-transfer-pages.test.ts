@@ -120,7 +120,7 @@ describe("the transfer leaves the old site's pages in the draft (step 2.309)", (
       'sponsors',
       'call',
     ]);
-    expect(idsOf(site.draft, 'awards')).toEqual(['champion', 'week-awards', 'season-awards']);
+    expect(idsOf(site.draft, 'awards')).toEqual(['week-awards', 'season-awards']);
     expect((site.draft as Doc).pages['home']?.sections[0]?.options).toEqual({
       badge: 'Made-up Season Two',
       line: 'A made-up season line',

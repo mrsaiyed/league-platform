@@ -51,7 +51,7 @@ describe("a kind's starting pages (step 2.311)", () => {
       'trophy',
       'sponsors',
     ]);
-    expect(types(rec, 'awards')).toEqual(['champion-card', 'awards', 'awards']);
+    expect(types(rec, 'awards')).toEqual(['awards', 'awards']);
     expect(placePresetPages(rec, 'recreational')).toBeUndefined();
     const school = placePresetPages(rec, 'association');
     expect(types(school, 'home')?.[1]).toBe('upcoming');
