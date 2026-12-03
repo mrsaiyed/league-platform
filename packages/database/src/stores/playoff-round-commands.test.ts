@@ -21,6 +21,7 @@ import { createDatabase } from '../db/create-database.ts';
 import type { DatabaseHandle } from '../db/database-handle.ts';
 import { withTransaction } from '../db/with-transaction.ts';
 import {
+  findPublicGameFacts,
   insertPublishedGames,
   listPlayoffRounds,
   moveGamesToStage,
@@ -30,6 +31,7 @@ import {
   freshSchema,
   newGame,
   newLeague,
+  newPerson,
   newProgram,
   newRound,
   newSeason,
@@ -37,6 +39,8 @@ import {
   newTeam,
 } from '../schema/schema.test-helper.ts';
 import { accessStore } from './access-store.ts';
+import { standingsReadStore } from './standings-read-store.ts';
+import { listPlayerGames } from '../queries/list-player-games.ts';
 import { activityLogStore } from './activity-log-store.ts';
 import { gamesStore } from './games-store.ts';
 import { liveGamesStore } from './live-games-store.ts';
@@ -366,5 +370,83 @@ describe('a round marked "Playoffs" (step 2.302)', () => {
       { roundId: s.week1, playoff: false, decided: 2 },
       { roundId: s.week2, playoff: true, decided: 2 },
     ]);
+  });
+
+  it("reads a season's statistics by stage: regular season and playoffs add up to all (step 2.303)", async () => {
+    const s = await season();
+    const player = await newPerson(pglite, s.l.leagueId);
+    // A line of team 1 in each decided game it played: week 1 (regular), week 2 (playoffs).
+    for (const [game, points] of [
+      [s.games[0], 11],
+      [s.games[2], 17],
+    ] as const) {
+      await pglite.query(
+        `insert into player_game_stats (league_id, game_id, team_id, person_id, played, stats)
+         values ($1, $2, $3, $4, true, $5)`,
+        [s.l.leagueId, game, s.teams[1], player, JSON.stringify({ points, fouls: 2 })],
+      );
+    }
+    const reason = 'Week 2 was the playoffs.';
+    const marked = await markPlayoffRound(
+      s.ctx,
+      { seasonId: s.seasonId, roundId: s.week2, playoff: true, reason },
+      deps,
+    );
+    expect(marked).toMatchObject({ ok: true });
+    const read = <T>(work: (store: ReturnType<typeof standingsReadStore>) => Promise<T>) =>
+      withTransaction(db, s.ctx, (scope) => work(standingsReadStore(scope)));
+    const totals = async (stage?: 'regular' | 'playoff') =>
+      Object.fromEntries(
+        (await read((store) => store.teamStatTotals(s.seasonId, stage))).map((row) => [
+          `${row.teamId === s.teams[1] ? 'team 1' : row.teamId}|${row.statKey}`,
+          [row.total, row.gamesRecorded],
+        ]),
+      );
+    const [regular, playoff, all] = [
+      await totals('regular'),
+      await totals('playoff'),
+      await totals(),
+    ];
+    // Points are the team's final scores (50 in week 1, 70 in week 2), fouls its lines.
+    expect(regular).toEqual({ 'team 1|fouls': [2, 1], 'team 1|points': [50, 1] });
+    expect(playoff).toEqual({ 'team 1|fouls': [2, 1], 'team 1|points': [70, 1] });
+    for (const key of Object.keys(all)) {
+      const [r, p, a] = [regular[key], playoff[key], all[key]];
+      expect((r?.[0] ?? 0) + (p?.[0] ?? 0), key).toBe(a?.[0]);
+      expect((r?.[1] ?? 0) + (p?.[1] ?? 0), key).toBe(a?.[1]);
+    }
+    // The games a player's totals are worked out from carry the mark, and so do their lines.
+    const decided = await read((store) => store.decidedGamesOf(s.seasonId, [player]));
+    expect(decided.map((g) => [g.gameId, g.playoff === true]).sort()).toEqual(
+      s.games
+        .slice(0, 4)
+        .map((id, n) => [id, n >= 2])
+        .sort(),
+    );
+    const lines = await withTransaction(db, s.ctx, (scope) => listPlayerGames(scope, player));
+    expect(lines.map((l) => [l.gameId, l.playoff === true])).toEqual([
+      [s.games[0], false],
+      [s.games[2], true],
+    ]);
+  });
+
+  it("a game's public facts say Playoffs for a game of a marked round only (step 2.303)", async () => {
+    const s = await season();
+    await pglite.query(`update seasons set status = 'active' where id = $1`, [s.seasonId]);
+    const playoffOf = (gameId: string | undefined) =>
+      withTransaction(
+        db,
+        s.ctx,
+        async (scope) => (await findPublicGameFacts(scope, s.seasonId, gameId ?? ''))?.playoff,
+      );
+    expect([await playoffOf(s.games[0]), await playoffOf(s.games[2])]).toEqual([false, false]);
+    const reason = 'Week 2 was the playoffs.';
+    const marked = await markPlayoffRound(
+      s.ctx,
+      { seasonId: s.seasonId, roundId: s.week2, playoff: true, reason },
+      deps,
+    );
+    expect(marked).toMatchObject({ ok: true });
+    expect([await playoffOf(s.games[0]), await playoffOf(s.games[2])]).toEqual([false, true]);
   });
 });

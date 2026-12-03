@@ -234,6 +234,7 @@ describe('source export reader (step 2.78)', () => {
       isCurrent: true,
       currentWeek: 1,
       totalWeeks: 3,
+      playoffWeeks: [],
     });
     expect(data?.conferences).toEqual([
       { seasonId: S1, name: 'North' },
@@ -610,6 +611,38 @@ describe('source export reader (step 2.78)', () => {
   it('writes nothing and keeps nothing: the same input reads the same twice', () => {
     const input = folder(madeUp());
     expect(readSourceExport(input)).toEqual(readSourceExport(input));
+  });
+  it("reads each season's playoff weeks from playoffs_by_week (step 2.302 part b)", () => {
+    const tables = madeUp();
+    tables['content_blocks'] = [
+      ...(tables['content_blocks'] ?? []),
+      { id: D(82), key: 'playoffs_by_week', value: '{"7":true,"6":true,"5":false}', season_id: S1 },
+      { id: D(83), key: 'playoffs_by_week', value: { 2: true }, season_id: S2 },
+      { id: D(84), key: 'playoffs_by_week', value: '{"3":true}', season_id: D(99) },
+    ];
+    const result = readSourceExport(folder(tables));
+    expect(result.data?.seasons.map((s) => [s.id, s.playoffWeeks])).toEqual([
+      [S1, [6, 7]],
+      [S2, [2]],
+    ]);
+    // Since step 2.286 content_blocks is brought (the old site's text), not waiting.
+    expect(result.waiting).toEqual([]);
+    expect(result.tables.find((t) => t.table === 'content_blocks')).toMatchObject({
+      how: 'brought',
+      read: tables['content_blocks'].length,
+    });
+    expect(messages(folder(tables))).toContain(
+      'note: content_blocks.json, row 4 marks playoff weeks for no season of the export, so no week of it was marked Playoffs.',
+    );
+    tables['content_blocks'] = [{ key: 'playoffs_by_week', value: 'week 7', season_id: S1 }];
+    const unread = readSourceExport(folder(tables));
+    expect(unread.data?.seasons.map((s) => s.playoffWeeks)).toEqual([[], []]);
+    expect(messages(folder(tables)).join('\n')).toContain('holds week 7; no week of its season');
+  });
+
+  it('marks no playoff week when the export has no playoffs_by_week', () => {
+    const data = readSourceExport(folder(madeUp())).data;
+    expect(data?.seasons.map((s) => s.playoffWeeks)).toEqual([[], []]);
   });
 
   describe('its own count of every table it was given (step 2.288)', () => {

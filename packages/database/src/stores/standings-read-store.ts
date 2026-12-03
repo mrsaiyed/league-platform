@@ -47,6 +47,7 @@ export function standingsReadStore(scope: LeagueScope): StandingsReadStore {
       ]);
       return games.map((game) => ({
         gameId: game.id,
+        ...(game.playoff === true ? { playoff: true as const } : {}),
         status: game.status,
         captureMode: game.captureMode,
         homeTeamId: game.homeTeamId,
@@ -62,9 +63,9 @@ export function standingsReadStore(scope: LeagueScope): StandingsReadStore {
         homeTeamId: game.homeTeamId,
         awayTeamId: game.awayTeamId,
       })),
-    teamStatTotals: (seasonId) => listTeamStatTotals(scope, seasonId),
-    teamTurnoverGames: (seasonId) => listTeamTurnoverGames(scope, seasonId),
-    sideAsTeamGames: (seasonId) => listSideAsTeamGames(scope, seasonId),
+    teamStatTotals: (seasonId, stage) => listTeamStatTotals(scope, seasonId, stage),
+    teamTurnoverGames: (seasonId, stage) => listTeamTurnoverGames(scope, seasonId, stage),
+    sideAsTeamGames: (seasonId, stage) => listSideAsTeamGames(scope, seasonId, stage),
     people: (personIds) => listPeopleForDisplay(scope, personIds),
     // Teams and when only: who recorded a flip, how and why stay with the admin's screen.
     coinFlips: async (seasonId) =>

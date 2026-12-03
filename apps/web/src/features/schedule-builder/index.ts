@@ -9,3 +9,5 @@ export {
   type NewDates,
 } from './new-date-form.tsx';
 export { newDateAnchor, waitingListAnchor } from './waiting-anchor.ts';
+// The bracket's slot names, shared with the public schedule's bracket (step 2.304 part b).
+export { slotName } from './bracket-words.ts';

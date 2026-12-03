@@ -264,6 +264,14 @@ const excused = new Map([
     'an SQL piece the people queries select, joined to their rows; their filters are checked',
     'minor-by-age-sql.ts',
   ),
+  ...wholeFiles(
+    "an SQL piece the statistics reads add to their games' where clause: the stage is found by the game's own league (step 2.303); their filters are checked",
+    'stage-filter.ts',
+  ),
+  ...wholeFiles(
+    "no query of its own: the public bracket is read by the bracket's and the season teams' queries, whose filters are checked (step 2.304 part b)",
+    'list-public-bracket.ts',
+  ),
   ...wholeFiles('reads no table: a savepoint around another write', 'in-savepoint.ts'),
   ...wholeFiles(
     "reads no table: a lock keyed by the scope's own league (step 2.132, T-563)",
@@ -420,8 +428,10 @@ const excused = new Map([
 // insert-old-site-plays.ts (a plain insert; old_site_plays_game refuses another league's
 // game, T-936): 157. Step 2.288 added insert-source-transfer-record.ts (a plain insert of
 // the scope's own league id, T-941): 158. Step 2.302 excused seven (the playoff stage's reads
-// and writes, T-938): 168.
-const mostExcused = 169;
+// and writes, T-938): 168. Step 2.303 excused one whole file (stage-filter.ts, a piece of the
+// statistics reads), and 2.304 part b one more (list-public-bracket.ts, no query of its own):
+// 168 after the merge with the transfer lane.
+const mostExcused = 168;
 
 /** Whole-file excuses: each file name with the one reason. */
 function wholeFiles(reason, ...files) {

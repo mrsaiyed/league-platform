@@ -22,6 +22,8 @@ export const noticeScreens = [
   'schedule',
   // A round of the schedule marked "Playoffs" or not (step 2.302): said at the round.
   'playoffs',
+  // A season's playoff bracket saved (step 2.304): said at the bracket.
+  'bracket',
   'people',
   'person',
   'divisions',

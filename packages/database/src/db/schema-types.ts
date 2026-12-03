@@ -64,6 +64,24 @@ export interface AwardsTable {
   updated_at: ColumnType<Date, Date | string | undefined, Date | string>;
 }
 
+export interface BracketSlotsTable {
+  id: Generated<string>;
+  league_id: string;
+  season_id: string;
+  round: number;
+  position: number;
+  home_kind: string;
+  home_team_id: string | null;
+  home_seed: number | null;
+  home_slot_id: string | null;
+  away_kind: string;
+  away_team_id: string | null;
+  away_seed: number | null;
+  away_slot_id: string | null;
+  game_id: string | null;
+  created_at: ColumnType<Date, Date | string | undefined, Date | string>;
+}
+
 export interface CommandReceiptsTable {
   id: Generated<string>;
   league_id: string;
@@ -700,6 +718,7 @@ export interface Database {
   activity_log: ActivityLogTable;
   award_types: AwardTypesTable;
   awards: AwardsTable;
+  bracket_slots: BracketSlotsTable;
   command_receipts: CommandReceiptsTable;
   courts: CourtsTable;
   divisions: DivisionsTable;

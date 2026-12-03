@@ -82,6 +82,7 @@ export function sampleExport(): SourceData {
         isCurrent: false,
         currentWeek: 2,
         totalWeeks: 2,
+        playoffWeeks: [],
       },
       {
         id: s2,
@@ -90,6 +91,7 @@ export function sampleExport(): SourceData {
         isCurrent: true,
         currentWeek: 1,
         totalWeeks: 2,
+        playoffWeeks: [],
       },
     ],
     conferences: [

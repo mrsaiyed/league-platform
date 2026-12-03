@@ -86,6 +86,7 @@ export function sampleExport(): SourceData {
         isCurrent: false,
         currentWeek: 2,
         totalWeeks: 2,
+        playoffWeeks: [],
       },
       {
         id: s2,
@@ -94,6 +95,7 @@ export function sampleExport(): SourceData {
         isCurrent: true,
         currentWeek: 1,
         totalWeeks: 2,
+        playoffWeeks: [],
       },
     ],
     conferences: [
@@ -344,6 +346,123 @@ export function sampleExportWithGaps(): SourceData {
       ...line(g5, 62, teamB, [[stat.pts, 12]]),
       ...line(g6, 61, teamA, [[stat.pts, 30]]),
       ...line(g6, 62, teamB, [[stat.pts, 28]]),
+    ],
+  };
+}
+
+/**
+ * The sample with a playoff week (step 2.302 part b): the first season's week 3 is marked
+ * playoffs, as the old site's `playoffs_by_week` does, and holds one played, scored game
+ * with lines, so its numbers count under "Playoffs" and "All" and not in the standings.
+ */
+export const playoffIds = { g9: D(91) };
+export function sampleExportWithPlayoffs(): SourceData {
+  const data = sampleExport();
+  const { s1, teamA, teamB } = ids;
+  const { g9 } = playoffIds;
+  return {
+    ...data,
+    seasons: data.seasons.map((s) => (s.id === s1 ? { ...s, playoffWeeks: [3] } : s)),
+    games: [
+      ...data.games,
+      {
+        id: g9,
+        seasonId: s1,
+        week: 3,
+        gameIndex: 1,
+        homeTeamId: teamA,
+        awayTeamId: teamB,
+        score: { home: 15, away: 11 },
+        final: true,
+        status: 'final',
+        scheduledAt: '2025-10-18T23:00:00Z',
+        forfeitTeamId: null,
+      },
+    ],
+    gameStats: [
+      ...data.gameStats,
+      ...line(g9, 61, teamA, [
+        [stat.pts, 9],
+        [stat.s3, 1],
+        [stat.s2, 3],
+        [stat.min, 18],
+      ]),
+      ...line(g9, 62, teamB, [
+        [stat.pts, 11],
+        [stat.s2, 4],
+        [stat.s1, 3],
+        [stat.fouls, 1],
+        [stat.min, 22],
+      ]),
+    ],
+  };
+}
+
+/**
+ * The sample with the old site's bracket (step 2.304 part b): the first season gains two
+ * teams, its week 6 is marked playoffs with one game (a play-in, which stays a week) and
+ * its week 7, the last marked, holds games 1 and 2 (the semifinals: Comets beat Meteors,
+ * Planets beat Rockets) and game 3 (the final: Planets beat Comets).
+ */
+export const bracketIds = {
+  teamC: D(15),
+  teamD: D(16),
+  playIn: D(95),
+  semi1: D(96),
+  semi2: D(97),
+  final: D(98),
+};
+export function sampleExportWithBracket(): SourceData {
+  const data = sampleExport();
+  const { s1, teamA, teamB } = ids;
+  const { teamC, teamD, playIn, semi1, semi2, final } = bracketIds;
+  const newTeam = (id: string, club: number, name: string, sortOrder: number) => ({
+    id,
+    seasonId: s1,
+    clubId: D(club),
+    name,
+    conference: 'North',
+    captain: null,
+    sortOrder,
+    logoUrl: null,
+    logoScale: null,
+  });
+  const game = (
+    id: string,
+    week: number,
+    gameIndex: number,
+    home: string,
+    away: string,
+    score: { home: number; away: number },
+    day: string,
+  ) => ({
+    id,
+    seasonId: s1,
+    week,
+    gameIndex,
+    homeTeamId: home,
+    awayTeamId: away,
+    score,
+    final: true,
+    status: 'final',
+    scheduledAt: `${day}T23:00:00Z`,
+    forfeitTeamId: null,
+  });
+  return {
+    ...data,
+    seasons: data.seasons.map((s) => (s.id === s1 ? { ...s, playoffWeeks: [6, 7] } : s)),
+    clubs: [...data.clubs, { id: D(23) }, { id: D(24) }],
+    teams: [
+      ...data.teams,
+      newTeam(teamC, 23, 'Made-up Planets', 3),
+      newTeam(teamD, 24, 'Made-up Meteors', 4),
+    ],
+    games: [
+      ...data.games,
+      game(playIn, 6, 1, teamC, teamD, { home: 20, away: 18 }, '2025-11-08'),
+      game(semi1, 7, 1, teamA, teamD, { home: 30, away: 21 }, '2025-11-15'),
+      game(semi2, 7, 2, teamB, teamC, { home: 19, away: 25 }, '2025-11-15'),
+      game(final, 7, 3, teamA, teamC, { home: 22, away: 27 }, '2025-11-15'),
     ],
   };
 }

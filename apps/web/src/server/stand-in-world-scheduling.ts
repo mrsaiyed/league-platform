@@ -51,6 +51,25 @@ export function worldSchedulingStore(s: LeagueWorld): SchedulingStore {
         c.name.trim().toLowerCase() === name.trim().toLowerCase(),
     );
   return {
+    listBracket: async (seasonId) => structuredClone([...(s.brackets?.[seasonId] ?? [])]),
+    replaceBracket: async (seasonId, slots) => {
+      s.brackets = { ...s.brackets, [seasonId]: structuredClone([...slots]) };
+    },
+    bracketGames: async (seasonId, gameIds) =>
+      s.games
+        .filter((g) => g.seasonId === seasonId && gameIds.includes(g.id) && !g.binned)
+        .map((g) => ({
+          id: g.id,
+          status: g.status,
+          homeTeamId: g.homeTeamId,
+          awayTeamId: g.awayTeamId,
+          homeScore: g.homeScore,
+          awayScore: g.awayScore,
+        })),
+    bracketSeeds: async (seasonId) =>
+      [...(s.standingsRows[seasonId] ?? [])]
+        .sort((a, b) => a.seed - b.seed || a.rank - b.rank || a.teamId.localeCompare(b.teamId))
+        .map((r) => r.teamId),
     findSeason: async (seasonId) => {
       const found = season(seasonId);
       return found === undefined ? undefined : { programId: found.programId };

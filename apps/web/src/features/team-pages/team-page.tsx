@@ -1,7 +1,15 @@
 import { pageOf, type PageDocument } from '@srleagues/contracts';
 import { leagueApiUrl, leagueUrl, publicViewer } from '@srleagues/core';
-import { teamTone } from '@srleagues/site';
-import { Emblem, EmptyPanel, NoValue, PageHead, Section } from '@srleagues/ui';
+import { displayLabels, teamTone } from '@srleagues/site';
+import {
+  Emblem,
+  EmptyPanel,
+  FilterToolbar,
+  NoValue,
+  OptionPicker,
+  PageHead,
+  Section,
+} from '@srleagues/ui';
 import { cookies } from 'next/headers';
 import type { ReactNode } from 'react';
 import { notFound, redirect } from 'next/navigation';
@@ -20,7 +28,15 @@ import {
   GameList,
   seasonClock,
 } from '../schedule-pages/index.ts';
-import { chooseSeason, firstValue, isPastSeason, type SearchParams } from '../stats-pages/index.ts';
+import {
+  chooseSeason,
+  firstValue,
+  isPastSeason,
+  parseStage,
+  stageOptions,
+  stageParam,
+  type SearchParams,
+} from '../stats-pages/index.ts';
 import {
   buildRoster,
   buildTeamGames,
@@ -206,6 +222,7 @@ export async function TeamPage({
   const asked = firstValue(search['season']);
   const season = chooseSeason(seasons, asked);
   if (season === undefined) return notFound();
+  const stage = parseStage(firstValue(search[stageParam]));
   // The team's record, its statistics and its roster with the league's name settings, as
   // one snapshot (T-81, record 070): one child is never shown two ways on one page.
   // A sport with no tracker shows no statistics (step 2.291): no player pages to link.
@@ -222,6 +239,7 @@ export async function TeamPage({
         leagueId: addressee.id,
         seasonId: season.id,
         teamId: head.teamId,
+        stage,
         ...(playerHref === undefined ? {} : { playerHref }),
       });
       const roster = await rosterOf(head.teamId, publicViewer(addressee.id));
@@ -422,6 +440,18 @@ export async function TeamPage({
             {/* A sport with no tracker keeps no statistics (step 2.291, S-293): no section. */}
             {season.finalScoreOnly === true ? null : (
               <Section title={t('team.stats')}>
+                <FilterToolbar label={displayLabels(t).filters}>
+                  <OptionPicker
+                    id="team-stage"
+                    name={stageParam}
+                    label={t('stats.showStage')}
+                    submitLabel={displayLabels(t).show}
+                    action={leagueUrl(addressee, 'team', { team: head.team.slug })}
+                    value={stage}
+                    options={stageOptions()}
+                    keep={seasonOption}
+                  />
+                </FilterToolbar>
                 {stats === undefined ? (
                   <EmptyPanel text={t('team.statsNone')} />
                 ) : (
@@ -431,6 +461,7 @@ export async function TeamPage({
                       page: 'team',
                       season: season.id,
                       team: head.teamId,
+                      stage,
                     })}
                   />
                 )}

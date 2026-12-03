@@ -56,6 +56,11 @@ export type PlannedSeason = {
    * change either in Season settings.
    */
   readonly current: boolean;
+  /**
+   * The weeks the old site marks playoffs (step 2.302 part b), smallest first: the run marks
+   * each such week's round "Playoffs", so its games are the season's playoff stage.
+   */
+  readonly playoffWeeks: readonly number[];
 };
 
 export type PlannedDivision = { readonly seasonSourceId: string; readonly name: string };
@@ -137,6 +142,8 @@ export type PlannedGame = {
   readonly label: string;
   /** The source's week: the game's round is that week's (step 2.273, sourceRoundLabel). */
   readonly week: number;
+  /** Its place in its week on the old site (1, 2, 3): the bracket's games are told by it. */
+  readonly gameIndex: number;
   readonly result: PlannedResult;
   /**
    * Present, and true, for a played, scored game the source gave no day (S-216): its day was
@@ -474,6 +481,7 @@ export function planSourceTransfer(
     slug: shortNameOf(s.slug),
     name: s.label.trim().slice(0, 120) || s.slug,
     current: s.id === currentId,
+    playoffWeeks: s.playoffWeeks,
   }));
   const seasonIndex = new Map(data.seasons.map((s, i) => [s.id, i]));
 
@@ -755,6 +763,7 @@ export function planSourceTransfer(
       time: at.time,
       label: gameLabel(game),
       week: game.week,
+      gameIndex: game.gameIndex,
       result: resultOf(game),
       ...(scoredWithoutDay(game) ? { dayNotRecorded: true as const } : {}),
     });
@@ -1182,6 +1191,38 @@ export async function sourceGameId(
  * games by week, so each week is a round of the season, "Week 3". The admin can rename it.
  */
 export const sourceRoundLabel = (week: number): string => `Week ${week}`;
+
+/**
+ * The old site's bracket (step 2.304 part b, S-303): in the last week it marks playoffs,
+ * the week's games 1 and 2 are the semifinals and game 3, when there is one, the final.
+ * An earlier marked week stays a week (a play-in). Undefined when that week has no games
+ * 1 and 2 (no bracket is laid out).
+ */
+export function sourceBracket(
+  season: Pick<PlannedSeason, 'sourceId' | 'playoffWeeks'>,
+  games: readonly PlannedGame[],
+):
+  | {
+      readonly semifinals: readonly [PlannedGame, PlannedGame];
+      readonly final: PlannedGame | undefined;
+    }
+  | undefined {
+  const week = season.playoffWeeks.at(-1);
+  if (week === undefined) return undefined;
+  const game = (index: number) =>
+    games.find(
+      (g) => g.seasonSourceId === season.sourceId && g.week === week && g.gameIndex === index,
+    );
+  const [first, second] = [game(1), game(2)];
+  if (first === undefined || second === undefined) return undefined;
+  return { semifinals: [first, second], final: game(3) };
+}
+
+/**
+ * The reason a transferred playoff week's decided games keep with their move to the playoff
+ * stage (step 2.302 part b, S-7): the old site marked the week so.
+ */
+export const sourcePlayoffReason = 'The old site marks this week as playoffs.';
 
 /**
  * What the transfer makes besides games, each with an id of its own kind (T-608); a round

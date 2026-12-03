@@ -5,6 +5,7 @@ import {
   leagueUrl,
   listVenues,
   openAdminAreas,
+  getBracket,
   previewSchedulePublish,
   type ScheduleGame,
   type ScheduleRound,
@@ -94,6 +95,7 @@ import {
   type PublishLine,
 } from './publish-summary.ts';
 import { PlayoffSwitch } from './playoff-switch.tsx';
+import { BracketPanel } from './bracket-panel.tsx';
 import { RoundFacts, RoundRemoval, roundIsEmpty } from './round-parts.tsx';
 import { ScheduleHeading } from './schedule-heading.tsx';
 import { seasonControls } from './season-controls.ts';
@@ -423,6 +425,17 @@ export async function ScheduleBuilderPage({
       />
     );
   };
+  // The season's playoff bracket (step 2.304): for whoever may publish, as the switch.
+  const bracket = basis.canPublish
+    ? await getBracket(context, { seasonId: season.id }, deps)
+    : undefined;
+  const playoffGames = grid.allGames
+    .filter((game) => playoffRounds.some((r) => r.playoff && r.roundId === game.roundId))
+    .map((game) => ({
+      id: game.id,
+      name: t('schedule.admin.gameVs', { away: game.awayName, home: game.homeName }),
+    }));
+  const bracketSaved = takeNotice(context, 'bracket', season.id) !== undefined;
   const preview =
     draft.draft === null
       ? undefined
@@ -795,6 +808,18 @@ export async function ScheduleBuilderPage({
         saved={savedAt({ round: null })}
         savedGame={savedGame}
       />
+      {bracket?.ok === true ? (
+        <BracketPanel
+          view={bracket.value}
+          teams={seasonTeams.filter((team) => !team.removed)}
+          games={playoffGames}
+          league={league}
+          seasonSlug={season.slug}
+          seasonId={season.id}
+          permalink={`${action}?season=${encodeURIComponent(season.slug)}#bracket`}
+          saved={bracketSaved}
+        />
+      ) : null}
     </main>
   );
 }

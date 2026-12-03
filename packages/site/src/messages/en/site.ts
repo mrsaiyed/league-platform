@@ -477,10 +477,16 @@ export const enSite = {
   'stats.recordedNotRanked_other':
     'A statistic recorded in fewer than {count} games is not ranked yet, so a column may be topped by a player on no leaders board.',
   'stats.showBy': 'Numbers shown',
+  // The games a statistics page counts (step 2.303, S-298).
+  'stats.showStage': 'Games counted',
   // Above the numbers a signed-in coach, captain or admin sees beyond the public's (step 2.46).
   'stats.staffNumbers.text':
     "The players' statistics of {teams} are shown only to the team's staff and the league's admins. Visitors see the team's totals only, so please keep these to yourself.",
   'stats.staffNumbers.title': 'Not public: shown to you as staff',
+  // The stage picker's choices (step 2.303, S-298).
+  'stats.stage.all': 'All',
+  'stats.stage.playoff': 'Playoffs',
+  'stats.stage.regular': 'Regular season',
   // With the tables, when a team's total is not its players' numbers added up (step 2.196).
   'stats.teamTotalsCountTeam':
     "A team's totals count what was charged to the team and the final scores as entered, so they can differ from what its players' statistics add up to.",

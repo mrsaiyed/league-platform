@@ -9,6 +9,7 @@ import { defaultSportKey, type LeagueWording } from '@srleagues/contracts';
 import type { LeagueTexts } from '@srleagues/core';
 import type { LeagueSiteTexts } from './league-site.ts';
 import {
+  inStage,
   leagueStatuses,
   rulesOfGame,
   levelDocument,
@@ -17,6 +18,7 @@ import {
   type DivisionsStore,
   type LeagueSetup,
   type LeaguesStore,
+  type PlayedStage,
   type SettingPlace,
   type StandingsReadStore,
   type StandingsStore,
@@ -270,9 +272,9 @@ export function worldStandingsRead(
     decidedGamesOf: async (seasonId, personIds) =>
       (await over()).decidedGamesOf(seasonId, personIds),
     decidedGames: async (seasonId) => (await over()).decidedGames(seasonId),
-    teamStatTotals: async (seasonId) => (await over()).teamStatTotals(seasonId),
-    teamTurnoverGames: async (seasonId) => (await over()).teamTurnoverGames(seasonId),
-    sideAsTeamGames: async (seasonId) => (await over()).sideAsTeamGames(seasonId),
+    teamStatTotals: async (seasonId, stage) => (await over()).teamStatTotals(seasonId, stage),
+    teamTurnoverGames: async (seasonId, stage) => (await over()).teamTurnoverGames(seasonId, stage),
+    sideAsTeamGames: async (seasonId, stage) => (await over()).sideAsTeamGames(seasonId, stage),
     people: async (personIds) => (await over()).people(personIds),
     coinFlips: async (seasonId) => (await over()).coinFlips(seasonId),
   };
@@ -281,9 +283,16 @@ export function worldStandingsRead(
 /** The same reads over one fixed state of a league's world; undefined is a league with none. */
 function standingsReadOver(s: ReadWorld | undefined, moment: Date): StandingsReadStore {
   const at = () => s;
-  const decidedGames = (seasonId: string) =>
+  // With a stage, that stage's games only (step 2.303), as queries/stage-filter.ts keeps them.
+  const decidedGames = (seasonId: string, stage?: PlayedStage) =>
     (at()?.games ?? [])
-      .filter((g) => g.seasonId === seasonId && !g.binned && decided(g.status))
+      .filter(
+        (g) =>
+          g.seasonId === seasonId &&
+          !g.binned &&
+          decided(g.status) &&
+          inStage(g.playoff, stage ?? 'all'),
+      )
       .sort(byId);
   const decidedLines = (seasonId: string) => {
     const ids = new Set(decidedGames(seasonId).map((g) => g.id));
@@ -387,6 +396,7 @@ function standingsReadOver(s: ReadWorld | undefined, moment: Date): StandingsRea
       const lines = decidedLines(seasonId);
       return decidedGames(seasonId).map((game) => ({
         gameId: game.id,
+        ...(game.playoff === true ? { playoff: true as const } : {}),
         status: game.status,
         captureMode: game.captureMode,
         homeTeamId: game.homeTeamId,
@@ -411,8 +421,8 @@ function standingsReadOver(s: ReadWorld | undefined, moment: Date): StandingsRea
       })),
     // Each team's total of each stat over its final games, from its players' lines that
     // entered the game (list-team-stat-totals.ts).
-    teamStatTotals: async (seasonId) => {
-      const finalGames = decidedGames(seasonId).filter((g) => g.status === 'final');
+    teamStatTotals: async (seasonId, stage) => {
+      const finalGames = decidedGames(seasonId, stage).filter((g) => g.status === 'final');
       const finals = new Set(finalGames.map((g) => g.id));
       /** The team's final score in the game, or null when it has none. */
       const scoreOf = (gameId: string, teamId: string): number | null => {
@@ -458,8 +468,8 @@ function standingsReadOver(s: ReadWorld | undefined, moment: Date): StandingsRea
     // As list-team-turnover-games.ts counts them: in each final game, per side, the team
     // turnovers in the saved plays less those taken back, and whether a played line of
     // the team carries turnovers.
-    teamTurnoverGames: async (seasonId) => {
-      const finals = decidedGames(seasonId).filter((g) => g.status === 'final');
+    teamTurnoverGames: async (seasonId, stage) => {
+      const finals = decidedGames(seasonId, stage).filter((g) => g.status === 'final');
       const rows = finals.flatMap((g) => {
         const state = at()?.states.find((x) => x.gameId === g.id)?.state;
         const plays: unknown =

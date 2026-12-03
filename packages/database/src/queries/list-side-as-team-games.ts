@@ -4,12 +4,14 @@
 // so core reads their part of the team's season totals from the state by the engine
 // (unlinedCounts), as a game's page does: no count is kept twice.
 import { sql } from 'kysely';
-import type { SideAsTeamGameRecord } from '@srleagues/core';
+import type { PlayedStage, SideAsTeamGameRecord } from '@srleagues/core';
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
+import { stageFilter } from './stage-filter.ts';
 
 export async function listSideAsTeamGames(
   scope: LeagueScope,
   seasonId: string,
+  stage?: PlayedStage,
 ): Promise<SideAsTeamGameRecord[]> {
   // Bounded: one row a team of a game of one season.
   const result = await sql<{
@@ -37,7 +39,7 @@ export async function listSideAsTeamGames(
                case s.side_as_team when 'home' then g.home_score else g.away_score end
                  as score
       ) t
-     where g.league_id = ${scope.leagueId} and g.season_id = ${seasonId}
+     where g.league_id = ${scope.leagueId} and g.season_id = ${seasonId} ${stageFilter(stage)}
        and g.status = 'final' and g.deleted_at is null
        and s.side_as_team in ('home', 'away')
      order by g.id`.execute(transactionOf(scope));

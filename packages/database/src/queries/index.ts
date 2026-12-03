@@ -36,6 +36,10 @@ export { findSeasonRules } from './find-season-rules.ts';
 export { insertPublishedGames } from './insert-published-games.ts';
 export { insertScheduleRevision } from './insert-schedule-revision.ts';
 export { listGamesById } from './list-games-by-id.ts';
+export { listBracketGames } from './list-bracket-games.ts';
+export { listBracketSeeds } from './list-bracket-seeds.ts';
+export { listBracketSlots } from './list-bracket-slots.ts';
+export { replaceBracketSlots } from './replace-bracket-slots.ts';
 export { updatePublishedGame } from './update-published-game.ts';
 export { updateProgramSport } from './update-program-sport.ts';
 export { updateRound } from './update-round.ts';
@@ -129,6 +133,7 @@ export { listLeagueSeasons, type LeagueSeasonRow } from './list-league-seasons.t
 export { listPublicGames, type PublicGameInRound } from './list-public-games.ts';
 export { listPublicRoster } from './list-public-roster.ts';
 export { listPublicRosters } from './list-public-rosters.ts';
+export { listPublicBracket } from './list-public-bracket.ts';
 export { listPublicSchedule } from './list-public-schedule.ts';
 export { listPublicSeasons } from './list-public-seasons.ts';
 export { listPublicTeams } from './list-public-teams.ts';

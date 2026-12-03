@@ -35,6 +35,7 @@ export function worldPlayerPageStore(
         return [
           {
             gameId: game.id,
+            ...(game.playoff === true ? { playoff: true as const } : {}),
             seasonId: game.seasonId,
             status: game.status,
             captureMode: game.captureMode,

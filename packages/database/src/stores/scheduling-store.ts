@@ -7,7 +7,11 @@ import {
   findSeasonRules,
   insertPublishedGames,
   insertScheduleRevision,
+  listBracketGames,
+  listBracketSeeds,
+  listBracketSlots,
   listGamesById,
+  replaceBracketSlots,
   updatePublishedGame,
   updateRound,
   insertRounds,
@@ -43,6 +47,10 @@ import {
 
 export function schedulingStore(scope: LeagueScope): SchedulingStore {
   return {
+    listBracket: (seasonId) => listBracketSlots(scope, seasonId),
+    replaceBracket: (seasonId, slots) => replaceBracketSlots(scope, seasonId, slots),
+    bracketGames: (seasonId, gameIds) => listBracketGames(scope, seasonId, gameIds),
+    bracketSeeds: (seasonId) => listBracketSeeds(scope, seasonId),
     findSeason: async (seasonId) => {
       const programId = await findSeasonProgramId(scope, seasonId);
       return programId === undefined ? undefined : { programId };

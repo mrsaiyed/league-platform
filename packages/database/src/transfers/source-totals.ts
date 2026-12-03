@@ -45,6 +45,14 @@ export type SourceTotalsOutcome =
       readonly plan: SourceTransferPlan;
     };
 
+type StageCount = {
+  seasonSourceId: string;
+  personSourceId: string;
+  gamesPlayed: number;
+  secondsPlayed: number;
+  stats: Record<string, number>;
+};
+
 type TotalsRow = {
   season_id: string;
   person_id: string;
@@ -148,6 +156,55 @@ export async function checkSourceTotals(
     });
   }
 
+  // Each stage's totals (step 2.302 part b, S-298), worked out from the decided games' own
+  // lines as the statistics pages' "Regular season" and "Playoffs" do: a line counts a
+  // game played when it says played, and its minutes and statistics are added up.
+  const lines = await session.query<{
+    season_id: string;
+    person_id: string;
+    stage: string;
+    played: boolean;
+    seconds_played: number | null;
+    stats: unknown;
+  }>(
+    `select g.season_id, l.person_id, st.type as stage, l.played, l.seconds_played, l.stats
+     from player_game_stats l
+     join games g on g.league_id = l.league_id and g.id = l.game_id
+     join stages st on st.league_id = g.league_id and st.season_id = g.season_id
+       and st.id = g.stage_id
+     where l.league_id = $1 and g.league_id = $1 and st.league_id = $1
+       and g.status in ('final', 'forfeit') and g.deleted_at is null`,
+    [leagueId],
+  );
+  const byStage = {
+    regular: new Map<string, StageCount>(),
+    playoff: new Map<string, StageCount>(),
+  };
+  for (const line of lines.rows) {
+    const seasonSourceId = seasonOfId.get(line.season_id);
+    const personSourceId = personOfId.get(line.person_id);
+    const counts = line.stage === 'playoff' ? byStage.playoff : byStage.regular;
+    if (seasonSourceId === undefined || personSourceId === undefined) continue;
+    const id = `${seasonSourceId}/${personSourceId}`;
+    const count = counts.get(id) ?? {
+      seasonSourceId,
+      personSourceId,
+      gamesPlayed: 0,
+      secondsPlayed: 0,
+      stats: {},
+    };
+    if (line.played) count.gamesPlayed += 1;
+    count.secondsPlayed += line.seconds_played ?? 0;
+    const stats = line.stats;
+    if (typeof stats === 'object' && stats !== null && !Array.isArray(stats)) {
+      for (const key of Object.values(sourceStatisticKeys)) {
+        const value: unknown = (stats as Record<string, unknown>)[key];
+        if (typeof value === 'number') count.stats[key] = (count.stats[key] ?? 0) + value;
+      }
+    }
+    counts.set(id, count);
+  }
+
   // The ruled forfeits kept as played (S-300), by the source's game id.
   const ruled = new Set(
     (
@@ -169,7 +226,15 @@ export async function checkSourceTotals(
     plan,
     check: compareSourceTotals(
       options.data,
-      { teams, players, ruledCountedAsPlayed },
+      {
+        teams,
+        players,
+        ruledCountedAsPlayed,
+        playersByStage: {
+          regular: [...byStage.regular.values()],
+          playoff: [...byStage.playoff.values()],
+        },
+      },
       plan.notPlaced,
     ),
   };

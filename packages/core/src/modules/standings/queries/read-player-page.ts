@@ -18,7 +18,13 @@ import { fail, ok, type Result } from '../../../command/index.ts';
 import { statisticsKept } from '../../games/index.ts';
 import type { PlayerPagesState } from '../../leagues/index.ts';
 import { statsShown, type TeamStatsSetting } from '../../people/index.ts';
-import type { PlayerGameRecord, PlayerPageStore, SeasonTeamRow } from '../read-ports.ts';
+import {
+  inStage,
+  type PlayerGameRecord,
+  type PlayerPageStore,
+  type SeasonStage,
+  type SeasonTeamRow,
+} from '../read-ports.ts';
 import {
   entryOf,
   playerNameOf,
@@ -156,6 +162,11 @@ export async function readPlayerPage(
     /** Whether the league shows player pages, and by whose choice (readPlayerPages). */
     readonly pages: PlayerPagesState;
     readonly viewing: StatisticsViewing;
+    /**
+     * Step 2.303 (S-298): the games, totals and career of one stage, or of every decided
+     * game (when left out). Which seasons and teams are shown does not change with it.
+     */
+    readonly stage?: SeasonStage;
   },
 ): Promise<Result<PlayerPage, ReadPlayerPageError>> {
   const notFound = fail({ code: 'player-not-found' as const });
@@ -173,6 +184,7 @@ export async function readPlayerPage(
   let naming: { setting: TeamStatsSetting; number: string | undefined } | undefined;
   for (const season of seasons) {
     const own = records.filter((r) => r.seasonId === season.id).sort(byStart);
+    const counted = own.filter((r) => inStage(r.playoff, input.stage ?? 'all'));
     const [found, named, teams, links] = await Promise.all([
       store.findSeason(season.id),
       store.seasonStatKeys(season.id),
@@ -206,7 +218,7 @@ export async function readPlayerPage(
     );
     const games: PlayerGameLine[] = [];
     const statsGames: StatsGame[] = [];
-    for (const record of own) {
+    for (const record of counted) {
       const game = statsGameOf(record, personId);
       if (game === undefined) continue;
       statsGames.push(game);

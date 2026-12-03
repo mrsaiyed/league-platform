@@ -9,6 +9,7 @@ import {
   publicTeam,
   publicViewer,
   readStatisticsTable,
+  type SeasonStage,
   readTeamRecords,
   type LeagueAddressee,
   type PublicGame,
@@ -259,10 +260,13 @@ export async function loadTeamStats(
     readonly viewer?: Viewer;
     /** A player's page address, when the league shows player pages; no links without. */
     readonly playerHref?: PlayerLinks;
+    /** Step 2.303: the games counted; every decided game when left out. */
+    readonly stage?: SeasonStage;
   },
 ): Promise<TeamStatsView | undefined> {
   const table = await readStatisticsTable(store, {
     seasonId: input.seasonId,
+    ...(input.stage === undefined ? {} : { stage: input.stage }),
     viewing: {
       leagueId: input.leagueId,
       viewer: input.viewer ?? publicViewer(input.leagueId),

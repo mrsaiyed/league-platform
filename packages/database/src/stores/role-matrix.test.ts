@@ -110,6 +110,7 @@ import {
   getFixtureImport,
   getPeopleImport,
   getPerson,
+  getBracket,
   getScheduleDraft,
   getSeason,
   giveGameFormat,
@@ -199,6 +200,7 @@ import {
   removeTeam,
   removeVenue,
   renameDraftRound,
+  setBracket,
   renameShortName,
   renewScoringSession,
   readOwnResultOffer,
@@ -1321,6 +1323,33 @@ const scheduleDraftRows: readonly Row[] = [
       return { seasonId: s.seasonId, draftId: draft.id, version: 1 };
     },
     (c, i) => discardScheduleDraft(c, i, schedulingDeps),
+  ),
+  // A season's playoff bracket (step 2.304): laid out by whoever publishes the schedule,
+  // read by whoever may see its draft, each at the season's program.
+  ...scheduleRows(
+    'scheduling.set_bracket',
+    "lay out a season's bracket",
+    'schedule.publish',
+    (s) => ({
+      seasonId: s.seasonId,
+      slots: [
+        {
+          round: 1,
+          position: 1,
+          home: { kind: 'seed', seed: 1 },
+          away: { kind: 'seed', seed: 2 },
+          gameId: null,
+        },
+      ],
+    }),
+    (c, i) => setBracket(c, i, schedulingDeps),
+  ),
+  ...scheduleRows(
+    'scheduling.get_bracket',
+    "see a season's bracket",
+    'schedule.read',
+    (s) => ({ seasonId: s.seasonId }),
+    (c, i) => getBracket(c, i, schedulingDeps),
   ),
   ...scheduleRows(
     'scheduling.get_schedule_draft',
@@ -4543,6 +4572,7 @@ const readCommands: ReadonlySet<string> = new Set([
   'people.get_person',
   'people.list_people',
   'scheduling.count_place_games',
+  'scheduling.get_bracket',
   'scheduling.get_schedule_draft',
   'scheduling.list_venues',
   'scheduling.preview_schedule_publish',

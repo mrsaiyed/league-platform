@@ -36,8 +36,8 @@ const historyTables = [
   'old_site_plays',
 ];
 // Replaced, never changed (step 2.274, T-836): a new logo is a new row, so no version and
-// no updated_at either.
-const replacedTables = ['logos'];
+// no updated_at either. Step 2.304 (0063): a bracket is laid out again whole, never changed.
+const replacedTables = ['logos', 'bracket_slots'];
 // History that is never changed at all, so no updated_at either.
 const neverChanged = [
   'activity_log',
@@ -80,6 +80,7 @@ describe('every table', () => {
         'activity_log',
         'award_types',
         'awards',
+        'bracket_slots',
         'command_receipts',
         'courts',
         'divisions',

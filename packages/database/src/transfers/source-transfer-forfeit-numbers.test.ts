@@ -131,7 +131,12 @@ describe("a ruled forfeit's numbers (step 2.287)", () => {
     expect(check.check.agrees).toBe(true);
     expect(check.check.ruledCountedAsPlayed).toBe(1);
     expect(check.check.differences.filter((d) => d.scope === 'team')).toEqual([]);
-    expect(check.check.differences.map((d) => [d.name, d.what])).toEqual([['Zed', 'row']]);
+    // Checked per stage (step 2.302 part b): the sample has no playoff week, so Zed's row is
+    // missing from "All" and "Regular season" alike, and the ruled game adds no difference.
+    expect(check.check.differences.map((d) => [d.name, d.stage, d.what])).toEqual([
+      ['Zed', 'all', 'row'],
+      ['Zed', 'regular', 'row'],
+    ]);
     expect(words).toContain(
       "One game the old site ruled a forfeit counts as played, as you chose: its points count in both teams' points, the ruling sets the win and the loss.",
     );
@@ -148,6 +153,44 @@ describe("a ruled forfeit's numbers (step 2.287)", () => {
     expect(other.problem).toBe('forfeit-numbers-differ');
     expect(other.games).toHaveLength(1);
     expect(await everything(at.leagueId)).toEqual(before);
+  });
+
+  it("a playoff week's ruled forfeit keeps its ruling but no standings adjustment (lane 2.303 merge)", async () => {
+    const at = await madeUpLeague();
+    const sample = sampleExportWithGaps();
+    const week = sample.games.find((g) => g.id === gapIds.g6)?.week;
+    if (week === undefined) throw new Error('the sample has no g6');
+    const data = {
+      ...sample,
+      seasons: sample.seasons.map((s) => (s.id === ids.s1 ? { ...s, playoffWeeks: [week] } : s)),
+    };
+    const outcome = await transferSourceExport({
+      pglite,
+      league: at.slug,
+      actorEmail: at.email,
+      data,
+      dryRun: false,
+      clock,
+    });
+    if (!outcome.ok) throw new Error(outcome.problem);
+    const g6 = await sourceGameId(at.leagueId, ids.s1, gapIds.g6);
+    const game = await one<{ ruled: string | null }>(
+      pglite,
+      'select ruled_forfeit_team_id as ruled from games where league_id = $1 and id = $2',
+      [at.leagueId, g6],
+    );
+    expect(game.ruled).not.toBeNull();
+    const adjustments = await pglite.query(
+      'select id from standings_adjustments where league_id = $1',
+      [at.leagueId],
+    );
+    expect(adjustments.rows).toEqual([]);
+    // The standings (regular season) and the check agree: the game is a playoff game.
+    const check = await checkSourceTotals({ pglite, league: at.slug, data });
+    if (!check.ok) throw new Error(check.problem);
+    expect(check.check.differences.filter((d) => d.scope === 'team')).toEqual([]);
+    expect(check.check.ruledCountedAsPlayed).toBe(0);
+    expect(check.check.agrees).toBe(true);
   });
 
   it("the other answer gives today's forfeit, and switching to the default is refused", async () => {
