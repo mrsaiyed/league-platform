@@ -5,7 +5,7 @@
 // preset's privacy, and every season passes the extended check; all of it under the stated
 // start limit. Faults planted afterwards fail the new checks by name.
 import { startingPagesOf } from '@srleagues/core';
-import { sports } from '@srleagues/contracts';
+import { sports, startingDesign } from '@srleagues/contracts';
 import { PGlite } from '@electric-sql/pglite';
 import { describe, expect, it } from 'vitest';
 import { applyMigrations, pgliteDriver } from '../migrations/index.ts';
@@ -212,6 +212,15 @@ describe('the extended check', () => {
     expect(shape?.detail).toContain(
       "the site's draft does not hold the association starting pages",
     );
+    // And with its own design in the draft (part b): a draft design of crest fails by name.
+    await pglite.query(
+      `update sites set design_draft = $2::jsonb, starting_design = 'crest' where league_id = $1`,
+      [boys.leagueId, JSON.stringify(startingDesign('crest'))],
+    );
+    expect(
+      (await checkSimulatedLeague(pglite, boys)).checks.find((c) => c.name === 'league-shape')
+        ?.detail,
+    ).toContain("the site's draft design is not the association design");
     await pglite.close();
   }, 200_000);
 });

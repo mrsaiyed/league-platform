@@ -234,6 +234,7 @@ export {
   type SiteTextUnusable,
 } from './plan-site-texts.ts';
 export { placeLeagueTypePages, type LeagueTypePagesOutcome } from './place-league-type-pages.ts';
+export { placePresetDesign, type StoredDesignDraft } from './starting-design.ts';
 export {
   parsePagesDocumentOf,
   placePresetPages,

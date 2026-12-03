@@ -26,6 +26,7 @@ describe('design document', () => {
       'midnight-gold',
       'heritage-navy',
       'clean-court',
+      'association',
     ]);
     const designs = startingDesignKeys.map(startingDesign);
     // No two share a page: every pair differs in its background, and in its text or main
@@ -55,6 +56,17 @@ describe('design document', () => {
       }
     }
     expect(looks[1]?.base).not.toBe(looks[2]?.base);
+    // The association's office look (step 2.311, T-958): light, in a plain sans serif for
+    // titles and text alike, and neither crest's main color nor the neutral design's, nor
+    // either one's heading face.
+    const association = startingDesign('association');
+    expect(association.base).toBe('light');
+    expect(['inter', 'source-sans']).toContain(association.fonts.heading);
+    expect(['inter', 'source-sans']).toContain(association.fonts.body);
+    for (const other of [startingDesign('crest'), startingDesign('clean-court')]) {
+      expect(association.colors.primary).not.toBe(other.colors.primary);
+      expect(association.fonts.heading).not.toBe(other.fonts.heading);
+    }
     expect(startingDesignKeys.flatMap((k) => contrastWarnings(startingDesign(k)))).toEqual([]);
   });
 

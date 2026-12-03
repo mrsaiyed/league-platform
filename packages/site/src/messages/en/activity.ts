@@ -92,6 +92,7 @@ export const enActivity = {
   'activity.leagues.restore_game': 'Restored a game from the bin',
   'activity.leagues.restore_person': 'Restored a person from the bin',
   'activity.leagues.restore_team': 'Restored a team from the bin',
+  'activity.leagues.save_site_design_draft': "Saved a draft of the site's design",
   'activity.leagues.save_site_pages': "Saved a draft of the site's pages",
   'activity.leagues.set_audience': 'Changed who plays in the league',
   'activity.leagues.set_current_season': 'Changed the current season',

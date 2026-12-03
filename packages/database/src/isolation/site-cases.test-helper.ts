@@ -7,17 +7,20 @@ import {
   publishSiteDesign,
   publishSitePages,
   readSiteDraft,
+  saveSiteDesignDraft,
   saveSitePages,
 } from '@srleagues/core';
-import { startingDesignWith } from '@srleagues/contracts';
+import { startingDesign, startingDesignWith } from '@srleagues/contracts';
 import { randomUUID } from 'node:crypto';
 import type { JsonObject } from '../db/schema-types.ts';
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
 import {
   findPublishedDesign,
   findPublishedPages,
+  findSiteDesignDraft,
   findSitePagesDraft,
   insertSiteRelease,
+  updateSiteDesignDraft,
   updateSitePagesDraft,
 } from '../queries/index.ts';
 import {
@@ -154,6 +157,61 @@ registerIsolationCase({
       { version: 1, pages: { awards: { sections: [] } } },
       (await findSitePagesDraft(scope))?.version ?? 1,
     ),
+});
+
+// The draft design saved on its own (step 2.311, T-959): the target's draft design carries its
+// marker, written inside the target's own fence, so a read or a write that lost its
+// `where league_id` meets it.
+const targetDesignDraft = (inTarget: LeagueScope, target: LeagueRecords) =>
+  transactionOf(inTarget)
+    .updateTable('sites')
+    .set({ design_draft: { version: 1, mark: target.marker } })
+    .where('league_id', '=', target.leagueId)
+    .execute();
+
+registerIsolationCase({
+  subject: findSiteDesignDraft,
+  name: "read the scope's league's draft design, with the target's draft design beside it",
+  arrange: targetDesignDraft,
+  run: (scope) => findSiteDesignDraft(scope),
+});
+
+registerIsolationCase({
+  subject: findSiteDesignDraft,
+  name: "read the scope's league's draft design just after saving it, with the target's beside it",
+  arrange: targetDesignDraft,
+  run: async (scope) => {
+    const version = (await findSiteDesignDraft(scope))?.version ?? 1;
+    await updateSiteDesignDraft(
+      scope,
+      { startingDesign: 'association', design: { version: 1, base: 'light' } },
+      version,
+    );
+    return findSiteDesignDraft(scope);
+  },
+});
+
+registerIsolationCase({
+  subject: updateSiteDesignDraft,
+  name: "replace the scope's league's draft design, with the target's draft design beside it",
+  arrange: targetDesignDraft,
+  // At the scope's own version, so the write is made, never refused before it reaches a row.
+  run: async (scope) =>
+    updateSiteDesignDraft(
+      scope,
+      { startingDesign: 'association', design: { version: 1, base: 'dark' } },
+      (await findSiteDesignDraft(scope))?.version ?? 1,
+    ),
+});
+
+registerCommandCase(saveSiteDesignDraft, harnessTx, {
+  name: "save the league's draft design as its owner",
+  // The scope's site is written once, so it stands at version 1 (0020's on_row_update).
+  input: () => ({
+    startingDesign: 'association',
+    design: startingDesign('association'),
+    draftVersion: 1,
+  }),
 });
 
 registerCommandCase(saveSitePages, harnessTx, {
