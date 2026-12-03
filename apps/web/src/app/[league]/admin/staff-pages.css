@@ -1344,6 +1344,22 @@ a.settings-row-link::after {
 fieldset:disabled .league-setup-choice {
   cursor: default;
 }
+/* A kind's starting design and pages (step 2.311): a plain box where the design's picture
+   goes (part b), and the line naming the design and its pages. */
+.league-setup-choice-text > span.league-setup-look {
+  display: flex;
+  align-items: center;
+  gap: var(--step-3);
+  margin-block-start: var(--step-1);
+}
+.league-setup-look-picture {
+  flex: none;
+  inline-size: 4rem;
+  block-size: 2.5rem;
+  border: 1px dashed var(--color-line);
+  border-radius: var(--radius);
+  background: var(--color-background);
+}
 /* "Starting settings": one white panel of rows, the name on the left, the value on the
    right and a chevron; each row is the link to where that setting is changed. */
 .league-setup-rules {

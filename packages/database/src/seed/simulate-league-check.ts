@@ -31,6 +31,7 @@
 //   leaders), read with the league's own name rule, holds a player's last name as a whole
 //   word; and the league has not confirmed showing children in full.
 // Each failing check is named, and its detail names the games, players or teams it found wrong.
+import { isDeepStrictEqual } from 'node:util';
 import type { PGlite } from '@electric-sql/pglite';
 import { sql } from 'kysely';
 import { leagueTypePreset, SeasonRules } from '@srleagues/contracts';
@@ -41,6 +42,7 @@ import {
   readStandings,
   readStatisticsTable,
   readStatLeaders,
+  startingPagesOf,
 } from '@srleagues/core';
 import { createDatabase } from '../db/create-database.ts';
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
@@ -599,6 +601,19 @@ export async function checkSimulatedLeague(
       const want = plan.leagueType === null ? null : leagueTypePreset(plan.leagueType).divisionWord;
       if (want !== null && !JSON.stringify(found.wording).includes(`"${want.one}"`))
         shapeWrong.push(`the league's word for a division is not ${want.one}`);
+      // The kind's starting pages are in the site's draft, unpublished (step 2.311).
+      const set = plan.leagueType === null ? null : leagueTypePreset(plan.leagueType).startingPages;
+      if (set !== null) {
+        const draft = (
+          await pglite.query<{ pages: unknown }>(
+            'select pages_draft as pages from sites where league_id = $1',
+            [leagueId],
+          )
+        ).rows[0]?.pages;
+        const want = { version: 1, pages: startingPagesOf(set) };
+        if (!isDeepStrictEqual(draft, want))
+          shapeWrong.push(`the site's draft does not hold the ${set} starting pages`);
+      }
     }
     const divisionNames = (
       await pglite.query<{ name: string }>(

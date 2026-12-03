@@ -258,11 +258,30 @@ function KindChoices({
           <input type="radio" name="type" value={type} defaultChecked={type === chosen} required />
           <span className="league-setup-choice-text">
             <strong>{t(`leagueSetup.type.${type}`)}</strong>{' '}
-            <span>{t(`leagueSetup.type.${type}.sub`)}</span>
+            <span>{t(`leagueSetup.type.${type}.sub`)}</span> <KindLook type={type} />
           </span>
         </label>
       ))}
     </fieldset>
+  );
+}
+
+/**
+ * A kind's starting design and pages (step 2.311, S-314): the design's name and a line of the
+ * pages it starts, beside a plain box where the design's picture goes (part b).
+ */
+function KindLook({ type }: { readonly type: LeagueType }) {
+  const preset = leagueTypePreset(type);
+  return (
+    <span className="league-setup-look" data-setup-look={type} data-design={preset.startingDesign}>
+      <span className="league-setup-look-picture" aria-hidden="true" />
+      <small>
+        {t('leagueSetup.look', {
+          design: t(`leagueSetup.look.design.${preset.startingDesign}`),
+          pages: t(`leagueSetup.look.pages.${preset.startingPages ?? 'none'}`),
+        })}
+      </small>
+    </span>
   );
 }
 

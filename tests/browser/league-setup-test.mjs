@@ -378,6 +378,16 @@ if (browser) {
   for (const kind of kinds) {
     await step(`${kind.name}: its preset on the later screens and in the settings`, async () => {
       await page.goto(setupAt('?step=type'), limit);
+      // Step 2.311: each kind names its starting design and the pages it starts, beside a
+      // plain box where the design's picture goes.
+      const look = page.locator(`[data-setup-look="${kind.type}"]`);
+      const lookText = (await look.count()) === 1 ? await look.innerText() : '';
+      note(
+        `${kind.name}: the kind names its starting design and pages`,
+        /^Starts in the \S+ design\. /.test(lookText) &&
+          (await look.locator('.league-setup-look-picture').count()) === 1,
+        lookText,
+      );
       await page.locator(`input[name="type"][value="${kind.type}"]`).check(limit);
       await tap(page, page.getByRole('button', { name: 'Next', exact: true }));
       const ask = page.locator(`[data-setup-ask="${kind.type}"]`);

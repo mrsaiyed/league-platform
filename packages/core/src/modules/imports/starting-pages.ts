@@ -7,7 +7,15 @@
 // every week's awards, then the season's. Nothing here is one league's: what is the old
 // site's comes from the export's text (planSiteTexts' `banner`). The champion card and the
 // trophy join when their blocks exist (2.305, 2.310). Pure.
-import { parsePagesDocument, type PageDocument, type PagesDocument } from '@srleagues/contracts';
+import {
+  pageKeys,
+  parsePagesDocument,
+  startingPageSets,
+  type PageDocument,
+  type PageKey,
+  type PagesDocument,
+  type StartingPageSet,
+} from '@srleagues/contracts';
 import type { PlannedBannerText } from './plan-site-texts.ts';
 
 /** The pages the transfer starts, in the order the report names them. */
@@ -101,4 +109,77 @@ export function placeStartingPages(
     } else outcomes.push({ page, outcome: 'kept-yours' });
   }
   return { next: changed ? { version: 1, pages } : undefined, outcomes };
+}
+
+// A new league's starting pages from its kind's preset (step 2.311, S-228, S-314, T-955).
+// The recreational set is the transfer's pages above with no old site's text; the
+// association set puts the schedule and the district standings first (P9 §2: games to
+// come, then the standings by district, then the latest results), the platform's other
+// home blocks hidden for the owner to show. A schools grid joins when its block exists.
+
+/** The pages a set starts, in the order they are written. */
+export function startingPagesOf(set: StartingPageSet): Partial<Record<PageKey, PageDocument>> {
+  switch (set) {
+    case 'recreational':
+      return startingPages([]);
+    case 'association':
+      return {
+        home: {
+          sections: [
+            { id: 'banner', type: 'banner', options: {} },
+            { id: 'upcoming', type: 'upcoming', options: {} },
+            { id: 'standings', type: 'standings', options: { layout: 'full' } },
+            { id: 'results', type: 'recent-results', options: {} },
+            { id: 'numbers', type: 'headline-numbers', options: {}, hidden: true },
+            { id: 'leaders', type: 'leaders', options: {}, hidden: true },
+            { id: 'awards', type: 'awards', options: {}, hidden: true },
+            { id: 'sponsors', type: 'sponsors', options: {}, hidden: true },
+            { id: 'call', type: 'call-band', options: {}, hidden: true },
+          ],
+        },
+      };
+  }
+}
+
+/** JSON with every object's keys in order: the database's jsonb keeps its own key order. */
+function keyedJson(value: unknown): string {
+  return JSON.stringify(value, (_key, v: unknown) =>
+    v !== null && typeof v === 'object' && !Array.isArray(v)
+      ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
+      : v,
+  );
+}
+
+const samePage = (a: PageDocument | undefined, b: PageDocument | undefined): boolean =>
+  keyedJson(a) === keyedJson(b);
+
+/** Whether a page is still exactly one a set started (the owner has not changed it). */
+const untouched = (page: PageKey, there: PageDocument): boolean =>
+  startingPageSets.some((set) => samePage(startingPagesOf(set)[page], there));
+
+/**
+ * A new league's draft with its kind's starting pages (T-955), or undefined when nothing
+ * changes. A page the draft does not hold is written; a page still exactly as a set started
+ * it is replaced by this kind's (or returned to its default when this kind starts none), so
+ * choosing another kind during set-up changes them; any other page is the owner's and kept.
+ * A draft that did not parse (undefined) is never written over.
+ */
+export function placePresetPages(
+  draft: PagesDocument | undefined,
+  set: StartingPageSet | null,
+): PagesDocument | undefined {
+  if (draft === undefined) return undefined;
+  const starting = set === null ? {} : startingPagesOf(set);
+  const pages: { [P in PageKey]?: PageDocument } = { ...draft.pages };
+  let changed = false;
+  for (const page of pageKeys) {
+    const there = pages[page];
+    const wanted = starting[page];
+    if (there !== undefined && !untouched(page, there)) continue;
+    if (samePage(there, wanted)) continue;
+    if (wanted === undefined) delete pages[page];
+    else pages[page] = wanted;
+    changed = true;
+  }
+  return changed ? { version: 1, pages } : undefined;
 }

@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { isLeagueType, leagueTypePreset, leagueTypes } from './league-type-presets.ts';
+import {
+  isLeagueType,
+  leagueTypePreset,
+  leagueTypes,
+  presetDesign,
+  presetDesignKeys,
+  startingPageSets,
+} from './league-type-presets.ts';
+import { firstStartingDesign, parseDesignDocument, startingDesign } from './site-design.ts';
 import { defaultSeasonRules, SeasonRules } from './season-rules.ts';
 import { wordingInput } from './league-wording.ts';
 
@@ -76,5 +84,23 @@ describe('league-type presets (S-228, T-814)', () => {
     const b = leagueTypePreset('school');
     expect(a).not.toBe(b);
     expect(a.seasonRules).not.toBe(b.seasonRules);
+  });
+
+  it('names a starting design and starting pages for every kind (step 2.311)', () => {
+    const named = leagueTypes.map((type) => {
+      const preset = leagueTypePreset(type);
+      return [type, preset.startingDesign, preset.startingPages];
+    });
+    expect(named).toEqual([
+      ['recreational', 'crest', 'recreational'],
+      ['school', 'association', 'association'],
+      ['youth', 'crest', 'recreational'],
+      ['own', 'crest', null],
+    ]);
+    for (const key of presetDesignKeys)
+      expect(parseDesignDocument(presetDesign(key)).ok).toBe(true);
+    // The association design is today's default until its own is made (part b).
+    expect(presetDesign('association')).toEqual(startingDesign(firstStartingDesign));
+    expect(startingPageSets).toEqual(['recreational', 'association']);
   });
 });

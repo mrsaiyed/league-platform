@@ -42,6 +42,15 @@ export const enLeagueSetup = {
   'leagueSetup.later.sub':
     'Choose another kind to see its usual settings. Nothing changes until you say so.',
   'leagueSetup.later.title': 'Kind of league',
+  // {design}: a design's name ("Crest"); {pages}: one leagueSetup.look.pages line (step 2.311).
+  'leagueSetup.look': 'Starts in the {design} design. {pages}',
+  'leagueSetup.look.design.association': 'Association',
+  'leagueSetup.look.design.crest': 'Crest',
+  'leagueSetup.look.pages.association':
+    'Home puts the schedule and the standings by district first, ready in Edit site to publish.',
+  'leagueSetup.look.pages.none': 'Every page starts in its standard layout.',
+  'leagueSetup.look.pages.recreational':
+    'Home shows results, standings and the week’s awards, with an Awards page, ready in Edit site to publish.',
   'leagueSetup.next': 'Next',
   'leagueSetup.notSaved': 'That was not saved. Check it and try again, or skip it.',
   'leagueSetup.offer.start': 'Set up the league',

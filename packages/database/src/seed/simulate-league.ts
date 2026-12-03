@@ -38,6 +38,7 @@ import {
 import {
   applyFixtureImport,
   applyLeagueType,
+  placeLeagueTypePages,
   applyTrackerCommands,
   cancelGame,
   createDivision,
@@ -537,6 +538,12 @@ async function setUpLeague(
       'the kind of league',
       await applyLeagueType(owner, { type: plan.leagueType, version }, setUp),
     );
+    // The kind's starting pages in the site's draft (step 2.311), as the set-up's choice
+    // writes them: the association's schedule and standings first. Not published.
+    const pages = await placeLeagueTypePages(owner, plan.leagueType, setUp);
+    if (pages.outcome !== 'written') {
+      throw new Error(`The simulation failed at the starting pages: ${JSON.stringify(pages)}.`);
+    }
   }
   if (plan.program?.default === true) {
     await pglite.query('update programs set name = $2 where league_id = $1 and is_default', [
