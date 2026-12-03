@@ -4,6 +4,8 @@ Moved out of `STATUS.md` on 2026-11-22 so that the status stays short (USAGE.md,
 
 ## Entries
 
+- 2026-12-03 00:44 UTC — Step 2.303 landed with 2.302 and 2.304 (2026-12-03, the twenty-third lead): Regular/Playoffs/All on the statistics and team pages, the transfer's playoff weeks and bracket, the bracket on the admin and public schedule (S-303, T-943, T-938); migration 0063; totals checked per stage against the export, ruled forfeits in a playoff week kept off the standings; one GitHub pass after a privacy check was taught the stage word.
+
 - 2026-12-02 23:20 UTC — Step 2.286 landed with 2.287 and 2.288 (2026-12-02, the twenty-third lead): the transfer's close: ruled forfeits counted with their standings adjustments, the transfer record, restore and overturn guarded (T-939 to T-941, S-299, S-300, S-304, S-218 Change); migrations 0060 to 0062; Opus review 1 High fixed, strongest-model look 0 High, fix rounds 3 and 4; one GitHub pass.
 
 - 2026-12-02 22:31 UTC — Step 2.307 part a landed (2026-12-02, twenty-second Opus lead): page documents and blocks (0059, T-937, S-301); Opus review 0 High, 2 Medium fixed; one GitHub pass (USAGE rule 17).
