@@ -1220,7 +1220,7 @@ html {
   content: '';
   align-self: center;
   block-size: var(--step-5);
-  border-inline-start: 2px solid var(--color-line-strong);
+  border-inline-start: 0.125rem solid var(--color-line-strong);
   margin-block-start: calc(-1 * var(--step-5));
 }
 @media (min-width: 48rem) {
