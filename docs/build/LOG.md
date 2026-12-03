@@ -4,6 +4,10 @@ Moved out of `STATUS.md` on 2026-11-22 so that the status stays short (USAGE.md,
 
 ## Entries
 
+- 2026-12-03 04:13 UTC — Step 2.314 landed (one GitHub pass): Edit site's Design panel (starting design swatches, light or dark, six colors with background, fonts, corners, cards) saves the design draft, the mirror draws it, Publish publishes design and pages; unreadable text refused with the nearest readable shade. S-318, S-319 Decided for you; T-961, T-962.
+
+- 2026-12-03 03:42 UTC — Step 2.311 landed whole (part b, one GitHub pass): a design draft saved on its own and published with the pages (save_site_design_draft, site.edit); the association design (slate, navy, burnt orange; Inter and Source Sans) in startingDesignKeys; set-up shows a swatch card per kind; a new league's kind writes its design into the draft. T-958 to T-960; S-315, S-316 Decided for you; S-314 changed.
+
 - 2026-12-03 02:37 UTC — Step 2.311 part a landed (one GitHub pass): starting pages from a league's kind, set-up shows them; S-314 Decided for you, T-954, T-955.
 
 - 2026-12-03 02:33 UTC — Step 2.307 landed whole (part b, one GitHub pass and one Opus review of children's names: no finding): champion card, bracket (Home), trophy (list, banner-wall), standings division and seeds, sponsors by tier, results style; Edit site offers them; S-312, S-313 Decided for you, T-952.

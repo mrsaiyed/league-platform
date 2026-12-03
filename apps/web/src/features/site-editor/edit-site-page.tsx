@@ -2,9 +2,19 @@
 // its draft, with a page picker; on each block Edit, Move up, Move down, Hide (or Show) and
 // Remove; "Add a block here" between blocks opens the block list, and Edit the block's
 // options, both in the side panel. Every press is a plain form (works with no script);
-// Publish makes the draft the site's next release. Drag, the Design panel, preview sizes
-// and history come in the next parts.
-import { pageKeys, type Block, type PageDocument, type PageKey } from '@srleagues/contracts';
+// Publish makes the draft the site's next release. "Design" beside the page picker opens the
+// Design panel (step 2.314): starting design, light or dark, every color, fonts, corners
+// and cards, saved to the draft design, which the mirror is drawn in at once and Publish
+// publishes with the pages. Drag, preview sizes and history come in the next parts.
+import {
+  designFontKeys,
+  pageKeys,
+  startingDesignKeys,
+  type Block,
+  type PageDocument,
+  type PageKey,
+} from '@srleagues/contracts';
+import { designToCssText } from '@srleagues/site';
 import { notFound } from 'next/navigation';
 import { Fragment, type ReactNode } from 'react';
 import { readSiteDraft } from '@srleagues/core';
@@ -13,7 +23,16 @@ import { webPorts } from '../../server/container.ts';
 import { loadLeaguePage } from '../../server/load-league-page.ts';
 import { t, type TextKey } from '../../server/messages.ts';
 import { shownHere } from '../../server/releases.ts';
-import { editSiteAction, publishSiteAction } from './actions.ts';
+import { DesignSwatch } from '../league-setup/index.ts';
+import { designSiteAction, editSiteAction, publishSiteAction } from './actions.ts';
+import {
+  designCards,
+  designColorKeys,
+  designCorners,
+  designFieldsOf,
+  designOfFields,
+  firstUnreadable,
+} from './design-fields.ts';
 import { draftPage, optionFields, typesOf, type ChoiceOption } from './draft-edits.ts';
 import { editSiteAddress, pageKeyOf } from './site-address.ts';
 
@@ -59,6 +78,7 @@ const saids = [
   'published',
   'saved',
   'too-large',
+  'unreadable',
 ] as const;
 
 export async function EditSitePage({
@@ -79,13 +99,13 @@ export async function EditSitePage({
   const addressee = view.context.league;
   const page = pageKeyOf(one(search['page']));
   const said = saids.find((code) => code === one(search['said']));
-  const heading = (
+  const heading = (saying?: string) => (
     <header className="edit-site-head">
       <h1>{t('siteEditor.title')}</h1>
       <p>{t('siteEditor.intro')}</p>
       {said === undefined ? null : (
         <p className="edit-site-said" role="status" data-said={said}>
-          {t(`siteEditor.said.${said}`)}
+          {saying ?? t(`siteEditor.said.${said}`)}
         </p>
       )}
     </header>
@@ -93,12 +113,28 @@ export async function EditSitePage({
   if (read.value.kind === 'no-site') {
     return (
       <main className="edit-site">
-        {heading}
+        {heading()}
         <p>{t('siteEditor.noSite')}</p>
       </main>
     );
   }
-  const { pages, sinceRelease, refused, draftVersion } = read.value;
+  const { pages, sinceRelease, refused, draftVersion, design, startingDesign } = read.value;
+  // A refused design save comes back with what was typed (designSiteAction): its boxes show
+  // it, checked again here, while the mirror stays in the saved draft design.
+  const searched = Object.fromEntries(
+    Object.entries(search).map(([name, value]) => [name, one(value)]),
+  );
+  const tried = said === 'unreadable' ? designOfFields(design, searched) : undefined;
+  const unreadable = tried === undefined ? undefined : firstUnreadable(tried);
+  const saying =
+    unreadable === undefined
+      ? undefined
+      : t('siteEditor.said.unreadable', {
+          pair: t(`siteEditor.design.pair.${unreadable.pair}`),
+          ratio: unreadable.ratio.toFixed(1),
+          suggestion: unreadable.suggestion,
+        });
+  const designOpen = one(search['design']) === 'open';
   const document = draftPage(pages, page);
   const editing = one(search['edit']);
   const addAt = one(search['add']);
@@ -245,6 +281,96 @@ export async function EditSitePage({
         {close}
       </aside>
     );
+  } else if (designOpen) {
+    const boxes = designFieldsOf(tried ?? design);
+    panel = (
+      <aside className="edit-site-panel edit-site-design" id="side-panel">
+        <h2>{t('siteEditor.design')}</h2>
+        <form action={designSiteAction} className="edit-site-starts">
+          {hidden({ op: 'start' })}
+          <fieldset>
+            <legend>{t('siteEditor.design.start')}</legend>
+            <p>{t('siteEditor.design.startNote')}</p>
+            {startingDesignKeys.map((key) => (
+              <button
+                key={key}
+                name="starting"
+                value={key}
+                data-starting={key}
+                aria-pressed={key === startingDesign}
+              >
+                <DesignSwatch design={key} />
+                {t(`siteEditor.design.start.${key}`)}
+              </button>
+            ))}
+          </fieldset>
+        </form>
+        <form action={designSiteAction} className="edit-site-options edit-site-design-form">
+          {hidden({ op: 'design' })}
+          <fieldset>
+            <legend>{t('siteEditor.design.base')}</legend>
+            {(['light', 'dark'] as const).map((base) => (
+              <label key={base} className="edit-site-check">
+                <input
+                  type="radio"
+                  name="base"
+                  value={base}
+                  defaultChecked={boxes['base'] === base}
+                />
+                {t(`siteEditor.design.base.${base}`)}
+              </label>
+            ))}
+          </fieldset>
+          <fieldset>
+            <legend>{t('siteEditor.design.colors')}</legend>
+            {designColorKeys.map((key) => (
+              <label key={key} className="edit-site-color">
+                <input type="color" name={`color-${key}`} defaultValue={boxes[`color-${key}`]} />
+                {t(`siteEditor.design.color.${key}`)}
+              </label>
+            ))}
+          </fieldset>
+          {(['heading', 'body'] as const).map((which) => (
+            <label key={which}>
+              {t(
+                which === 'heading'
+                  ? 'siteEditor.design.fontHeading'
+                  : 'siteEditor.design.fontBody',
+              )}
+              <select name={`font-${which}`} defaultValue={boxes[`font-${which}`]}>
+                {designFontKeys.map((font) => (
+                  <option key={font} value={font}>
+                    {t(`siteEditor.design.font.${font}`)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ))}
+          <label>
+            {t('siteEditor.design.corners')}
+            <select name="corners" defaultValue={boxes['corners']}>
+              {designCorners.map((corners) => (
+                <option key={corners} value={corners}>
+                  {t(`siteEditor.design.corners.${corners}`)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            {t('siteEditor.design.cards')}
+            <select name="cards" defaultValue={boxes['cards']}>
+              {designCards.map((cards) => (
+                <option key={cards} value={cards}>
+                  {t(`siteEditor.design.cards.${cards}`)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button>{t('siteEditor.design.save')}</button>
+        </form>
+        {close}
+      </aside>
+    );
   } else if (addAt !== undefined) {
     panel = (
       <aside className="edit-site-panel" id="side-panel">
@@ -264,7 +390,7 @@ export async function EditSitePage({
   const drawn = await mirror(page, document, frame);
   return (
     <main className="edit-site">
-      {heading}
+      {heading(saying)}
       {refused ? <p className="edit-site-said">{t('siteEditor.refused')}</p> : null}
       <nav className="edit-site-pages" aria-label={t('siteEditor.pages')}>
         {pageKeys.map((key) => (
@@ -276,6 +402,13 @@ export async function EditSitePage({
             {t(`siteEditor.page.${key}`)}
           </a>
         ))}
+        <a
+          className="edit-site-design-link"
+          href={`${editSiteAddress(addressee, { page, design: 'open' })}#side-panel`}
+          aria-current={designOpen ? 'true' : undefined}
+        >
+          {t('siteEditor.design')}
+        </a>
       </nav>
       <form action={publishSiteAction} className="edit-site-publish">
         {hidden({ since: String(sinceRelease) })}
@@ -283,7 +416,15 @@ export async function EditSitePage({
         <button>{t('siteEditor.publish')}</button>
       </form>
       <div className="edit-site-body">
-        <div className="edit-site-page" data-page={page}>
+        {/* The mirror in the draft design (designToCssText checks every value again). */}
+        <style
+          dangerouslySetInnerHTML={{ __html: designToCssText(design, '.edit-site-drawn-design') }}
+        />
+        <div
+          className="edit-site-page edit-site-drawn-design"
+          data-page={page}
+          data-design-background={design.colors.background}
+        >
           {document.sections.length === 0 ? addLink(0) : null}
           {drawn ??
             document.sections.map((block, at) => (

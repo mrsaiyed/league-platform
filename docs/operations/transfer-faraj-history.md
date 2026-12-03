@@ -1,6 +1,6 @@
 # Bringing Faraj's history over
 
-This is the sitting where Faraj's past seasons, teams, players and games come into the platform (step 2.258). You do it yourself, at your own computer. It takes about half an hour the first time. Nothing here is ever published by the transfer: the league stays unpublished until you publish it.
+This is the sitting where Faraj's past seasons, teams, players and games come into the platform (step 2.258). You do it yourself, at your own computer. It takes about half an hour the first time. The transfer never publishes the league: it stays unpublished until you publish it.
 
 You do it three times, in this order, and only go on when the one before went well:
 
@@ -199,9 +199,9 @@ Each is taken from the newest season that has one (the export's current season f
 
 Two more go on your starting Home page's banner (step 2.309): `hero_badge` becomes its badge and `season_tag` its second line, chosen the same way.
 
-## Your starting pages (a draft)
+## Your starting pages
 
-The transfer lays out Home and Awards in the old site's order (step 2.309): Home is the banner, the number tiles, the latest results, the standings, the latest week's awards and the season's awards, with the platform's other home blocks after them, hidden; Awards is every week's awards, then the season's. They go into your site's **draft** only: nobody sees them until you open Admin → **Edit site** and press **Publish**. Run the transfer again and a page you already have in your draft is left as it is, edited or not; the report's part "Your site's starting pages" says what became of each.
+The transfer lays out Home and Awards in the old site's order (step 2.309, 2.313): Home is the banner (the old site's badge and second line), the number tiles, the champion card, the latest results, the standings, the bracket, the latest week's awards, the season's awards and the trophy, with the platform's other home blocks after them, hidden; Awards is the champion card, every week's awards, then the season's. They go into your site's draft and, while nobody has published or changed your site's pages, are published too, so your Home looks like the old site without pressing anything once the league is published (T-956). Run the transfer again and a page you already have in your draft is left as it is, edited or not, and once you have published or changed a page the transfer never publishes again: change and publish them from Admin → **Edit site**. The report's part "Your site's starting pages" says what became of each.
 
 Every other key is listed once under "Could not place", with how many seasons gave it, grouped by what it was for: draft, media, playoffs, schedule, rankings, other. For example, "Draft: draft_rounds (2 seasons): the draft is not on the platform yet." Only the key's name is printed, never its value.
 

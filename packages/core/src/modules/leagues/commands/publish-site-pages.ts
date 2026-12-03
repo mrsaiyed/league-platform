@@ -1,8 +1,11 @@
 // Publishes the league's draft pages (Edit site's "Publish", P5 §5, C-3, step 2.308): a
-// new site release holding the published design unchanged and the draft pages, through
+// new site release holding the draft design and the draft pages, through
 // the same port publishSiteDesign writes by, so a release is still never changed once
 // written (T-96). The draft is checked again here (T-91): a draft that does not pass is
-// refused, never published.
+// refused, never published. The draft design (step 2.311, T-959) is the published one
+// unless a design draft was saved on its own (a new league's kind writes its starting
+// design so): every release sets the draft to the design it published. A draft design
+// that does not pass its schema is not published: the published design is kept, as before.
 //
 // The save names the release the admin started from (`sinceRelease`) and is refused if
 // another was published since (T-46, A-8); and the site's version its page was drawn from
@@ -10,7 +13,13 @@
 // anyone changed it since (T-949).
 //
 // Who: `site.publish` (P4 §4). Not in an archived or suspended league (U-9).
-import { designDocumentSchema, parsePagesDocument, startingDesignKeys } from '@srleagues/contracts';
+import {
+  designDocumentSchema,
+  parsePagesDocument,
+  startingDesignKeys,
+  type DesignDocument,
+  type StartingDesignKey,
+} from '@srleagues/contracts';
 import { z } from 'zod';
 import { recordActivity } from '../../access/index.ts';
 import { defineCommand, fail, ok, type Result } from '../../../command/index.ts';
@@ -43,6 +52,7 @@ export const publishSitePages = defineCommand({
     const design = designDocumentSchema.safeParse(latest.design);
     const starting = startingDesignSchema.safeParse(latest.startingDesign);
     if (!design.success || !starting.success) return fail({ code: 'no-site' });
+    const drafted = draftDesignOf(await tx.leagues.siteDesignDraft());
     const stored = await tx.leagues.sitePagesDraft();
     if (stored === undefined) return fail({ code: 'no-site' });
     if (stored.version !== input.draftVersion) return fail({ code: 'changed-since-read' });
@@ -51,8 +61,8 @@ export const publishSitePages = defineCommand({
     const number = latest.number + 1;
     const released = await tx.leagues.publishSiteRelease({
       number,
-      startingDesign: starting.data,
-      design: design.data,
+      startingDesign: drafted?.startingDesign ?? starting.data,
+      design: drafted?.design ?? design.data,
       publishedByAccountId: context.accountId,
       pages: draft.pages,
     });
@@ -65,3 +75,15 @@ export const publishSitePages = defineCommand({
     return ok({ number });
   },
 });
+
+/** The draft design and its starting design when both pass their schemas; else undefined. */
+export function draftDesignOf(
+  stored: { readonly design: unknown; readonly startingDesign: string } | undefined,
+): { readonly design: DesignDocument; readonly startingDesign: StartingDesignKey } | undefined {
+  if (stored === undefined) return undefined;
+  const design = designDocumentSchema.safeParse(stored.design);
+  const starting = startingDesignSchema.safeParse(stored.startingDesign);
+  return design.success && starting.success
+    ? { design: design.data, startingDesign: starting.data }
+    : undefined;
+}

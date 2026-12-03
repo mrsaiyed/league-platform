@@ -372,6 +372,23 @@ export type LeaguesStore = {
    * (T-949); false when the league has no site or its site moved on since.
    */
   readonly saveSitePagesDraft: (pages: PagesDocument, version: number) => Promise<boolean>;
+  /**
+   * The league's draft design and the starting design it began from, as the database holds
+   * them (unchecked), and the site's version (T-46, T-949), or undefined when the league has
+   * no site yet (step 2.311, T-959). Every release sets it to the design it published.
+   */
+  readonly siteDesignDraft: () => Promise<
+    | { readonly design: unknown; readonly startingDesign: string; readonly version: number }
+    | undefined
+  >;
+  /**
+   * Replaces the draft design (already checked) and its starting design if the site is still
+   * at `version` (T-949); false when the league has no site or its site moved on since.
+   */
+  readonly saveSiteDesignDraft: (
+    draft: { readonly startingDesign: StartingDesignKey; readonly design: DesignDocument },
+    version: number,
+  ) => Promise<boolean>;
 };
 
 /** A published version of a league's site: today its design only (T3 §10, record 073). */

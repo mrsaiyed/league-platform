@@ -168,6 +168,27 @@ const definitions = {
     cards: 'raised',
     spacing: 'comfortable',
   },
+  // An association's office (step 2.311, S-228, T-958): a sober light page, the kind of
+  // paper a schools association prints on. Pale slate behind white panels with a fine line
+  // round them, dark slate text, a deep navy for the header and the numbers, and one warm
+  // accent (a burnt orange) for small labels and where the eye should land. Plain sans
+  // serif throughout, soft corners, nothing that shouts.
+  association: {
+    version: 1,
+    base: 'light',
+    colors: {
+      background: '#eef1f5',
+      panel: '#ffffff',
+      text: '#1c2633',
+      primary: '#1d3557',
+      accent: '#c2410c',
+      highlight: '#1d3557',
+    },
+    fonts: { heading: 'inter', body: 'source-sans' },
+    corners: 'soft',
+    cards: 'outlined',
+    spacing: 'comfortable',
+  },
 } satisfies Record<string, DesignDocument>;
 
 export type StartingDesignKey = keyof typeof definitions;

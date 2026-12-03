@@ -32,6 +32,7 @@ describe("a kind's starting pages (step 2.311)", () => {
       'standings',
       'bracket',
       'recent-results',
+      'sponsors',
     ]);
     expect(home?.[2]?.options).toEqual({ layout: 'full' });
   });
@@ -47,6 +48,8 @@ describe("a kind's starting pages (step 2.311)", () => {
       'bracket',
       'awards',
       'awards',
+      'trophy',
+      'sponsors',
     ]);
     expect(types(rec, 'awards')).toEqual(['champion-card', 'awards', 'awards']);
     expect(placePresetPages(rec, 'recreational')).toBeUndefined();

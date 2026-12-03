@@ -323,7 +323,13 @@ describe("the kind's starting pages (step 2.311)", () => {
   /** The stand-in keeps no site: these runs see one, its draft kept here, and its releases. */
   function withSite(slug: string, change: { notSetUp?: boolean } = {}) {
     const base = setup(slug, change);
-    const site = { draft: { version: 1 } as unknown, version: 1, published: 0 };
+    const site = {
+      draft: { version: 1 } as unknown,
+      version: 1,
+      published: 0,
+      startingDesign: 'crest',
+      design: startingDesign('crest') as unknown,
+    };
     const deps: typeof base.deps = {
       ...base.deps,
       transaction: (context, work) =>
@@ -341,6 +347,18 @@ describe("the kind's starting pages (step 2.311)", () => {
               saveSitePagesDraft: async (pages, version) => {
                 if (version !== site.version) return false;
                 site.draft = pages;
+                site.version += 1;
+                return true;
+              },
+              siteDesignDraft: async () => ({
+                design: site.design,
+                startingDesign: site.startingDesign,
+                version: site.version,
+              }),
+              saveSiteDesignDraft: async (draft, version) => {
+                if (version !== site.version) return false;
+                site.design = draft.design;
+                site.startingDesign = draft.startingDesign;
                 site.version += 1;
                 return true;
               },
@@ -366,7 +384,19 @@ describe("the kind's starting pages (step 2.311)", () => {
     const { run, site, home, shown, read } = withSite('still-waters', { notSetUp: true });
     await run({ step: 'type', intent: 'save', type: 'school' });
     expect((await read()).type).toBe('school');
-    expect(home()).toEqual(['banner', 'upcoming', 'standings', 'bracket', 'recent-results']);
+    expect(home()).toEqual([
+      'banner',
+      'upcoming',
+      'standings',
+      'bracket',
+      'recent-results',
+      'sponsors',
+    ]);
+    // And its own design in the draft design (part b, T-959), unpublished.
+    expect(site).toMatchObject({
+      startingDesign: 'association',
+      design: startingDesign('association'),
+    });
     // Chosen again before the set-up is done: the rec pages replace them.
     await run({
       step: 'type',
@@ -377,6 +407,7 @@ describe("the kind's starting pages (step 2.311)", () => {
     });
     expect((await read()).type).toBe('recreational');
     expect(home()?.[1]).toBe('headline-numbers');
+    expect(site).toMatchObject({ startingDesign: 'crest', design: startingDesign('crest') });
     expect((site.draft as PagesDocument).pages?.awards).toEqual(
       startingPagesOf('recreational').awards,
     );
@@ -416,6 +447,7 @@ describe("the kind's starting pages (step 2.311)", () => {
     await confirm('school');
     expect((await read()).type).toBe('school');
     expect(site.draft).toEqual({ version: 1 });
+    expect(site.startingDesign).toBe('crest');
     expect(site.published).toBe(0);
   });
 });

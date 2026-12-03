@@ -1,10 +1,12 @@
 // Step 2.309, against the made-up database (T-201): the transfer leaves the old site's
-// order for Home and Awards in the league's DRAFT (never published), the banner's badge and
+// order for Home and Awards in the league's DRAFT, and since T-956 (fix round 1 of 2.313)
+// publishes it while no person has shaped the site's pages; the banner's badge and
 // second line from the export's hero_badge and season_tag, through the owner's own save
 // (the same schema and size cap as Edit site, the site's version moved, T-949). A re-run
 // keeps an owner's edit (T-950); an export with no hero_badge gives the default banner;
 // another league's draft is never touched.
 import type { PGlite } from '@electric-sql/pglite';
+import { startingDesign } from '@srleagues/contracts';
 import { describeSourceTransfer, type SourceSiteText } from '@srleagues/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { freshSchema, newLeague, newSeason, one } from '../schema/schema.test-helper.ts';
@@ -29,15 +31,17 @@ async function madeUpLeague(withSite = true): Promise<Made> {
     isCurrent: true,
   });
   if (withSite) {
+    // A design that passes its schema, as a real site's does: the publish checks it (T-91).
+    const design = JSON.stringify(startingDesign('crest'));
     const { rows } = await pglite.query<{ id: string }>(
       `insert into site_releases (league_id, number, starting_design, design, published_by_account_id)
-       values ($1, 1, 'crest', '{"version": 1}'::jsonb, $2) returning id`,
-      [league.leagueId, league.ownerId],
+       values ($1, 1, 'crest', $3::jsonb, $2) returning id`,
+      [league.leagueId, league.ownerId, design],
     );
     await pglite.query(
       `insert into sites (league_id, starting_design, design_draft, published_release_id)
-       values ($1, 'crest', '{"version": 1}'::jsonb, $2)`,
-      [league.leagueId, rows[0]?.id],
+       values ($1, 'crest', $3::jsonb, $2)`,
+      [league.leagueId, rows[0]?.id, design],
     );
   }
   const { slug } = await one<{ slug: string }>(pglite, 'select slug from leagues where id = $1', [
@@ -73,11 +77,11 @@ const run = (at: Made, siteTexts: SourceSiteText[], dryRun = false) =>
     clock,
   });
 
-type Site = { draft: unknown; version: number; published: unknown };
+type Site = { draft: unknown; version: number; published: unknown; number: number };
 const siteOf = (leagueId: string) =>
   one<Site>(
     pglite,
-    `select s.pages_draft as draft, s.version, r.pages as published
+    `select s.pages_draft as draft, s.version, r.pages as published, r.number
      from sites s join site_releases r on r.id = s.published_release_id
      where s.league_id = $1`,
     [leagueId],
@@ -95,6 +99,7 @@ describe("the transfer leaves the old site's pages in the draft (step 2.309)", (
     const dry = await run(at, bannerTexts(), true);
     if (!dry.ok) throw new Error(dry.problem);
     expect(dry.done.startingPages.map((p) => p.outcome)).toEqual(['written', 'written']);
+    expect(dry.done.startingPagesPublish).toEqual({ outcome: 'published' });
     expect(await siteOf(at.leagueId)).toEqual(before);
 
     const outcome = await run(at, bannerTexts());
@@ -109,6 +114,7 @@ describe("the transfer leaves the old site's pages in the draft (step 2.309)", (
       'bracket',
       'week-awards',
       'season-awards',
+      'trophy',
       'upcoming',
       'leaders',
       'sponsors',
@@ -119,12 +125,26 @@ describe("the transfer leaves the old site's pages in the draft (step 2.309)", (
       badge: 'Made-up Season Two',
       line: 'A made-up season line',
     });
-    // The site's version moved (T-949) and nothing was published.
+    // The site's version moved (T-949), and the site had never had pages published, so the
+    // draft was published as it stands (T-956): a visitor sees the old site's order, its
+    // banner with the badge and the second line.
     expect(site.version).toBeGreaterThan(before.version);
-    expect(site.published).toEqual(before.published);
+    expect(before.published).toEqual({ version: 1 });
+    expect(site.number).toBe(before.number + 1);
+    expect(site.published).toEqual(site.draft);
+    expect((site.published as Doc).pages['home']?.sections[0]?.options).toEqual({
+      badge: 'Made-up Season Two',
+      line: 'A made-up season line',
+    });
+    expect(outcome.done.startingPagesPublish).toEqual({ outcome: 'published' });
     expect(describeSourceTransfer(outcome.plan, outcome.done, false)).toContain(
-      "- Home: laid out in the old site's order, as a draft; publish it from Edit site.",
+      "- Home and Awards were published, so a visitor sees the old site's order.",
     );
+    // A re-run with nothing changed publishes nothing more.
+    const again = await run(at, bannerTexts());
+    if (!again.ok) throw new Error(again.problem);
+    expect(again.done.startingPagesPublish).toEqual({ outcome: 'already-published' });
+    expect((await siteOf(at.leagueId)).number).toBe(site.number);
     // The two keys have a place now: neither is listed as left behind.
     const lines = describeSourceTransfer(outcome.plan, outcome.done, false).join('\n');
     expect(lines).not.toContain(' hero_badge (');
@@ -163,7 +183,35 @@ describe("the transfer leaves the old site's pages in the draft (step 2.309)", (
     const after = await siteOf(at.leagueId);
     expect((after.draft as Doc).pages['home']).toEqual(ownersHome);
     expect(after.version).toBe(versionBefore);
+    // The owner's edit is never published by a re-run (T-956).
+    expect(again.done.startingPagesPublish).toEqual({ outcome: 'not-yours-to-publish' });
+    expect(after.number).toBe(edited.number);
+    expect(after.published).toEqual(edited.published);
     expect(await siteOf(other.leagueId)).toEqual(otherBefore);
+  });
+
+  it('never publishes over pages a person published (T-956)', async () => {
+    const at = await madeUpLeague();
+    const theirs = {
+      version: 1,
+      pages: { home: { sections: [{ id: 'x', type: 'text', options: { body: 'Theirs' } }] } },
+    };
+    // The owner's own publish: release 2 holds their pages and the site points at it.
+    await pglite.query(
+      `with r as (insert into site_releases (league_id, number, starting_design, design, published_by_account_id, pages)
+         select league_id, 2, starting_design, design, published_by_account_id, $2::jsonb
+         from site_releases where league_id = $1 and number = 1 returning id)
+       update sites set published_release_id = (select id from r) where league_id = $1`,
+      [at.leagueId, JSON.stringify(theirs)],
+    );
+    const outcome = await run(at, bannerTexts());
+    if (!outcome.ok) throw new Error(outcome.problem);
+    // The draft gets the starting pages (it held none), but nothing is published.
+    expect(outcome.done.startingPages.map((p) => p.outcome)).toEqual(['written', 'written']);
+    expect(outcome.done.startingPagesPublish).toEqual({ outcome: 'not-yours-to-publish' });
+    const site = await siteOf(at.leagueId);
+    expect(site.number).toBe(2);
+    expect(site.published).toEqual(theirs);
   });
 
   it('gives the default banner when the export has no hero_badge', async () => {

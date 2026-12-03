@@ -15,8 +15,11 @@
 //   Publish the public home has the text and no banner, and Edit site still shows the hidden
 //   banner, marked.
 // - step 2.309: the transfer left the old site's order in the draft (Home: banner with the
-//   export's hero_badge and season_tag, numbers, results, standings, the week's and the
-//   season's awards, then the platform's other blocks hidden; Awards: the week's, the season's).
+//   export's hero_badge and season_tag, numbers, the champion card, results, standings, the
+//   bracket, the week's and the season's awards, the trophy, then the platform's other blocks
+//   hidden; Awards: the champion card, the week's, the season's). Since T-956 (2.313 fix 1)
+//   it also published them, the site never having had pages published by a person: the
+//   public home shows the old site's banner before any Publish, and the menu has Awards.
 // Builds the app first unless given --no-build. Pictures go to `.local/` (never committed).
 import fs from 'node:fs';
 import path from 'node:path';
@@ -247,7 +250,7 @@ if (browser && ownerState !== undefined) {
         note(
           `${label}: the old site's order, the platform's other blocks after it`,
           ids.join() ===
-            'banner,numbers,results,standings,week-awards,season-awards,upcoming,leaders,sponsors,call',
+            'banner,numbers,champion,results,standings,bracket,week-awards,season-awards,trophy,upcoming,leaders,sponsors,call',
           ids.join(),
         );
         const hidden = await page
@@ -255,7 +258,7 @@ if (browser && ownerState !== undefined) {
           .evaluateAll((all) => all.map((s) => s.getAttribute('data-block')));
         note(
           `${label}: the platform's other blocks start hidden`,
-          hidden.join() === 'upcoming,leaders,sponsors,call',
+          hidden.join() === 'upcoming,leaders,call',
           hidden.join(),
         );
         // The text as sent (the badge is drawn in capitals by its style, not its words).
@@ -281,7 +284,7 @@ if (browser && ownerState !== undefined) {
         );
         note(
           `${label}: the page picker`,
-          (await page.locator('nav.edit-site-pages a').count()) === 4,
+          (await page.locator('nav.edit-site-pages a:not(.edit-site-design-link)').count()) === 4,
         );
         note(
           `${label}: fits 390 wide`,
@@ -308,7 +311,7 @@ if (browser && ownerState !== undefined) {
           .evaluateAll((all) => all.map((s) => s.getAttribute('data-block')));
         note(
           "Awards in the old site's order",
-          awardIds.join() === 'week-awards,season-awards',
+          awardIds.join() === 'champion,week-awards,season-awards',
           awardIds.join(),
         );
         await page.goto(editor('awards', '&add=1'));
@@ -390,12 +393,7 @@ if (browser && ownerState !== undefined) {
           'a trophy added',
           (await press(page, page.locator('.edit-site-types button[value="trophy"]'))) === 'saved',
         );
-        await page.goto(editor('awards', '&add=0'));
-        note(
-          'a champion card added',
-          (await press(page, page.locator('.edit-site-types button[value="champion-card"]'))) ===
-            'saved',
-        );
+        // The champion card is already the first block of the starting Awards (2.313).
         await page.goto(editor('awards'));
         const trophy = page.locator('[data-trophy="list"]');
         note('the mirror draws the trophy', (await trophy.count()) === 1);
@@ -439,7 +437,7 @@ if (browser && ownerState !== undefined) {
     async () => {
       const { context, page } = await owner(true);
       try {
-        await page.goto(editor('home', '&add=10'));
+        await page.goto(editor('home', '&add=13'));
         note(
           'a text block at the end',
           (await press(page, page.locator('.edit-site-types button[value="text"]'))) === 'saved',
@@ -476,6 +474,18 @@ if (browser && ownerState !== undefined) {
           'the public home still has its banner before Publish',
           (await page.locator('.ui-hero').count()) > 0,
         );
+        // T-956: the transfer published its starting pages, so the public home already shows
+        // the old site's badge and second line (the text as sent: capitals are its style).
+        const hero = await page
+          .locator('.ui-hero')
+          .first()
+          .evaluate((el) => el.textContent ?? '');
+        note(
+          "published by the transfer: the public banner has the old site's badge and line",
+          hero.includes('Made-up Badge Two') && hero.includes('A made-up season line'),
+          hero.slice(0, 200),
+        );
+        note('the menu has Awards', (await page.locator('nav a[href$="/awards"]').count()) > 0);
         await page.goto(editor('home'));
         note(
           'Publish',

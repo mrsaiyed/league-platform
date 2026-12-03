@@ -150,6 +150,7 @@ export const enSite = {
   // Under the home page's tables when a note there is shortened (step 2.198, fix round).
   'home.whyThisOrder': 'Why this order? See the full standings',
   'nav.about': 'About',
+  'nav.awards': 'Awards',
   'nav.home': 'Home',
   'nav.menu': 'Menu',
   'nav.my': 'My team',
@@ -177,6 +178,7 @@ export const enSite = {
   // What a shared link to a league page previews with (step 2.134, P5 C-12).
   'page.preview.about': 'About {league}: who it is.',
   'page.preview.admin': 'The pages where {league} is run.',
+  'page.preview.awards': 'The awards and champions of {league}.',
   'page.preview.game': '{away} at {home}, a game of {league}.',
   'page.preview.gameCancelled': '{away} at {home} has been cancelled. A game of {league}.',
   'page.preview.gameCorrected':

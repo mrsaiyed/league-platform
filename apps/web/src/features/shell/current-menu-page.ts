@@ -4,7 +4,9 @@ import { leagueUrl, type LeagueAddressee } from '@srleagues/core';
 
 /**
  * The pages of a league's menu, in the order they are shown. About and Rules are the
- * league's own texts (step 2.285): in the menu only when the league has filled them.
+ * league's own texts (step 2.285): in the menu only when the league has filled them. Awards
+ * (fix round 1 of 2.313, S-317) only while the league's awards switch is on, the one rule
+ * the awards page itself answers "not found" by.
  */
 export const menuPages = [
   'home',
@@ -12,6 +14,7 @@ export const menuPages = [
   'standings',
   'stats',
   'teams',
+  'awards',
   'about',
   'rules',
 ] as const;

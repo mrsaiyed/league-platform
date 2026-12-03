@@ -252,7 +252,14 @@ async function checkAwardsPage(page, label, typeName) {
       : false;
   });
   note(`${label}: the season awards come under the weekly ones`, order);
-  const card = page.locator('[data-champion-card]');
+  // The season awards' own card: since 2.313 the transfer publishes its starting Awards, whose
+  // champion card block (the plate, first on the page) draws the same card inside it (T-956).
+  const card = page.locator('[data-awards="season"] [data-champion-card]');
+  const plate = page.locator('[data-champion-plate]');
+  note(
+    `${label}: the champion card block first on the published page names the Owls`,
+    (await plate.count()) === 1 && (await plate.innerText()).includes('Lakeside Owls'),
+  );
   const cardText = (await card.count()) === 1 ? await card.innerText() : '';
   note(
     `${label}: one champion card, the Owls with their roster and the captain marked`,
@@ -585,7 +592,13 @@ if (browser && ownerState !== undefined) {
         );
         note(
           "youth case: the champion card says the Owls' roster is not shared",
-          (await page.locator('[data-champion-roster="not-shared"]').count()) === 1,
+          // In the season awards' card and in the published champion card block (T-956).
+          (await page
+            .locator('[data-awards="season"] [data-champion-roster="not-shared"]')
+            .count()) === 1 &&
+            (await page
+              .locator('[data-champion-plate] [data-champion-roster="not-shared"]')
+              .count()) === 1,
         );
         const drawn = await page.locator('main').innerText();
         note(

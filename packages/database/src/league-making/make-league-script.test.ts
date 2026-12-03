@@ -155,7 +155,7 @@ describe('npm run league:make with no terminal', () => {
     );
     expect(ran.code).toBe(2);
     expect(ran.stderr).toContain(
-      'Starting design: one of crest, crest-light, midnight-gold, heritage-navy or clean-court',
+      'Starting design: one of crest, crest-light, midnight-gold, heritage-navy, clean-court or association',
     );
     expect(ran.stderr).toContain('Accent color: a color written #rrggbb');
     expect(ran.stdout).not.toContain('This will make');

@@ -51,6 +51,9 @@ export const enLeagueSetup = {
   'leagueSetup.look.pages.none': 'Every page starts in its standard layout.',
   'leagueSetup.look.pages.recreational':
     'Home shows results, standings and the week’s awards, with an Awards page, ready in Edit site to publish.',
+  // Two letters drawn in a design's title face on its set-up picture (step 2.311): never read
+  // aloud (the picture is hidden from screen readers; the design's name is said beside it).
+  'leagueSetup.look.swatchLetters': 'Aa',
   'leagueSetup.next': 'Next',
   'leagueSetup.notSaved': 'That was not saved. Check it and try again, or skip it.',
   'leagueSetup.offer.start': 'Set up the league',

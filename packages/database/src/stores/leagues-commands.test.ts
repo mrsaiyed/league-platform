@@ -5,15 +5,19 @@ import type { PGlite } from '@electric-sql/pglite';
 import {
   createLeague,
   createSeason,
+  placeLeagueTypePages,
   publishSiteDesign,
+  publishSitePages,
+  readSiteDraft,
   renameShortName,
+  saveSiteDesignDraft,
   setCurrentSeason,
   setLeagueStatus,
   type CommandDeps,
   type Job,
   type LeaguesTx,
 } from '@srleagues/core';
-import { startingDesign, startingDesignWith } from '@srleagues/contracts';
+import { presetDesign, startingDesign, startingDesignWith } from '@srleagues/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { commandTransaction } from '../db/command-transaction.ts';
 import { createDatabase } from '../db/create-database.ts';
@@ -508,5 +512,122 @@ describe("a league's site design on the database (step 2.187)", () => {
         [leagueId],
       ),
     ).toBe(1);
+  });
+});
+
+describe("a new league's starting design from its kind on the database (step 2.311)", () => {
+  const published = (leagueId: string) =>
+    withTransaction(db, { leagueId }, findPublishedDesign, { snapshot: 'page' });
+  async function owned(name: string) {
+    const made = await create(unique(name), { design: { startingDesign: 'crest' } });
+    expect(made.result.ok).toBe(true);
+    return as(made.leagueId, made.ownerAccountId);
+  }
+  async function version(owner: ReturnType<typeof as>) {
+    const read = await readSiteDraft(owner, {}, deps);
+    if (!read.ok || read.value.kind !== 'draft') throw new Error('no draft');
+    return { sinceRelease: read.value.sinceRelease, draftVersion: read.value.draftVersion };
+  }
+  const publish = async (owner: ReturnType<typeof as>) =>
+    publishSitePages(owner, await version(owner), deps);
+
+  it('a league made as an association opens in its design after Publish; a rec one in crest', async () => {
+    const school = await owned('kind-school');
+    const placed = await placeLeagueTypePages(school, 'school', deps);
+    expect(placed).toMatchObject({ outcome: 'written', design: { outcome: 'written' } });
+    // Only the draft: what visitors see is still the league's first release.
+    expect(await published(school.leagueId)).toMatchObject({ number: 1, startingDesign: 'crest' });
+    expect(await publish(school)).toEqual({ ok: true, value: { number: 2 } });
+    expect(await published(school.leagueId)).toEqual({
+      number: 2,
+      startingDesign: 'association',
+      design: presetDesign('association'),
+    });
+    const pages = await one<{ pages: { pages: Record<string, unknown> } }>(
+      pglite,
+      `select r.pages from sites s join site_releases r on r.id = s.published_release_id
+       where s.league_id = $1`,
+      [school.leagueId],
+    );
+    expect(Object.keys(pages.pages.pages)).toContain('home');
+
+    const rec = await owned('kind-rec');
+    expect(await placeLeagueTypePages(rec, 'recreational', deps)).toMatchObject({
+      outcome: 'written',
+      design: { outcome: 'already' },
+    });
+    expect(await publish(rec)).toMatchObject({ ok: true });
+    expect(await published(rec.leagueId)).toMatchObject({
+      number: 2,
+      startingDesign: 'crest',
+      design: startingDesign('crest'),
+    });
+  });
+
+  it('changing the design afterwards works, and an owner-chosen draft design is kept', async () => {
+    const owner = await owned('kind-change');
+    await placeLeagueTypePages(owner, 'school', deps);
+    // Another kind during set-up: the untouched design is replaced, back to crest.
+    await placeLeagueTypePages(owner, 'recreational', deps);
+    expect(
+      await one(pglite, 'select starting_design as s from sites where league_id = $1', [
+        owner.leagueId,
+      ]),
+    ).toEqual({ s: 'crest' });
+    // The owner's own draft design is never written over by a kind.
+    const gold = startingDesign('midnight-gold');
+    const { draftVersion } = await version(owner);
+    expect(
+      await saveSiteDesignDraft(
+        owner,
+        { startingDesign: 'midnight-gold', design: gold, draftVersion },
+        deps,
+      ),
+    ).toEqual({ ok: true, value: null });
+    expect(
+      await saveSiteDesignDraft(
+        owner,
+        { startingDesign: 'crest', design: startingDesign('crest'), draftVersion },
+        deps,
+      ),
+    ).toEqual({ ok: false, error: { code: 'changed-since-read' } });
+    expect(
+      await saveSiteDesignDraft(
+        owner,
+        {
+          startingDesign: 'crest',
+          design: { ...gold, colors: { ...gold.colors, primary: '</style><script>' } },
+          draftVersion: draftVersion + 1,
+        },
+        deps,
+      ),
+    ).toMatchObject({ ok: false, error: { code: 'invalid-input' } });
+    expect(await placeLeagueTypePages(owner, 'school', deps)).toMatchObject({
+      design: { outcome: 'already' },
+    });
+    expect(await publish(owner)).toMatchObject({ ok: true, value: { number: 2 } });
+    expect(await published(owner.leagueId)).toMatchObject({ number: 2, design: gold });
+    // The existing design publish still changes it; Edit site's Publish then keeps it.
+    const light = startingDesign('crest-light');
+    expect(
+      await publishSiteDesign(
+        owner,
+        { startingDesign: 'crest-light', design: light, sinceRelease: 2 },
+        deps,
+      ),
+    ).toEqual({ ok: true, value: { number: 3 } });
+    expect(await publish(owner)).toMatchObject({ ok: true, value: { number: 4 } });
+    expect(await published(owner.leagueId)).toEqual({
+      number: 4,
+      startingDesign: 'crest-light',
+      design: light,
+    });
+    expect(
+      await countOf(
+        `select count(*)::int as n from activity_log
+         where league_id = $1 and action = 'leagues.save_site_design_draft'`,
+        [owner.leagueId],
+      ),
+    ).toBe(3);
   });
 });
