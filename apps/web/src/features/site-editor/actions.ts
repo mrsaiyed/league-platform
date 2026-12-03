@@ -6,13 +6,20 @@
 // code in the address, never anything typed. Each form names the draft's version it was
 // drawn from (T-949): if someone changed the draft since, the command refuses, nothing is
 // written, and the page is drawn afresh from the draft as it is now.
-import { publishSitePages, readSiteDraft, saveSitePages } from '@srleagues/core';
+import { startingDesign, startingDesignKeys } from '@srleagues/contracts';
+import {
+  publishSitePages,
+  readSiteDraft,
+  saveSiteDesignDraft,
+  saveSitePages,
+} from '@srleagues/core';
 import { notFound, redirect } from 'next/navigation';
 import { commandContextOf } from '../../server/context.ts';
 import { webPorts } from '../../server/container.ts';
 import { loadLeaguePage } from '../../server/load-league-page.ts';
 import { shownHere } from '../../server/releases.ts';
 import { t } from '../../server/messages.ts';
+import { checkedDesign, designFieldsOf } from './design-fields.ts';
 import { applyDraftEdit, type DraftEdit } from './draft-edits.ts';
 import { editSiteAddress, pageKeyOf } from './site-address.ts';
 
@@ -91,4 +98,45 @@ export async function publishSiteAction(form: FormData): Promise<never> {
   );
   const said = published.ok ? 'published' : published.error.code;
   return redirect(editSiteAddress(view.context.league, { page: pageKeyOf(fields['page']), said }));
+}
+
+/**
+ * The Design panel (step 2.314): "start" puts a starting design's own values in the draft
+ * design; "design" saves the panel's boxes on top of the draft design, refused when a box is
+ * not valid or a text and its background cannot be read (S-318). Saved by
+ * leagues.save_site_design_draft, which names the draft's version (T-949). A refused save
+ * keeps what was typed: the boxes come back in the address (colors, fonts and words from
+ * fixed lists only, checked again when drawn), never saved.
+ */
+export async function designSiteAction(form: FormData): Promise<never> {
+  const { fields, view, context, deps } = await editorOf(form);
+  const page = pageKeyOf(fields['page']);
+  const back = (said: string, kept: Readonly<Record<string, string>> = {}) =>
+    redirect(editSiteAddress(view.context.league, { page, design: 'open', said, ...kept }));
+  const read = await readSiteDraft(context, {}, deps);
+  if (!read.ok) return back(read.error.code);
+  if (read.value.kind === 'no-site') return back('no-site');
+  const draftVersion = Number(fields['draft'] ?? '');
+  if (fields['op'] === 'start') {
+    const key = startingDesignKeys.find((k) => k === fields['starting']);
+    if (key === undefined) return back('invalid-input');
+    const saved = await saveSiteDesignDraft(
+      context,
+      { startingDesign: key, design: startingDesign(key), draftVersion },
+      deps,
+    );
+    return back(saved.ok ? 'saved' : saved.error.code);
+  }
+  const checked = checkedDesign(read.value.design, fields);
+  if (!checked.ok) {
+    return checked.code === 'unreadable'
+      ? back('unreadable', designFieldsOf(checked.design))
+      : back('invalid-input');
+  }
+  const saved = await saveSiteDesignDraft(
+    context,
+    { startingDesign: read.value.startingDesign, design: checked.design, draftVersion },
+    deps,
+  );
+  return back(saved.ok ? 'saved' : saved.error.code);
 }

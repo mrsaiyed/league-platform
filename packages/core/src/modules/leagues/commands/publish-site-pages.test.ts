@@ -91,6 +91,8 @@ describe('publishSitePages', () => {
         refused: true,
         sinceRelease: 1,
         draftVersion: 2,
+        design: red,
+        startingDesign: 'crest',
       },
     });
   });

@@ -411,3 +411,5 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 - 2.309: placeStartingPages compares pages with plain JSON.stringify; the database reorders keys, so a transfer re-run reports kept-yours instead of already (sort keys, as 2.311 does)
 
 - 2.307: a hidden child's name still shows the jersey number beside 'not shown' (publicRosterLine, team page too): check the spec means that
+
+- 2.314: the contrast refusal is only in the web action (T-961); a design saved another way is not checked; no preview sizes, drag, history; no boxes for spacing, backdrop, logo

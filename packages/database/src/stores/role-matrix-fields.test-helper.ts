@@ -817,9 +817,30 @@ export const readFields: Readonly<Record<string, ReadFields>> = {
       'type',
     ],
   },
-  // Edit site's draft (step 2.308): the document and the release it started from, no person.
+  // Edit site's draft (step 2.308): the document and the release it started from, no person;
+  // and the draft design and its starting design (step 2.314, T-962).
   'leagues.read_site_draft': {
-    all: ['draftVersion', 'kind', 'pages.version', 'refused', 'sinceRelease'],
+    all: [
+      'design.base',
+      'design.cards',
+      'design.colors.accent',
+      'design.colors.background',
+      'design.colors.highlight',
+      'design.colors.panel',
+      'design.colors.primary',
+      'design.colors.text',
+      'design.corners',
+      'design.fonts.body',
+      'design.fonts.heading',
+      'design.spacing',
+      'design.version',
+      'draftVersion',
+      'kind',
+      'pages.version',
+      'refused',
+      'sinceRelease',
+      'startingDesign',
+    ],
   },
   'leagues.read_league_settings': {
     all: [
