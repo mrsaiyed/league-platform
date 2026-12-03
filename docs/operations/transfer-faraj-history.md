@@ -197,6 +197,12 @@ The old site kept its page text and settings as named pieces of text (about 30 k
 
 Each is taken from the newest season that has one (the export's current season first). It fills a field only while that field is still empty: what you typed yourself is never overwritten, and the report says "kept your own words". A value written as code (settings the old site kept as JSON) is never put on a page: the report lists it, and you type the words yourself. The report's part "The old site's text, in your league's own words" says what became of each of the three.
 
+Two more go on your starting Home page's banner (step 2.309): `hero_badge` becomes its badge and `season_tag` its second line, chosen the same way.
+
+## Your starting pages (a draft)
+
+The transfer lays out Home and Awards in the old site's order (step 2.309): Home is the banner, the number tiles, the latest results, the standings, the latest week's awards and the season's awards, with the platform's other home blocks after them, hidden; Awards is every week's awards, then the season's. They go into your site's **draft** only: nobody sees them until you open Admin → **Edit site** and press **Publish**. Run the transfer again and a page you already have in your draft is left as it is, edited or not; the report's part "Your site's starting pages" says what became of each.
+
 Every other key is listed once under "Could not place", with how many seasons gave it, grouped by what it was for: draft, media, playoffs, schedule, rankings, other. For example, "Draft: draft_rounds (2 seasons): the draft is not on the platform yet." Only the key's name is printed, never its value.
 
 ## What did not come across, and where it is kept

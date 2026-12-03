@@ -7,6 +7,7 @@ import type { NotPlaced, SourceTransferPlan } from './plan-source-transfer.ts';
 import type { SiteTextField, SiteTextGroup, SiteTextUnusable } from './plan-site-texts.ts';
 import { oldSitePlaysMax, unreadableListed } from './old-site-plays.ts';
 import { echoValue } from './source-export-words.ts';
+import type { StartingPageOutcome } from './starting-pages.ts';
 import { describeLeftBehind, type LeftBehind } from './left-behind-words.ts';
 
 /**
@@ -93,6 +94,8 @@ export type SourceTransferDone = {
   readonly seasonsLeftRunning: readonly string[];
   /** The league's own words the old site's text fills, each as it went (step 2.286). */
   readonly siteTexts: readonly SiteTextOutcome[];
+  /** The starting Home and Awards pages in the league's draft, each as it went (step 2.309). */
+  readonly startingPages: readonly StartingPageOutcome[];
 };
 
 /** The platform's refusal codes the transfer meets, in plain words (M3 of the review). */
@@ -258,6 +261,28 @@ export const siteTextOutcomeWords = (t: SiteTextOutcome, dryRun: boolean): strin
   }
 };
 
+const startingPageWords: Readonly<Record<StartingPageOutcome['page'], string>> = {
+  home: 'Home',
+  awards: 'Awards',
+};
+
+/** The one line about each starting page the transfer leaves in the draft (step 2.309, T-950). */
+export const startingPageOutcomeWords = (p: StartingPageOutcome, dryRun: boolean): string => {
+  const page = startingPageWords[p.page];
+  switch (p.outcome) {
+    case 'written':
+      return `${page}: ${dryRun ? 'would be laid out' : 'laid out'} in the old site's order, as a draft; publish it from Edit site.`;
+    case 'already':
+      return `${page}: the draft already holds the old site's order, left as it is.`;
+    case 'kept-yours':
+      return `${page}: the draft already holds this page; your own page was kept.`;
+    case 'no-site':
+      return `${page}: the league has no site yet, so no draft was written.`;
+    case 'refused':
+      return `${page}: the old site's order was refused by the platform (${refusalInWords(p.code ?? 'invalid-input')}); lay it out in Edit site.`;
+  }
+};
+
 /** The reason of the standings adjustment that sets a ruled forfeit's result (S-300). */
 export const ruledForfeitReason = (game: string): string =>
   `Ruled a forfeit by the league (${game}); the numbers count as played`;
@@ -314,6 +339,10 @@ export function describeSourceTransfer(
       "The old site's text, in your league's own words (League settings → Your site):",
     );
     for (const t of done.siteTexts) lines.push(`- ${siteTextOutcomeWords(t, dryRun)}`);
+  }
+  if (done.startingPages.length > 0) {
+    lines.push('', "Your site's starting pages (Admin → Edit site):");
+    for (const p of done.startingPages) lines.push(`- ${startingPageOutcomeWords(p, dryRun)}`);
   }
   lines.push('', plan.notPlaced.length === 0 ? 'Everything was placed.' : 'Could not place:');
   for (const item of plan.notPlaced) lines.push(`- ${notPlacedInWords(item)}`);

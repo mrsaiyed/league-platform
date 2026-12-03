@@ -12,7 +12,9 @@
 // - scripts on: on Home a text block is added, moved up, and the banner hidden; after
 //   Publish the public home has the text and no banner, and Edit site still shows the hidden
 //   banner, marked.
-// Builds the app first unless given --no-build. Pictures go to `.local/` (never committed).
+// - step 2.309: the transfer left the old site's order in the draft (Home: banner with the
+//   export's hero_badge and season_tag, numbers, results, standings, the week's and the
+//   season's awards, then the platform's other blocks hidden; Awards: the week's, the season's).
 // Builds the app first unless given --no-build. Pictures go to `.local/` (never committed).
 import fs from 'node:fs';
 import path from 'node:path';
@@ -127,6 +129,10 @@ const madeUpExport = {
       },
       { id: D(62), season_id: S2, week: 2, akhlaq: 'Di Madeup' },
     ],
+    content_blocks: [
+      { id: D(81), key: 'hero_badge', value: 'Made-up Badge Two', season_id: S2 },
+      { id: D(82), key: 'season_tag', value: 'A made-up season line', season_id: S2 },
+    ],
   },
 };
 fs.mkdirSync('.local', { recursive: true });
@@ -237,9 +243,26 @@ if (browser && ownerState !== undefined) {
           .locator('section[data-block]')
           .evaluateAll((all) => all.map((s) => s.getAttribute('data-block')));
         note(
-          `${label}: every block of the default home`,
-          ids.join() === 'banner,numbers,upcoming,results,standings,leaders,sponsors,call',
+          `${label}: the old site's order, the platform's other blocks after it`,
+          ids.join() ===
+            'banner,numbers,results,standings,week-awards,season-awards,upcoming,leaders,sponsors,call',
           ids.join(),
+        );
+        const hidden = await page
+          .locator('section[data-block][data-hidden="true"]')
+          .evaluateAll((all) => all.map((s) => s.getAttribute('data-block')));
+        note(
+          `${label}: the platform's other blocks start hidden`,
+          hidden.join() === 'upcoming,leaders,sponsors,call',
+          hidden.join(),
+        );
+        const banner = await page
+          .locator('section[data-block="banner"] .edit-block-drawn')
+          .innerText();
+        note(
+          `${label}: the banner has the old site's badge and season line`,
+          banner.includes('Made-up Badge Two') && banner.includes('A made-up season line'),
+          banner.slice(0, 200),
         );
         for (const name of ['Edit', 'Move up', 'Move down', 'Hide', 'Remove']) {
           note(
@@ -276,6 +299,15 @@ if (browser && ownerState !== undefined) {
     async () => {
       const { context, page } = await owner(false);
       try {
+        await page.goto(editor('awards'));
+        const awardIds = await page
+          .locator('section[data-block]')
+          .evaluateAll((all) => all.map((s) => s.getAttribute('data-block')));
+        note(
+          "Awards in the old site's order",
+          awardIds.join() === 'week-awards,season-awards',
+          awardIds.join(),
+        );
         await page.goto(editor('awards', '&add=1'));
         note(
           'the block list offers Text',
@@ -338,7 +370,7 @@ if (browser && ownerState !== undefined) {
     async () => {
       const { context, page } = await owner(true);
       try {
-        await page.goto(editor('home', '&add=8'));
+        await page.goto(editor('home', '&add=10'));
         note(
           'a text block at the end',
           (await press(page, page.locator('.edit-site-types button[value="text"]'))) === 'saved',

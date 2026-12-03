@@ -9,7 +9,7 @@ import { PGlite } from '@electric-sql/pglite';
 import { describe, expect, it } from 'vitest';
 import { applyMigrations } from '../migrations/apply-migrations.ts';
 import { pgliteDriver } from '../migrations/pglite-driver.ts';
-import { sampleExport } from '../transfers/source-transfer-sample.test-helper.ts';
+import { ids, sampleExport } from '../transfers/source-transfer-sample.test-helper.ts';
 import { seedLeaguesInto } from './seed-leagues.ts';
 import { transferIntoDraftLeague, transferredLeague } from './transfer-into-draft-league.ts';
 
@@ -61,7 +61,24 @@ describe('transferIntoDraftLeague beside other leagues (T-65)', () => {
       const leagues = await pglite.query<{ n: number }>('select count(*)::int as n from leagues');
       expect(leagues.rows[0]?.n ?? 0).toBeGreaterThanOrEqual(2);
 
-      const done = await transferIntoDraftLeague(pglite, { data: sampleExport(), waiting: [] });
+      const data = {
+        ...sampleExport(),
+        siteTexts: [
+          {
+            id: '00000000-0000-4000-8000-000000000981',
+            key: 'hero_badge',
+            value: 'Made-up Badge',
+            seasonId: ids.s2,
+          },
+          {
+            id: '00000000-0000-4000-8000-000000000982',
+            key: 'season_tag',
+            value: 'A made-up line',
+            seasonId: ids.s2,
+          },
+        ],
+      };
+      const done = await transferIntoDraftLeague(pglite, { data, waiting: [] });
       expect(done).toMatchObject({ ok: true });
       const made = await pglite.query<{ id: string }>('select id from leagues where slug = $1', [
         transferredLeague.slug,
@@ -82,6 +99,33 @@ describe('transferIntoDraftLeague beside other leagues (T-65)', () => {
       expect(looks.rows).toHaveLength(1);
       expect(looks.rows[0]?.starting_design).toBe('heritage-navy');
       expect(looks.rows[0]?.design.backdrop).toBe('geometric');
+      // The practice start leaves the old site's order in the DRAFT (step 2.309); the
+      // published release holds no page, so a visitor sees nothing new until Publish.
+      type Doc = { pages: Record<string, { sections: { id: string; options: object }[] }> };
+      const site = await pglite.query<{ draft: Doc; published: unknown }>(
+        `select s.pages_draft as draft, r.pages as published
+         from sites s join site_releases r on r.id = s.published_release_id
+         where s.league_id = $1`,
+        [draftId],
+      );
+      const draft = site.rows[0]?.draft;
+      expect(draft?.pages['home']?.sections.map((b) => b.id).slice(0, 6)).toEqual([
+        'banner',
+        'numbers',
+        'results',
+        'standings',
+        'week-awards',
+        'season-awards',
+      ]);
+      expect(draft?.pages['home']?.sections[0]?.options).toEqual({
+        badge: 'Made-up Badge',
+        line: 'A made-up line',
+      });
+      expect(draft?.pages['awards']?.sections.map((b) => b.id)).toEqual([
+        'week-awards',
+        'season-awards',
+      ]);
+      expect(site.rows[0]?.published).toEqual({ version: 1 });
     } finally {
       await pglite.close();
     }

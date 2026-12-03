@@ -20,12 +20,14 @@ import { z } from 'zod';
 export const mostBlocksPerPage = 40;
 /** The longest a short text of a block may be: a badge, a headline, a title. */
 export const shortTextMost = 80;
+/** The longest a banner's line (its text, its second line) may be. */
+export const lineTextMost = 300;
 /** The longest a line or a paragraph of a block may be. */
 export const longTextMost = 2000;
 
 /** Text an admin writes into a block: in any script, trimmed of nothing, never empty. */
 const shortText = z.string().trim().min(1).max(shortTextMost);
-const lineText = z.string().trim().min(1).max(300);
+const lineText = z.string().trim().min(1).max(lineTextMost);
 const longText = z.string().trim().min(1).max(longTextMost);
 
 // One strict schema per block type (T-91): an option it does not know is refused.
