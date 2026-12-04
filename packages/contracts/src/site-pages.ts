@@ -96,6 +96,13 @@ export const sponsorsOptions = z.strictObject({
     .refine((tiers) => new Set(tiers).size === tiers.length, 'A tier is named twice')
     .optional(),
 });
+/**
+ * The schools (or clubs) grid: a card per team of the season, grouped by division, each its
+ * team's page. Nothing is drawn while the season has no teams.
+ */
+export const schoolsOptions = z.strictObject({
+  title: shortText.optional(),
+});
 /** The band that invites a visitor to see the teams. */
 export const callBandOptions = z.strictObject({});
 /** A league's awards: every week's, the season's, or only the latest week's. */
@@ -142,6 +149,7 @@ export const blockOptionSchemas = {
   standings: standingsOptions,
   leaders: leadersOptions,
   sponsors: sponsorsOptions,
+  schools: schoolsOptions,
   'call-band': callBandOptions,
   awards: awardsOptions,
   'champion-card': championCardOptions,
@@ -175,6 +183,7 @@ const blockSchema = z.discriminatedUnion('type', [
   blockOf('standings'),
   blockOf('leaders'),
   blockOf('sponsors'),
+  blockOf('schools'),
   blockOf('call-band'),
   blockOf('awards'),
   blockOf('champion-card'),
@@ -204,6 +213,7 @@ export const pageBlockTypes = {
     'recent-results',
     'standings',
     'leaders',
+    'schools',
     'sponsors',
     'call-band',
     'awards',

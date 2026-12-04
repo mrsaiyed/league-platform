@@ -14,6 +14,8 @@ const shots = [
   ['setup-divisions', 390],
   ['team-color', 390],
   ['comparison', 1280],
+  ['association-home', 390],
+  ['association-home', 1280],
 ];
 const browser = await chromium.launch({
   executablePath: process.env.BROWSER_EXECUTABLE || undefined,

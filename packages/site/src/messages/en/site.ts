@@ -137,6 +137,8 @@ export const enSite = {
   // Over "Recent results": the list opens with decided games and may end with one whose
   // result is still awaited, so its label is true of both.
   'home.results.kicker': 'Latest games',
+  'home.schools': 'Schools',
+  'home.schools.kicker': 'Every team, by district',
   'home.seeTeams': 'See the teams',
   'home.sponsors': 'Sponsors',
   'home.sponsors.kicker': 'Thank you',

@@ -832,6 +832,61 @@ html {
 .home-tables > * {
   min-inline-size: 0;
 }
+/* The schools grid (step 2.319): a card per team, grouped by division, each with its
+   initials badge in the team's own color (the design's accent when it has none). */
+.schools-group + .schools-group {
+  margin-block-start: var(--step-4);
+}
+.league-site .schools-division {
+  margin: 0 0 var(--step-2);
+  font-family: var(--font-heading);
+  font-size: var(--text-16);
+  color: var(--color-muted);
+}
+.schools-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr));
+  gap: var(--step-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.schools-card {
+  min-inline-size: 0;
+  background: var(--color-panel);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-small);
+}
+.schools-card > a,
+.schools-card > span:first-child {
+  display: flex;
+  align-items: center;
+  gap: var(--step-2);
+  min-block-size: var(--tap);
+  padding: var(--step-2);
+  color: var(--color-text);
+  text-decoration: none;
+  line-height: 1.2;
+}
+.schools-badge {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 2.25rem;
+  block-size: 2.25rem;
+  border-radius: 50%;
+  background: var(--school-color, var(--color-pop));
+  color: var(--school-ink, var(--color-accent-text));
+  font-family: var(--font-heading);
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+.schools-name {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
 @media (min-width: 64rem) {
   /* The two columns are one height, and each is a column of its own parts, so what
      stands last in the shorter one (the leaders under the standings) can take up the

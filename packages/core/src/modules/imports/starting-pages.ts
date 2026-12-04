@@ -172,7 +172,7 @@ function onlyStarting(
 // The recreational set is the transfer's pages above with no old site's text; the
 // association set puts the schedule and the district standings first (P9 §2: games to
 // come, then the standings by district, then the latest results), the platform's other
-// home blocks hidden for the owner to show. A schools grid joins when its block exists.
+// home blocks hidden for the owner to show. The schools grid (step 2.319) follows the standings.
 
 /** The pages a set starts, in the order they are written. */
 export function startingPagesOf(set: StartingPageSet): Partial<Record<PageKey, PageDocument>> {
@@ -185,7 +185,8 @@ export function startingPagesOf(set: StartingPageSet): Partial<Record<PageKey, P
           sections: [
             { id: 'banner', type: 'banner', options: {} },
             { id: 'upcoming', type: 'upcoming', options: {} },
-            { id: 'standings', type: 'standings', options: { layout: 'full' } },
+            { id: 'standings', type: 'standings', options: { layout: 'compact' } },
+            { id: 'schools', type: 'schools', options: {} },
             { id: 'bracket', type: 'bracket', options: {} },
             { id: 'results', type: 'recent-results', options: {} },
             { id: 'numbers', type: 'headline-numbers', options: {}, hidden: true },

@@ -86,6 +86,7 @@ export const optionFields: { readonly [T in BlockType]: readonly OptionField[] }
     { option: 'seeds', kind: 'on', unset: true },
   ],
   leaders: [],
+  schools: [{ option: 'title', kind: 'text' }],
   sponsors: [],
   'call-band': [],
   awards: [
