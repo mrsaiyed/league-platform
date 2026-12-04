@@ -338,7 +338,7 @@ function fewPoints(own: number, other: number, home: boolean, random: () => numb
  * A small score as the sport counts it (step 2.294 fix 1), the winner kept, read from the
  * sports list: a sport played in sets counts sets (the winner 3, the loser at most 2); one
  * with small scores played in quarters counts touchdowns and field goals (7s and 3s); the
- * rest goals or runs. No game is drawn, not even where the sport allows it (S-291).
+ * rest goals or runs. The winner is kept, and a level game stays level (step 2.322, S-327).
  */
 function scoredAs(sportKey: string, home: number, away: number): [number, number] {
   const periodWord = sportOf(sportKey)?.periodWord;
@@ -427,6 +427,7 @@ export function planSimulation(
   const problem = simulationProblem(options);
   if (problem !== null) throw new Error(problem);
   const shape: SimulationShape = { ...simulatedLeagueShape, ...shaped };
+  const drawsAllowed = sportOf(shape.sportKey)?.ending === 'win-draw-loss';
   const random = generator(options.seed);
   // The schools from their own seed when one is given; else from the season's, as before.
   const schoolRandom = shape.schoolSeed === null ? random : generator(shape.schoolSeed);
@@ -476,9 +477,11 @@ export function planSimulation(
         const vt = division.teams[v]!;
         let homeScore = score(ht.strength, vt.strength, true, random);
         let awayScore = score(vt.strength, ht.strength, false, random);
-        // No ties: a level game goes to overtime, and one side wins it.
+        // A level game goes to overtime and one side wins it, except in a sport whose games may
+        // end level (the sports list says which): a drawn game of a final-score-only league stays drawn (S-327).
+        // `drawsAllowed` is read from the sports list; no sport is named here.
         const edge = shape.scores === 'points' ? 2 : 1;
-        if (homeScore === awayScore) {
+        if (homeScore === awayScore && !(drawsAllowed && shape.scores === 'small')) {
           if (random() < 0.5) homeScore += edge;
           else awayScore += edge;
         }

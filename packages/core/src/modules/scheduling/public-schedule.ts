@@ -126,13 +126,24 @@ function lastDayOf(round: RoundToPlace): string | null {
   return days.length === 0 ? null : days.reduce((a, b) => (a >= b ? a : b));
 }
 
-/** What the order of rounds reads: a round's number and its date (yyyy-mm-dd or null). */
-export type RoundToOrder = { readonly number: number; readonly date: string | null };
+/**
+ * What the order of rounds reads: a round's number, its date (yyyy-mm-dd or null) and,
+ * when the caller has them, its games (only whether there are any matters).
+ */
+export type RoundToOrder = {
+  readonly number: number;
+  readonly date: string | null;
+  readonly games?: readonly unknown[];
+};
+
+/** A week only its awards hold: no day and no game (step 2.322, T-970). */
+const isWeekOnly = (r: RoundToOrder): boolean => r.date === null && r.games?.length === 0;
 
 /**
- * The order rounds are listed in everywhere (S-61): by their dates, rounds with no date
- * after the dated ones, rounds of one date (or both with none) by number. The number is
- * kept as it is (S-55): a round added later that is dated in the middle is listed there.
+ * The order of two rounds that both have a day, or neither (S-61): by their dates, rounds
+ * with no date after the dated ones, rounds of one date (or both with none) by number. The
+ * number is kept as it is (S-55): a round added later that is dated in the middle is listed
+ * there.
  */
 export function compareRounds(a: RoundToOrder, b: RoundToOrder): number {
   if (a.date !== b.date) {
@@ -143,9 +154,23 @@ export function compareRounds(a: RoundToOrder, b: RoundToOrder): number {
   return a.number - b.number;
 }
 
-/** The rounds in the order of their dates (compareRounds), as a new list. */
+/**
+ * The rounds in the order they are listed everywhere (S-61, T-970): the order of their
+ * dates (compareRounds), as a new list; except a week with no day and no game, which only
+ * its awards hold (a transfer makes one, step 2.317), sits in its own week's place: right
+ * after the last dated round (or earlier such week) of a lower number, or first when no dated round has a lower
+ * number. Rounds with games but no day still come after the dated ones.
+ */
 export function inRoundOrder<R extends RoundToOrder>(rounds: readonly R[]): R[] {
-  return [...rounds].sort(compareRounds);
+  const listed = rounds.filter((r) => !isWeekOnly(r)).sort(compareRounds);
+  for (const weekOnly of rounds.filter(isWeekOnly).sort((a, b) => a.number - b.number)) {
+    let at = 0;
+    for (const [k, r] of listed.entries()) {
+      if ((r.date !== null || isWeekOnly(r)) && r.number < weekOnly.number) at = k + 1;
+    }
+    listed.splice(at, 0, weekOnly);
+  }
+  return listed;
 }
 
 /**

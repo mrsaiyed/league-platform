@@ -103,7 +103,7 @@ export async function publishSiteAction(form: FormData): Promise<never> {
 /**
  * The Design panel (step 2.314): "start" puts a starting design's own values in the draft
  * design; "design" saves the panel's boxes on top of the draft design, refused when a box is
- * not valid or a text and its background cannot be read (S-318). Saved by
+ * not valid, and by core when a text and its background cannot be read (S-318, T-970). Saved by
  * leagues.save_site_design_draft, which names the draft's version (T-949). A refused save
  * keeps what was typed: the boxes come back in the address (colors, fonts and words from
  * fixed lists only, checked again when drawn), never saved.
@@ -128,15 +128,16 @@ export async function designSiteAction(form: FormData): Promise<never> {
     return back(saved.ok ? 'saved' : saved.error.code);
   }
   const checked = checkedDesign(read.value.design, fields);
-  if (!checked.ok) {
-    return checked.code === 'unreadable'
-      ? back('unreadable', designFieldsOf(checked.design))
-      : back('invalid-input');
-  }
+  if (!checked.ok) return back('invalid-input');
   const saved = await saveSiteDesignDraft(
     context,
     { startingDesign: read.value.startingDesign, design: checked.design, draftVersion },
     deps,
   );
+  // Core refuses a text that cannot be read on its background (S-318); the page names the pair
+  // and a shade that would read from the boxes kept in the address.
+  if (!saved.ok && saved.error.code === 'unreadable') {
+    return back('unreadable', designFieldsOf(checked.design));
+  }
   return back(saved.ok ? 'saved' : saved.error.code);
 }

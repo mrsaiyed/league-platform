@@ -14,7 +14,9 @@ import {
   newSeason,
   type MadeLeague,
 } from '../schema/schema.test-helper.ts';
+import { findPublicSeason } from './find-public-season.ts';
 import { listLeagueSeasons } from './list-league-seasons.ts';
+import { listPublicSeasons } from './list-public-seasons.ts';
 
 let pglite: PGlite;
 let db: DatabaseHandle;
@@ -93,6 +95,41 @@ describe('listLeagueSeasons', () => {
     expect(rows.map((r) => r.isPublic)).toEqual([true, true, true, false, false]);
     // Each says its program, the rule of who may be told of it (mayListSeason) needs it.
     expect(rows.find((r) => r.slug === 'camp-2027')?.programId).toBe(otherProgram);
+  });
+
+  // Step 2.322: seasons with no start day were ordered by name; now as the others, the newer
+  // made first (their names here run the other way, so a name order would fail).
+  it('lists public seasons with no start day newest made first, in every list that orders them', async () => {
+    const c = await newLeague(pglite);
+    const made = async (slug: string, name: string, madeAt: string, startsOn: string | null) => {
+      await pglite.query(
+        `insert into seasons (league_id, program_id, slug, name, status, starts_on, created_at)
+         values ($1, $2, $3, $4, 'active', $5, $6)`,
+        [c.leagueId, c.defaultProgramId, slug, name, startsOn, madeAt],
+      );
+    };
+    await made('alpha', 'Alpha', '2026-01-01T00:00:00Z', null);
+    await made('zulu', 'Zulu', '2026-03-01T00:00:00Z', null);
+    await made('mike', 'Mike', '2026-02-01T00:00:00Z', null);
+    await made('dated', 'Dated', '2025-01-01T00:00:00Z', '2026-09-01');
+    const want = ['dated', 'zulu', 'mike', 'alpha'];
+    const league = await withTransaction(db, { leagueId: c.leagueId }, listLeagueSeasons);
+    expect(listed(league)).toEqual(want);
+    const publicList = await withTransaction(db, { leagueId: c.leagueId }, listPublicSeasons);
+    expect(listed(publicList)).toEqual(want);
+    // With none current, the season the address shows is the first of that order.
+    const shown = await withTransaction(db, { leagueId: c.leagueId }, (scope) =>
+      findPublicSeason(scope),
+    );
+    expect(shown?.slug).toBe('dated');
+    await pglite.query(
+      "update seasons set starts_on = null where slug = 'dated' and league_id = $1",
+      [c.leagueId],
+    );
+    const undated = await withTransaction(db, { leagueId: c.leagueId }, (scope) =>
+      findPublicSeason(scope),
+    );
+    expect(undated?.slug).toBe('zulu');
   });
 
   it('leaves out a season in the bin, and every season of a program in the bin', async () => {
