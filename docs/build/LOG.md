@@ -4,6 +4,8 @@ Moved out of `STATUS.md` on 2026-11-22 so that the status stays short (USAGE.md,
 
 ## Entries
 
+- 2026-12-04 21:47 UTC — Step 2.320 landed (2026-12-04): the association walk run step by step at 390 by a script; a league started on the account page now has a site from the start (S-325), so its kind places its pages; the account page and the set-up's sport note fit 390; the walk page's words corrected; T-968.
+
 - 2026-12-04 20:34 UTC — Step 2.319 landed (2026-12-04): the practice association's six school leagues publish their association design and pages; a schools grid block by district; the association Home's standings compact; the walk page true; pictures beside a mock in docs/build/handover/association-side (S-324).
 
 - 2026-12-03 06:33 UTC — Step 2.316 landed (one GitHub pass after a merge with 2.317, one fix and the plan-file merge; the lead looked at ours-home-390 beside old-home-390, rule 17.8): champion card with trophy mark and roster grid, a Reigning champions plate, the bracket as game cards with scores, season and week awards as cards with marks (Home and Awards), the trophy as a banner wall, sponsors as cards; the newest season's champion; no separate champion section on Home. S-320, S-321 Decided for you; T-963 to T-965.
