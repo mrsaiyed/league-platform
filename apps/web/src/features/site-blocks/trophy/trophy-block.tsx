@@ -25,7 +25,8 @@ export function TrophyBlock({
 }) {
   if (champions.length === 0) return null;
   const title = options.title ?? t('awards.trophy');
-  if (options.style === 'banner-wall') {
+  // A trophy with no style chosen hangs as banners, as the transfer's own does (S-323).
+  if (options.style !== 'list') {
     return (
       <Section title={title}>
         <ul className="trophy-wall" data-trophy="banner-wall">

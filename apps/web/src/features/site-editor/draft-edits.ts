@@ -98,7 +98,7 @@ export const optionFields: { readonly [T in BlockType]: readonly OptionField[] }
   'champion-card': [],
   trophy: [
     { option: 'title', kind: 'text' },
-    { option: 'style', kind: 'choice', choices: ['list', 'banner-wall'] },
+    { option: 'style', kind: 'choice', choices: ['banner-wall', 'list'] },
   ],
   bracket: [],
   'team-games': [],

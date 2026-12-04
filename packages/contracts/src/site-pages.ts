@@ -113,7 +113,8 @@ export const championCardOptions = z.strictObject({
 });
 /**
  * The trophy (C-5, P5 §6): the league's champions by season. The list and banner-wall styles
- * are built; the 3D style is step 2.310 and refused until then (T-91).
+ * are built (no style chosen hangs as banners, S-323); the 3D style is step 2.310 and refused
+ * until then (T-91).
  */
 export const trophyOptions = z.strictObject({
   style: z.enum(['list', 'banner-wall']).optional(),

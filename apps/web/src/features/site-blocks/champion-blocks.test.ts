@@ -209,6 +209,16 @@ describe('the champion card and the trophy (C-5)', () => {
     expect(awards(twoPages.pages?.awards ?? defaultPages.awards, [])).toBe('');
   });
 
+  it('a trophy with no style chosen, as Edit site adds it, hangs as banners (S-323)', () => {
+    const added = parsed({
+      version: 1,
+      pages: { awards: pageWith([{ id: 't', type: 'trophy', options: {} }]) },
+    }).pages?.awards;
+    const drawn = awards(added ?? defaultPages.awards);
+    expect(drawn).toContain('data-trophy="banner-wall"');
+    expect(drawn).not.toContain('data-trophy="list"');
+  });
+
   it('the trophy lists every champion by season, newest first, with the captain', () => {
     const drawn = home(twoPages.pages?.home ?? defaultPages.home);
     const list = drawn.slice(drawn.indexOf('data-trophy="list"'));
