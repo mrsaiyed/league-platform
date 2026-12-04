@@ -5,7 +5,7 @@
 // preset's privacy, and every season passes the extended check; all of it under the stated
 // start limit. Faults planted afterwards fail the new checks by name.
 import { startingPagesOf } from '@srleagues/core';
-import { sports, startingDesign } from '@srleagues/contracts';
+import { seasonRulesPreset, sports, startingDesign, withSportRules } from '@srleagues/contracts';
 import { PGlite } from '@electric-sql/pglite';
 import { describe, expect, it } from 'vitest';
 import { applyMigrations, pgliteDriver } from '../migrations/index.ts';
@@ -18,6 +18,7 @@ import {
   simulateAssociationInto,
 } from './simulate-association.ts';
 import { checkSimulatedLeague } from './simulate-league-check.ts';
+import { expectedTables } from './simulate-league-expected.ts';
 
 /** The start's stated limit: "about two minutes" (STAGE-2 step 2.294). */
 const startLimitSeconds = 120;
@@ -81,8 +82,43 @@ describe('the simulated association plan', () => {
       expect(madeOfSevensAndThrees(g.homeScore) && madeOfSevensAndThrees(g.awayScore)).toBe(true);
     }
     expect(football.some((g) => g.homeScore + g.awayScore >= 14)).toBe(true);
-    // No game is drawn (S-291), soccer's included.
-    for (const plan of plans) for (const g of plan.games) expect(g.homeScore).not.toBe(g.awayScore);
+    // A game is drawn only in a sport that ends in a draw (S-327); every other game has a winner.
+    for (const plan of plans) {
+      const draws = sports.find((s) => s.key === plan.sportKey)?.ending === 'win-draw-loss';
+      for (const g of plan.games) {
+        if (!draws) expect(g.homeScore).not.toBe(g.awayScore);
+      }
+    }
+  });
+
+  it('ends some soccer games in a draw, the same ones every time, and counts it 1 point each', () => {
+    const soccer = (plans: ReturnType<typeof planAssociation>) =>
+      plans.find((p) => sports.find((s) => s.key === p.sportKey)?.ending === 'win-draw-loss')!;
+    const plan = soccer(planAssociation(associationOn));
+    const drawn = plan.games.filter((g) => g.homeScore === g.awayScore && g.callOff === null);
+    expect(drawn.length).toBeGreaterThan(0);
+    expect(drawn.length).toBeLessThan(plan.games.length);
+    // Repeatable: planned again from the same seed, the same games are drawn.
+    const again = soccer(planAssociation(associationOn));
+    expect(again.games.map((g) => [g.number, g.homeScore, g.awayScore])).toEqual(
+      plan.games.map((g) => [g.number, g.homeScore, g.awayScore]),
+    );
+    // The worked-out table: each side of a draw has 1 point, a win 3 (the soccer row's own).
+    const sport = sports.find((s) => s.key === plan.sportKey)!;
+    expect([sport.points.win, sport.points.draw]).toEqual([3, 1]);
+    const rules = withSportRules(seasonRulesPreset('high-school'), sport);
+    const rows = expectedTables(plan, rules).flatMap((t) => [...t.rows.values()]);
+    for (const row of rows) {
+      expect(row.points).toBe(3 * row.wins + 1 * row.ties);
+    }
+    // A game called off has no result, so no draw to count.
+    const drawnTeams = new Set(drawn.flatMap((g) => [g.home, g.away]));
+    expect(
+      rows
+        .filter((r) => r.ties > 0)
+        .map((r) => r.team)
+        .sort(),
+    ).toEqual([...drawnTeams].sort());
   });
 });
 

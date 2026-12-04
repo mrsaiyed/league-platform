@@ -281,10 +281,12 @@ export async function checkSimulatedLeague(
     const decided = plan.games.filter((g) => expectedGame(g, rules).home !== null).length;
     const wins = lines.reduce((s, l) => s + l.wins, 0);
     const losses = lines.reduce((s, l) => s + l.losses, 0);
+    // A drawn game (step 2.322) is a tie on each side's line: two ties, one game.
+    const ties = lines.reduce((s, l) => s + l.ties, 0);
     checks.push({
       name: 'wins-equal-losses',
-      ok: wins === losses && wins === decided,
-      detail: `${wins} wins, ${losses} losses, ${decided} games decided in the plan`,
+      ok: wins === losses && ties % 2 === 0 && wins + ties / 2 === decided,
+      detail: `${wins} wins, ${losses} losses, ${ties / 2} draws, ${decided} games decided in the plan`,
     });
 
     const balance = tables.map((t) => {

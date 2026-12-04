@@ -309,6 +309,29 @@ describe('schedule', () => {
     expect(findPrivateFields(schedule, { privateValues: [] })).toEqual([]);
   });
 
+  it('seats a week with no day and no game (awards only) in its own week, upcoming, never current (2.322)', async () => {
+    // A league of its own, so no other case here sees its season.
+    const mine = await newLeague(pglite, unique('pub'));
+    const season = await newSeason(pglite, mine.leagueId, mine.defaultProgramId, {
+      slug: 'awards-weeks',
+      isCurrent: true,
+    });
+    await pglite.query("update seasons set status = 'active' where id = $1", [season]);
+    const week1 = await newRound(pglite, mine.leagueId, season, 1);
+    await newRound(pglite, mine.leagueId, season, 2);
+    const week3 = await newRound(pglite, mine.leagueId, season, 3);
+    await pglite.query("update rounds set date = '2026-11-01' where id = $1", [week1]);
+    await pglite.query("update rounds set date = '2026-11-15' where id = $1", [week3]);
+    const schedule = await withTransaction(db, { leagueId: mine.leagueId }, (scope) =>
+      listPublicSchedule(scope, season, '2026-11-10'),
+    );
+    expect(schedule?.rounds.map((r) => [r.number, r.phase])).toEqual([
+      [1, 'past'],
+      [2, 'upcoming'],
+      [3, 'current'],
+    ]);
+  });
+
   it('shows no schedule for a season being set up', async () => {
     expect(
       await inLeague((scope) => listPublicSchedule(scope, draftSeasonId, '2026-11-20')),
