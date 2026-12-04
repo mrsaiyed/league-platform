@@ -87,7 +87,7 @@ The 3D trophy, the draft with its timer, media collections, weekly awards, and r
 
 ### 2.2 A season at TCSAAL's size
 
-1. **Schools join.** The office imports the list of schools and invites each athletic director.
+1. **Schools join.** The office imports the list of schools and invites each athletic director. Since step 2.321 one file loads the schools into their districts: the people-and-teams import reads a District (or Division) column, creates the districts the season has not got and puts each school in its own (P4 §3, S-326).
 2. **Teams are declared.** Each athletic director says which programs the school will enter. The office approves.
 3. **Rosters.** Coaches or athletic directors enter students, or import them from a spreadsheet. Students are minors: a child under 13 is registered by a parent, older students can have their own accounts (R-11, R-12), and public pages show limited names (R-14).
 4. **Schedule.** The office builds or imports each program's schedule by district.
@@ -97,18 +97,18 @@ The 3D trophy, the draft with its timer, media collections, weekly awards, and r
 
 ### 2.3 What TCSAAL needs that the first release does not have
 
-| Need                                                               | Stage in [T10](../technical/T10-build-order.md)                     |
-| ------------------------------------------------------------------ | ------------------------------------------------------------------- |
-| Several programs under one league                                  | 6 to add a program; Admin → Teams works with several (2.293, T-928) |
-| Clubs and club admins                                              | 6                                                                   |
-| Roles limited to one program                                       | 6                                                                   |
-| Bulk import of schools, teams, rosters and schedules               | Import arrives at stage 2; bulk tools at 6                          |
-| Result confirmation and disputes between two schools               | 6                                                                   |
-| Brackets fed from several districts                                | 6                                                                   |
-| Eligibility records for students                                   | After 6; needs TCSAAL's actual rules                                |
-| Live tracking for sports other than basketball                     | Sport by sport after 6                                              |
-| Academic competitions                                              | Out of scope unless they fit "teams, schedule, results" as they are |
-| A contract: data ownership, student privacy, support hours, uptime | A business matter at sale time (B-9, B-10)                          |
+| Need                                                               | Stage in [T10](../technical/T10-build-order.md)                                                    |
+| ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
+| Several programs under one league                                  | 6 to add a program; Admin → Teams works with several (2.293, T-928)                                |
+| Clubs and club admins                                              | 6                                                                                                  |
+| Roles limited to one program                                       | 6                                                                                                  |
+| Bulk import of schools, teams, rosters and schedules               | Import arrives at stage 2 (schools into districts from one file since step 2.321); bulk tools at 6 |
+| Result confirmation and disputes between two schools               | 6                                                                                                  |
+| Brackets fed from several districts                                | 6                                                                                                  |
+| Eligibility records for students                                   | After 6; needs TCSAAL's actual rules                                                               |
+| Live tracking for sports other than basketball                     | Sport by sport after 6                                                                             |
+| Academic competitions                                              | Out of scope unless they fit "teams, schedule, results" as they are                                |
+| A contract: data ownership, student privacy, support hours, uptime | A business matter at sale time (B-9, B-10)                                                         |
 
 **F-4 (agreed, changed November 12): we show TCSAAL a demo when Al-Hadi's season ends, and we ask for a pilot, not the whole association.** The demo is described in section 3. At that meeting we say plainly what is built, what is not (the table above), and what size we have tested (F-5, F-9). We ask for two things: a pilot next season (one sport, or one district), and an hour of their time to correct the assumptions in this section. The whole association still waits for stage 6 and the load tests. We keep making sure nothing before then blocks it (U-12).
 
