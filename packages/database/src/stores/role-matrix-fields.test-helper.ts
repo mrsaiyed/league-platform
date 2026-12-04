@@ -575,9 +575,14 @@ export const readFields: Readonly<Record<string, ReadFields>> = {
   'imports.get_people_import': {
     all: [
       'columnsFound[]',
+      'created.divisions',
       'created.entries',
+      'created.moved',
       'created.people',
       'created.teams',
+      'divisions.divisionsToCreate[]',
+      'divisions.placements[]',
+      'divisions.refused[]',
       'duplicates[]',
       'expired',
       'fileName',
