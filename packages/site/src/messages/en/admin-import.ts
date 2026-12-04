@@ -46,6 +46,8 @@ export const enAdminImport = {
     'One of the games could not be added to the draft. Nothing was changed.',
   'admin.import.error.changed-since-read':
     'This import changed while you were looking at it. Here is how it stands now.',
+  'admin.import.error.divisions-changed':
+    'A {word:division} or team in the file changed after it was checked. Upload the file again. Nothing was added.',
   'admin.import.error.draft-changed':
     'The schedule draft was changed after this import, so undo could not be sure what to take out. Remove the games in the schedule instead.',
   'admin.import.error.draft-too-large':
@@ -137,6 +139,18 @@ export const enAdminImport = {
   'admin.import.people.count_other': 'The file names {count} people.',
   'admin.import.people.created':
     'Added: {people} people, {teams} teams, {entries} places on rosters.',
+  'admin.import.people.createdDivisions':
+    '{Word:divisions} created: {divisions}. Teams put in or moved to a {word:division}: {moved}.',
+  'admin.import.people.division.moved': '{team}: moved to {division} from {from}',
+  'admin.import.people.division.new-team': '{team}: created in {division}',
+  'admin.import.people.division.placed': '{team}: put in {division}',
+  'admin.import.people.division.stays': '{team}: stays in {division}',
+  'admin.import.people.divisionRefused':
+    'Row {row}: {team} stays in {from}, not moved to {division}, because it has games. Move it on its team page if you mean to.',
+  'admin.import.people.divisionStays_one': '{count} team is already in its {word:division}.',
+  'admin.import.people.divisionStays_other': '{count} teams are already in their {word:divisions}.',
+  'admin.import.people.divisionsTitle': '{Word:divisions}',
+  'admin.import.people.divisionsToCreate': '{Word:divisions} to create: {divisions}',
   'admin.import.people.duplicateFor': 'Row {row}: {first} {last}',
   'admin.import.people.duplicateForBorn': 'Row {row}: {first} {last}, born {year}',
   'admin.import.people.duplicateNew': 'Add as a new person',
@@ -151,10 +165,12 @@ export const enAdminImport = {
     'This preview was erased: a preview keeps the names in the file for 24 hours, or until a person is erased. Upload the file again.',
   'admin.import.people.fileLabel': 'People and teams file (CSV)',
   'admin.import.people.help':
-    'One row per person: first name and last name, and if you have them birth date, team, number and role (player or coach). A row with only a team name adds that team. Teams the season has not got are created.',
+    'One row per person: first name and last name, and if you have them birth date, team, number and role (player or coach). A row with only a team name adds that team. Teams the season has not got are created. A {Word:division} column puts each team in its {word:division}, and {word:divisions} the season has not got are created.',
   'admin.import.people.refused.roster-full': 'the roster is full',
   'admin.import.people.refused.roster-locked': 'rosters are locked',
   'admin.import.people.refused.team-left': 'the team has left',
+  'admin.import.people.refusedDivisionRow':
+    'Row {row}: the team has games, so it stayed in its {word:division}.',
   'admin.import.people.refusedRow': 'Row {row}: added to the league, not to the team ({reason}).',
   'admin.import.people.refusedTitle': 'Not put on a team',
   'admin.import.people.role.coach': 'Coach',
@@ -173,7 +189,7 @@ export const enAdminImport = {
   'admin.import.people.title': 'Import people and teams',
   'admin.import.people.undo': 'Undo this import',
   'admin.import.people.undoHelp':
-    'Undo removes the people, teams and roster places this import added, as long as none of them has changed since.',
+    'Undo removes the people, teams, roster places and {word:divisions} this import added, and puts teams it moved back in their {word:divisions}, as long as none of them has changed since.',
   'admin.import.people.upload': 'Upload people and teams',
   'admin.import.place': '{venue}, {court}',
   'admin.import.problemRow': 'Row {row}: {message}',
