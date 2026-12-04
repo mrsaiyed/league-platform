@@ -41,6 +41,7 @@ export type FixtureImportQueries = Pick<
   | 'schedulingStore'
   | 'peopleImportStore'
   | 'teamsStore'
+  | 'divisionsStore'
   | 'peopleStore'
   | 'accessStore'
   | 'activityLogStore'
@@ -65,6 +66,7 @@ export function databaseFixtureImport(
       scheduling: database.schedulingStore(scope),
       people: database.peopleStore(scope),
       teams: database.teamsStore(scope),
+      divisions: database.divisionsStore(scope),
       peopleImport: database.peopleImportStore(scope),
       access: database.accessStore(scope),
       activity: database.activityLogStore(scope),

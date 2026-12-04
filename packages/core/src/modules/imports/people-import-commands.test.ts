@@ -28,10 +28,12 @@ import {
 } from './memory-imports.test-helper.ts';
 import {
   parsePeopleReport,
+  peopleReportDocumentOf,
   type CreatedPeople,
   type PeopleImportTx,
 } from './people-import-documents.ts';
 import type { ImportRecord } from './ports.ts';
+import { readPeopleSheet } from './read-people.ts';
 import { undoPeopleImport } from './undo-people-import.ts';
 
 type Person = {
@@ -46,7 +48,16 @@ type State = {
   activity: ActivityEntry[];
   imports: ImportRecord[];
   people: Person[];
-  teams: { id: string; name: string; left?: boolean }[];
+  teams: {
+    id: string;
+    name: string;
+    left?: boolean;
+    /** Step 2.321: its division, version and how many games it has played. */
+    divisionId?: string | null;
+    version?: number;
+    games?: number;
+  }[];
+  divisions: { id: string; name: string; binned: boolean; version: number }[];
   entries: { id: string; teamId: string; personId: string; role?: string }[];
   archived: boolean;
   /** The season's largest roster size, if any. */
@@ -123,6 +134,7 @@ function world(state: Partial<State> = {}) {
     imports: [ready],
     people: [zoe],
     teams: [],
+    divisions: [],
     entries: [],
     archived: false,
     maxSize: null,
@@ -225,21 +237,67 @@ function world(state: Partial<State> = {}) {
           const team = s.teams.find((t) => t.id === id);
           return team === undefined
             ? undefined
-            : { ...team, seasonId, binned: false, left: team.left === true };
+            : {
+                ...team,
+                seasonId,
+                binned: false,
+                left: team.left === true,
+                divisionId: team.divisionId ?? null,
+                version: team.version ?? 1,
+              };
         },
+        update: async (id: string, change: { divisionId?: string | null }, version: number) => {
+          const team = s.teams.find((t) => t.id === id);
+          if (team === undefined || (team.version ?? 1) !== version) return undefined;
+          if (change.divisionId !== undefined) team.divisionId = change.divisionId;
+          team.version = version + 1;
+          return version + 1;
+        },
+        games: async (id: string) => ({
+          played: s.teams.find((t) => t.id === id)?.games ?? 0,
+          toPlay: [],
+          draftChanges: null,
+        }),
+        lockDivisionShared: async (id: string) => s.divisions.some((d) => d.id === id && !d.binned),
         listRoster: async (teamId: string) =>
           s.entries
             .filter((e) => e.teamId === teamId)
             .map((e) => ({ ...e, leftOn: null, role: e.role ?? 'player' })),
-        create: async (t: { name: string }) => {
+        create: async (t: { name: string; divisionId: string | null }) => {
           const id = next();
-          s.teams.push({ id, name: t.name });
+          s.teams.push({ id, name: t.name, divisionId: t.divisionId });
           return id;
         },
         addRosterEntry: async (e: { teamId: string; personId: string; role: string }) => {
           const id = next();
           s.entries.push({ id, teamId: e.teamId, personId: e.personId, role: e.role });
           return id;
+        },
+      },
+      divisions: {
+        list: async () =>
+          s.divisions.filter((d) => !d.binned).map((d) => ({ ...d, parentDivisionId: null })),
+        find: async (id: string) => {
+          const d = s.divisions.find((x) => x.id === id);
+          return d === undefined ? undefined : { ...d, parentDivisionId: null, seasonId };
+        },
+        create: async (d: { name: string }) => {
+          const key = d.name.toLowerCase();
+          if (s.divisions.some((x) => !x.binned && x.name.toLowerCase() === key)) {
+            return 'name-taken' as const;
+          }
+          const id = next();
+          s.divisions.push({ id, name: d.name, binned: false, version: 1 });
+          return id;
+        },
+        lockToBin: async () => {},
+        hasLiveSubdivisions: async () => false,
+        hasLiveTeams: async (id: string) => s.teams.some((t) => t.divisionId === id),
+        setBinned: async (id: string, binned: boolean) => {
+          const d = s.divisions.find((x) => x.id === id);
+          if (d === undefined) return false;
+          d.binned = binned;
+          return true;
         },
       },
       peopleImport: {
@@ -373,6 +431,8 @@ describe('undoing a people import', () => {
     expect(undone.value).toEqual({
       peopleRemoved: 2,
       teamsRemoved: 1,
+      divisionsRemoved: 0,
+      teamsPutBack: 0,
       childrenInFullWasCleared: false,
       childrenInFullPutBack: false,
     });
@@ -760,5 +820,163 @@ describe('fix 3: one name twice in the file (M4, M5)', () => {
     if (!split.ok) throw new Error(split.error.code);
     expect(withSam.db.state.entries.filter((e) => e.personId === sam.id)).toHaveLength(1);
     expect(withSam.db.state.people.map((p) => p.firstName)).toEqual(['Zoe', 'Sam', 'sam', 'Kim']);
+  });
+});
+
+describe('step 2.321: an association loads its schools into districts from one file', () => {
+  const districts = ['North', 'South', 'East', 'West'];
+  /** 28 made-up schools, seven to a district: one row a team, no people. */
+  const schoolsCsv = [
+    'Team,District',
+    ...Array.from({ length: 28 }, (_, i) => `School ${i + 1},${districts[i % 4] ?? ''}`),
+  ].join('\n');
+  const importOf = (n: number, text: string, teams: State['teams']): ImportRecord => {
+    const read = readPeopleSheet(text, { teams, venues: [] });
+    return {
+      ...ready,
+      id: importUuid(n),
+      report: peopleReportDocumentOf(read),
+      fileName: 'schools.csv',
+    };
+  };
+  const applyOne = (deps: ReturnType<typeof world>['deps'], n: number) =>
+    applyPeopleImport(
+      owner,
+      {
+        importId: importUuid(n),
+        version: 1,
+        shownDuplicates: [],
+        duplicates: [],
+        agesConfirmed: true,
+      },
+      deps,
+    );
+
+  it('creates the 4 districts, puts each school in its own, and a second import creates nothing', async () => {
+    const { db, deps } = world({ imports: [importOf(1, schoolsCsv, [])] });
+    const seen = await getPeopleImport(owner, { importId: importUuid(1) }, deps);
+    if (!seen.ok) throw new Error(seen.error.code);
+    expect(seen.value.divisions.divisionsToCreate).toEqual(districts);
+    expect(seen.value.teamsToCreate).toHaveLength(28);
+    expect(seen.value.divisions.placements[4]).toMatchObject({
+      teamName: 'School 5',
+      divisionName: 'North',
+      change: 'new-team',
+    });
+    const applied = await applyOne(deps, 1);
+    if (!applied.ok) throw new Error(applied.error.code);
+    expect(applied.value).toMatchObject({ teamsAdded: 28, divisionsAdded: 4, teamsMoved: 0 });
+    const state = db.state;
+    expect(state.divisions.map((d) => d.name)).toEqual(districts);
+    const divisionOf = (team: string) =>
+      state.divisions.find((d) => d.id === state.teams.find((t) => t.name === team)?.divisionId)
+        ?.name;
+    expect(divisionOf('School 1')).toBe('North');
+    expect(divisionOf('School 28')).toBe('West');
+    expect(
+      districts.map((d) => state.teams.filter((t) => divisionOf(t.name) === d).length),
+    ).toEqual([7, 7, 7, 7]);
+
+    // The same file again: everything is there, so nothing is made or moved.
+    const again = importOf(2, schoolsCsv, state.teams);
+    db.state.imports.push(again);
+    const second = await getPeopleImport(owner, { importId: importUuid(2) }, deps);
+    if (!second.ok) throw new Error(second.error.code);
+    expect(second.value.divisions.divisionsToCreate).toEqual([]);
+    expect(second.value.teamsToCreate).toEqual([]);
+    expect(new Set(second.value.divisions.placements.map((p) => p.change))).toEqual(
+      new Set(['stays']),
+    );
+    const secondApplied = await applyOne(deps, 2);
+    if (!secondApplied.ok) throw new Error(secondApplied.error.code);
+    expect(secondApplied.value).toMatchObject({ teamsAdded: 0, divisionsAdded: 0, teamsMoved: 0 });
+    expect(db.state.divisions.filter((d) => !d.binned)).toHaveLength(4);
+    expect(db.state.teams).toHaveLength(28);
+
+    // Undo of the first: the 4 districts go to the bin and the 28 schools are removed.
+    const undone = await undoPeopleImport(owner, { importId: importUuid(1), version: 2 }, deps);
+    if (!undone.ok) throw new Error(undone.error.code);
+    expect(undone.value).toMatchObject({ teamsRemoved: 28, divisionsRemoved: 4 });
+    expect(db.state.teams).toEqual([]);
+    expect(db.state.divisions.every((d) => d.binned)).toBe(true);
+  });
+
+  const north = {
+    id: '01900000-0000-7000-8000-0000000e0001',
+    name: 'North',
+    binned: false,
+    version: 1,
+  };
+  const hawks = (games: number) => ({
+    id: '01900000-0000-7000-8000-0000000e0011',
+    name: 'Hawks',
+    divisionId: north.id,
+    version: 3,
+    games,
+  });
+
+  it('moves a team with no games, and undo puts it back', async () => {
+    const team = hawks(0);
+    const { db, deps } = world({
+      divisions: [north],
+      teams: [team],
+      imports: [importOf(1, 'Team,Division\nHawks,South', [team])],
+    });
+    const seen = await getPeopleImport(owner, { importId: importUuid(1) }, deps);
+    if (!seen.ok) throw new Error(seen.error.code);
+    expect(seen.value.divisions.placements).toMatchObject([
+      { teamName: 'Hawks', divisionName: 'South', change: 'moved', from: 'North' },
+    ]);
+    const applied = await applyOne(deps, 1);
+    if (!applied.ok) throw new Error(applied.error.code);
+    expect(applied.value).toMatchObject({ divisionsAdded: 1, teamsMoved: 1, refused: [] });
+    const south = db.state.divisions.find((d) => d.name === 'South');
+    expect(db.state.teams[0]?.divisionId).toBe(south?.id);
+    const undone = await undoPeopleImport(owner, { importId: importUuid(1), version: 2 }, deps);
+    if (!undone.ok) throw new Error(undone.error.code);
+    expect(undone.value).toMatchObject({ divisionsRemoved: 1, teamsPutBack: 1 });
+    expect(db.state.teams[0]?.divisionId).toBe(north.id);
+    expect(db.state.divisions.find((d) => d.name === 'South')?.binned).toBe(true);
+  });
+
+  it('does not move a team that has games: its row is refused with the reason', async () => {
+    const team = hawks(2);
+    const { db, deps } = world({
+      divisions: [north],
+      teams: [team],
+      imports: [importOf(1, 'Team,Division\nHawks,South', [team])],
+    });
+    const seen = await getPeopleImport(owner, { importId: importUuid(1) }, deps);
+    if (!seen.ok) throw new Error(seen.error.code);
+    expect(seen.value.divisions.refused).toEqual([
+      {
+        rowNumber: 2,
+        teamName: 'Hawks',
+        divisionName: 'South',
+        from: 'North',
+        code: 'team-has-games',
+      },
+    ]);
+    const applied = await applyOne(deps, 1);
+    if (!applied.ok) throw new Error(applied.error.code);
+    expect(applied.value.refused).toEqual([{ rowNumber: 2, code: 'team-has-games' }]);
+    expect(applied.value.teamsMoved).toBe(0);
+    expect(db.state.teams[0]?.divisionId).toBe(north.id);
+  });
+
+  it('undoes nothing once a moved team has been saved since', async () => {
+    const team = hawks(0);
+    const { db, deps } = world({
+      divisions: [north],
+      teams: [team],
+      imports: [importOf(1, 'Team,Division\nHawks,South', [team])],
+    });
+    const applied = await applyOne(deps, 1);
+    if (!applied.ok) throw new Error(applied.error.code);
+    const saved = db.state.teams[0];
+    if (saved !== undefined) saved.version = (saved.version ?? 1) + 1;
+    const undone = await undoPeopleImport(owner, { importId: importUuid(1), version: 2 }, deps);
+    expect(undone.ok ? 'ok' : undone.error.code).toBe('people-changed');
+    expect(db.state.divisions.find((d) => d.name === 'South')?.binned).toBe(false);
   });
 });

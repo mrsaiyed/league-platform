@@ -68,3 +68,29 @@ describe('unlikely ages', () => {
     expect(unlikelyYearsOn('2027-01-01', '2026-12-02')).toBeUndefined();
   });
 });
+
+describe('the Division column (step 2.321)', () => {
+  it('reads a district for each team, any heading of the four, a file of teams only', () => {
+    for (const heading of ['Division', 'district', 'CONFERENCE', 'Group']) {
+      const report = readPeopleSheet(`Team,${heading}\nSchool 1,North\nSchool 2,`, names);
+      expect(report.fileProblem).toBeNull();
+      expect(report.rows.map((r) => [r.teamName, r.divisionName])).toEqual([
+        ['School 1', 'North'],
+        ['School 2', undefined],
+      ]);
+    }
+    expect(peopleTemplateHeadings).toContain('Division');
+  });
+
+  it('refuses a division with no team, and a team put in two divisions', () => {
+    const report = readPeopleSheet(
+      'First name,Last name,Team,Division\nAna,Cruz,,North\nBo,Diaz,Hawks,North\n,,hawks,south\n,,Hawks,NORTH',
+      names,
+    );
+    expect(report.problems).toEqual([
+      { rowNumber: 2, message: 'A division needs a team on the same row.' },
+      { rowNumber: 4, message: 'This team is put in another division on row 3.' },
+    ]);
+    expect(report.rows.map((r) => r.rowNumber)).toEqual([3, 5]);
+  });
+});

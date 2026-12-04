@@ -4,6 +4,7 @@
 import { z } from 'zod';
 import type { CommandContext } from '../../command/index.ts';
 import { hasPermission, leagueScope, readOnlyLeagueStatuses } from '../access/index.ts';
+import type { DivisionsStore } from '../leagues/index.ts';
 import type { PeopleStore } from '../people/index.ts';
 import type { TeamsStore } from '../teams/index.ts';
 import type { ImportRecord, ImportsTx } from './ports.ts';
@@ -28,6 +29,8 @@ export type PeopleImportStore = {
 export type PeopleImportTx = ImportsTx & {
   readonly people: PeopleStore;
   readonly teams: TeamsStore;
+  /** Step 2.321: the season's divisions, which a Division column creates and fills. */
+  readonly divisions: DivisionsStore;
   readonly peopleImport: PeopleImportStore;
 };
 
@@ -41,6 +44,7 @@ const row = z.strictObject({
   teamId: z.string().nullable(),
   jerseyNumber: z.string().nullable(),
   role: z.enum(['player', 'coach']),
+  divisionName: z.string().optional(),
 });
 const reportDocument = z.strictObject({
   version: z.literal(1),
@@ -60,6 +64,7 @@ const reportDocument = z.strictObject({
       teamsToCreate: z.array(z.string()),
       hasTeams: z.boolean(),
       hasBirthDates: z.boolean(),
+      hasDivisions: z.boolean().optional(),
     })
     .optional(),
   expired: z.literal(true).optional(),
@@ -72,6 +77,8 @@ export type PeopleSummary = {
   readonly teamsToCreate: readonly string[];
   readonly hasTeams: boolean;
   readonly hasBirthDates: boolean;
+  /** The file puts teams in divisions (step 2.321): `divisions.manage` is needed too. */
+  readonly hasDivisions?: boolean;
 };
 
 export type PeopleReportDocument = PeopleReport & {
@@ -100,6 +107,7 @@ export function peopleSummaryOf(report: PeopleReportDocument): PeopleSummary {
     ],
     hasTeams: report.rows.some((r) => r.teamName !== null),
     hasBirthDates: report.rows.some((r) => r.birthDate !== null),
+    hasDivisions: report.rows.some((r) => r.divisionName !== undefined),
   };
 }
 
@@ -142,6 +150,18 @@ const createdDocument = z.strictObject({
   entryIds: z.array(z.string()),
   /** Rows whose place on a roster a roster rule refused (step 2.75 fix 1): number and code. */
   refused: z.array(z.strictObject({ rowNumber: z.number().int(), code: z.string() })).optional(),
+  /** Step 2.321: the divisions the apply created, which undo removes. */
+  divisionIds: z.array(z.string()).optional(),
+  /** Step 2.321: teams of the season the apply put in a division, for undo to put back. */
+  movedTeams: z
+    .array(
+      z.strictObject({
+        teamId: z.string(),
+        fromDivisionId: z.string().nullable(),
+        version: z.number().int(),
+      }),
+    )
+    .optional(),
   /** The apply put "children in full" back to no (S-109): undo says so. */
   clearedChildrenInFull: z.literal(true).optional(),
   /** What the apply cleared, as saved, for the undo to write back (step 2.75 fix 2). */
@@ -164,7 +184,8 @@ export function parseCreatedPeople(stored: unknown): CreatedPeople | undefined {
 
 /**
  * Who may import people: `people.import` league-wide; a file that puts people on teams
- * needs `teams.manage` and `rosters.manage` at the season's program too, and one with birth
+ * needs `teams.manage` and `rosters.manage` at the season's program too (and `divisions.manage`
+ * when it names divisions, step 2.321), and one with birth
  * dates needs `people.read_sensitive` (R-16, T-76). Not while the league is read-only.
  */
 export async function mayImportPeople(
@@ -180,6 +201,9 @@ export async function mayImportPeople(
     const scope = await seasonScopeOf(tx, found?.seasonId ?? null);
     if (!(await hasPermission(context, tx, 'teams.manage', scope))) return false;
     if (!(await hasPermission(context, tx, 'rosters.manage', scope))) return false;
+    if (summary.hasDivisions === true) {
+      if (!(await hasPermission(context, tx, 'divisions.manage', scope))) return false;
+    }
   }
   if (summary?.hasBirthDates === true) {
     if (!(await hasPermission(context, tx, 'people.read_sensitive', leagueScope))) return false;

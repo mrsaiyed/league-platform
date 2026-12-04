@@ -13,6 +13,12 @@ export {
   type GetFixtureImportError,
 } from './get-fixture-import.ts';
 export { maxReportBytes } from './import-documents.ts';
+export type {
+  DivisionChangeKind,
+  DivisionPlacement,
+  DivisionPlan,
+  DivisionRefusal,
+} from './division-plan.ts';
 export {
   applyPeopleImport,
   type ApplyPeopleImportError,
