@@ -185,7 +185,7 @@ export function startingPagesOf(set: StartingPageSet): Partial<Record<PageKey, P
           sections: [
             { id: 'banner', type: 'banner', options: {} },
             { id: 'upcoming', type: 'upcoming', options: {} },
-            { id: 'standings', type: 'standings', options: { layout: 'full' } },
+            { id: 'standings', type: 'standings', options: { layout: 'compact' } },
             { id: 'schools', type: 'schools', options: {} },
             { id: 'bracket', type: 'bracket', options: {} },
             { id: 'results', type: 'recent-results', options: {} },

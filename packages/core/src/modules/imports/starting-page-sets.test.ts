@@ -35,7 +35,7 @@ describe("a kind's starting pages (step 2.311)", () => {
       'recent-results',
       'sponsors',
     ]);
-    expect(home?.[2]?.options).toEqual({ layout: 'full' });
+    expect(home?.[2]?.options).toEqual({ layout: 'compact' });
   });
 
   it('writes a set into an empty draft, changes it with the kind, and back to defaults', () => {
