@@ -1,7 +1,7 @@
 // saveSiteDesignDraft on a stand-in store (step 2.311, T-959), and Edit site's Publish taking
 // the draft design; against the real database: leagues-commands.test.ts, the role matrix and
 // the two-league harness.
-import { startingDesign } from '@srleagues/contracts';
+import { contrastRatio, startingDesign } from '@srleagues/contracts';
 import { describe, expect, it } from 'vitest';
 import type { Grant, Role } from '../../access/index.ts';
 import { leagueId, memoryLeagues, ownerId, staffId } from '../memory-leagues.test-helper.ts';
@@ -91,6 +91,39 @@ describe('saveSiteDesignDraft', () => {
       error: { code: 'invalid-input' },
     });
     expect(db.state.site).toMatchObject({ startingDesign: 'crest', version: 1 });
+  });
+
+  // Step 2.322 (T-961, S-318): the contrast rule is core's, so any caller is held to it.
+  it('refuses a text too close to its background, naming the pair and a shade that reads, writing nothing', async () => {
+    const { db, deps } = await withSite();
+    const logged = db.state.activity.length;
+    const creamOnCream = {
+      ...association,
+      colors: { ...association.colors, text: '#f4efe0', background: '#f0ead8' },
+    };
+    const refused = await saveSiteDesignDraft(owner, { ...input, design: creamOnCream }, deps);
+    expect(refused).toMatchObject({
+      ok: false,
+      error: { code: 'unreadable', pair: 'text on background' },
+    });
+    if (refused.ok || refused.error.code !== 'unreadable') throw new Error('not refused');
+    expect(refused.error.ratio).toBeLessThan(4.5);
+    expect(contrastRatio(refused.error.suggestion, '#f0ead8')).toBeGreaterThanOrEqual(4.5);
+    // The refusal is checked before the site is read: a stale version says unreadable too, and
+    // nothing is kept or logged.
+    expect(db.state.site).toMatchObject({ startingDesign: 'crest', version: 1 });
+    expect(db.state.activity).toHaveLength(logged);
+    // A highlight too close to the page is refused with its own pair.
+    const dim = {
+      ...association,
+      colors: { ...association.colors, highlight: association.colors.background },
+    };
+    expect(await saveSiteDesignDraft(owner, { ...input, design: dim }, deps)).toMatchObject({
+      ok: false,
+      error: { code: 'unreadable', pair: 'highlight on background' },
+    });
+    // The readable design saves.
+    expect(await saveSiteDesignDraft(owner, input, deps)).toEqual({ ok: true, value: null });
   });
 
   it('lets an editor save and refuses a scorekeeper (P4 §4; by hand, not from the declaration)', async () => {

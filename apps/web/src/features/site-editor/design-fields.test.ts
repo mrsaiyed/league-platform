@@ -53,16 +53,17 @@ describe('the Design panel’s boxes', () => {
     }
   });
 
-  it('refuse text that cannot be read on the background, and say the pair (S-318)', () => {
-    // Cream text on a cream page: about 1.1 to 1.
+  it('leave the contrast refusal to core, and word the pair for the page (S-318, T-970)', () => {
+    // Cream text on a cream page: about 1.1 to 1. The boxes' design is read as it is; core's
+    // save and publish commands refuse it (their own tests), and the page names the pair.
     const checked = checkedDesign(crest, { ...boxes, 'color-background': '#f0ead8' });
-    expect(checked).toMatchObject({ ok: false, code: 'unreadable', pair: 'text-background' });
-    expect(checked.ok === false && checked.code === 'unreadable' ? checked.ratio : 9).toBeLessThan(
-      4.5,
-    );
-    // A dark highlight on the dark page is refused too.
-    expect(checkedDesign(crest, { ...boxes, 'color-highlight': '#101820' })).toMatchObject({
-      ok: false,
+    expect(checked.ok).toBe(true);
+    const unreadable = firstUnreadable(checked.ok ? checked.design : crest);
+    expect(unreadable).toMatchObject({ pair: 'text-background' });
+    expect(unreadable?.ratio).toBeLessThan(4.5);
+    // A dark highlight on the dark page is named too.
+    const dark = checkedDesign(crest, { ...boxes, 'color-highlight': '#101820' });
+    expect(firstUnreadable(dark.ok ? dark.design : crest)).toMatchObject({
       pair: 'highlight-background',
     });
   });

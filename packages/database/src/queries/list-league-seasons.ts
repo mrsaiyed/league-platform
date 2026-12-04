@@ -45,6 +45,11 @@ export async function listLeagueSeasons(scope: LeagueScope): Promise<LeagueSeaso
     .orderBy(
       sql`case when seasons.status in ${publicSeasonList} then seasons.starts_on end desc nulls last`,
     )
+    // Public seasons of one start day, or with none: the newer made first (step 2.322), as
+    // the public list has them; the ones not public yet go by name.
+    .orderBy(
+      sql`case when seasons.status in ${publicSeasonList} then seasons.created_at end desc nulls last`,
+    )
     .orderBy('seasons.name')
     .orderBy('seasons.id')
     .execute();

@@ -10,6 +10,9 @@
 // as the owner, in the set-up (placeLeagueTypePages). Not in an archived or suspended league,
 // which are read-only (U-9); an archived season does not stop it (a design holds no results).
 //
+// A design whose text or highlight cannot be read on the page or a panel is refused with the
+// pair and a shade that would read (S-318, step 2.322), as publishSiteDesign refuses it.
+//
 // The save names the site's version the caller read (`draftVersion`) and is refused, nothing
 // written, if the site changed since (T-46, T-949), the same version a pages save names.
 import {
@@ -21,9 +24,12 @@ import { z } from 'zod';
 import { recordActivity } from '../../access/index.ts';
 import { defineCommand, fail, ok, type Result } from '../../../command/index.ts';
 import { mayEditLeague } from '../policy.ts';
+import { unreadableDesign, type UnreadableDesign } from './design-readable.ts';
 import type { LeaguesTx } from '../ports.ts';
 
-export type SaveSiteDesignDraftError = { readonly code: 'no-site' | 'changed-since-read' };
+export type SaveSiteDesignDraftError =
+  | { readonly code: 'no-site' | 'changed-since-read' }
+  | UnreadableDesign;
 
 export const saveSiteDesignDraft = defineCommand({
   name: 'leagues.save_site_design_draft',
@@ -36,6 +42,9 @@ export const saveSiteDesignDraft = defineCommand({
   }),
   allowed: (context, _input, tx: LeaguesTx) => mayEditLeague(context, tx, 'site.edit'),
   run: async ({ context, input, tx }): Promise<Result<null, SaveSiteDesignDraftError>> => {
+    // A text color too close to its background is refused, nothing written (S-318, T-970).
+    const unreadable = unreadableDesign(input.design as DesignDocument);
+    if (unreadable !== null) return fail(unreadable);
     const draft = await tx.leagues.siteDesignDraft();
     if (draft === undefined) return fail({ code: 'no-site' });
     if (draft.version !== input.draftVersion) return fail({ code: 'changed-since-read' });
