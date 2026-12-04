@@ -108,6 +108,8 @@ export type SponsorRecord = {
   readonly divisionName: string | null;
   readonly sortOrder: number;
   readonly version: number;
+  /** Its one small logo's id (step 2.323, S-328), served from the league's logo address; or null. */
+  readonly logoId: string | null;
 };
 
 /** A sponsor the transfer brings (step 2.283): its id worked out from the league and source. */

@@ -789,6 +789,7 @@ export const readFields: Readonly<Record<string, ReadFields>> = {
       'sponsors[].divisionName',
       'sponsors[].id',
       'sponsors[].link',
+      'sponsors[].logoId',
       'sponsors[].name',
       'sponsors[].seasonId',
       'sponsors[].sortOrder',

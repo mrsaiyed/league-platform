@@ -110,7 +110,7 @@ describe('the source transfer plan: sponsors (step 2.283)', () => {
     ]);
     const words = plan.notPlaced.filter((n) => n.kind.startsWith('sponsor')).map(notPlacedInWords);
     expect(words).toEqual([
-      'In Spring 2026, the sponsor Made-up Bank: logo not brought: add it in League settings when sponsors can carry a picture.',
+      'In Spring 2026, the sponsor Made-up Bank: logo not brought: add it in League settings → Your site → Sponsors.',
       'In Spring 2026, the sponsor Made-up Bakery is of the conference "east", which matches no division of the season: brought as a sponsor of the whole season (set its division in League settings).',
       'In Spring 2026, a sponsor has no name: not brought.',
     ]);

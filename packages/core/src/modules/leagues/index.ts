@@ -19,7 +19,7 @@ export {
   type LogoPngCheck,
   type LogoPngRefusal,
 } from './logo-png.ts';
-export type { LogoRecord, LogosStore, LogosTx, NewLogo } from './logos.ts';
+export type { LogoRecord, LogosStore, LogosTx, NewLogo, NewSponsorLogo } from './logos.ts';
 export { setLeagueLogo, type SetLeagueLogoError } from './commands/set-league-logo.ts';
 export { removeLeagueLogo } from './commands/remove-league-logo.ts';
 export { createDivision, type CreateDivisionError } from './commands/create-division.ts';

@@ -1,5 +1,6 @@
 // The columns a sponsor is read with and the record they make (step 2.283): shared by the
-// sponsor reads so each gives the same shape.
+// sponsor reads so each gives the same shape. Each read joins the sponsor's one logo
+// (step 2.323, 0065) (`logos.id as logo_id`), for its id only, never its file.
 import type { SponsorRecord } from '@srleagues/core';
 
 export const sponsorColumns = [
@@ -12,6 +13,7 @@ export const sponsorColumns = [
   'divisions.name as division_name',
   'sponsors.sort_order',
   'sponsors.version',
+  'logos.id as logo_id',
 ] as const;
 
 type SponsorRow = {
@@ -24,6 +26,7 @@ type SponsorRow = {
   readonly division_name: string | null;
   readonly sort_order: number;
   readonly version: number;
+  readonly logo_id: string | null;
 };
 
 export const sponsorOf = (row: SponsorRow): SponsorRecord => ({
@@ -37,4 +40,5 @@ export const sponsorOf = (row: SponsorRow): SponsorRecord => ({
   divisionName: row.division_name,
   sortOrder: row.sort_order,
   version: row.version,
+  logoId: row.logo_id,
 });

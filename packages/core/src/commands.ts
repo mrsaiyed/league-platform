@@ -228,7 +228,9 @@ import {
   removeAward,
   removeAwardType,
   removeSponsor,
+  removeSponsorLogo,
   renameAwardType,
+  setSponsorLogo,
   updateSponsor,
 } from './modules/content/index.ts';
 
@@ -299,6 +301,8 @@ export const commands = commandRegistry([
   removeSponsor,
   moveSponsor,
   readSponsors,
+  setSponsorLogo,
+  removeSponsorLogo,
   searchByName,
   listDivisions,
   liftSuspension,
