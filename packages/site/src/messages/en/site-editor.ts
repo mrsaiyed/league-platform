@@ -11,6 +11,7 @@ export const enSiteEditor = {
   'siteEditor.block.headline-numbers': 'Numbers',
   'siteEditor.block.leaders': 'Leaders',
   'siteEditor.block.recent-results': 'Latest results',
+  'siteEditor.block.schools': 'Schools',
   'siteEditor.block.sponsors': 'Sponsors',
   'siteEditor.block.standings': 'Standings',
   'siteEditor.block.team-games': "The team's games",

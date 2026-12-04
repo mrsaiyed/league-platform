@@ -627,6 +627,33 @@ export async function checkSimulatedLeague(
           shapeWrong.push(`the site's draft design is not the ${key} design`);
       }
     }
+    // And PUBLISHED (step 2.319): what a visitor is given is the kind's design and pages.
+    if (plan.leagueType !== null) {
+      const preset = leagueTypePreset(plan.leagueType);
+      const release = (
+        await pglite.query<{ design: unknown; pages: unknown; starting: string }>(
+          `select design, pages, starting_design as starting from site_releases
+           where league_id = $1 order by number desc limit 1`,
+          [leagueId],
+        )
+      ).rows[0];
+      if (release === undefined) shapeWrong.push('the site has no published release');
+      else {
+        if (
+          release.starting !== preset.startingDesign ||
+          !isDeepStrictEqual(release.design, presetDesign(preset.startingDesign))
+        )
+          shapeWrong.push(
+            `the public site is not in the ${preset.startingDesign} design (the kind's own look is not published)`,
+          );
+        const set = preset.startingPages;
+        const wantPages = set === null ? null : { version: 1, pages: startingPagesOf(set) };
+        if (wantPages !== null && !isDeepStrictEqual(release.pages, wantPages))
+          shapeWrong.push(
+            `the public site does not hold the ${preset.startingPages} starting pages (not published)`,
+          );
+      }
+    }
     const divisionNames = (
       await pglite.query<{ name: string }>(
         `select name from divisions where league_id = $1 and season_id = $2 and deleted_at is null

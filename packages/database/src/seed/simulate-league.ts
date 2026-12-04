@@ -40,6 +40,7 @@ import {
   applyFixtureImport,
   applyLeagueType,
   placeLeagueTypePages,
+  publishSitePages,
   applyTrackerCommands,
   cancelGame,
   createDivision,
@@ -548,6 +549,28 @@ async function setUpLeague(
     if (pages.outcome !== 'written' || pages.design.outcome !== 'written') {
       throw new Error(`The simulation failed at the starting pages: ${JSON.stringify(pages)}.`);
     }
+    // And published (step 2.319, as the transfer's starting pages are, T-956): nobody presses
+    // Publish in a made-up league, so a visitor opens its Home in the kind's look and pages.
+    // Through the owner's own publish command, the same one Edit site calls. A real owner's
+    // new league is not made here and keeps the draft until they publish.
+    const release = (
+      await pglite.query<{ number: number }>(
+        'select max(number)::int as number from site_releases where league_id = $1',
+        [owner.leagueId],
+      )
+    ).rows[0]?.number;
+    const site = (
+      await pglite.query<{ version: number }>('select version from sites where league_id = $1', [
+        owner.leagueId,
+      ])
+    ).rows[0];
+    if (release === undefined || release === null || site === undefined) {
+      throw new Error('The simulation failed at publishing the starting pages: no site.');
+    }
+    must(
+      'the starting pages published',
+      await publishSitePages(owner, { sinceRelease: release, draftVersion: site.version }, setUp),
+    );
   }
   if (plan.program?.default === true) {
     await pglite.query('update programs set name = $2 where league_id = $1 and is_default', [

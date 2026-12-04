@@ -30,6 +30,7 @@ describe("a kind's starting pages (step 2.311)", () => {
       'banner',
       'upcoming',
       'standings',
+      'schools',
       'bracket',
       'recent-results',
       'sponsors',

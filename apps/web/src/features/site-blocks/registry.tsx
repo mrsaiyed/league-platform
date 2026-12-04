@@ -19,6 +19,7 @@ import { ChampionCardBlock } from './champion-card/champion-card-block.tsx';
 import { HeadlineNumbersBlock } from './headline-numbers/headline-numbers-block.tsx';
 import { LeadersBlock } from './leaders/leaders-block.tsx';
 import { RecentResultsBlock } from './recent-results/recent-results-block.tsx';
+import { SchoolsBlock } from './schools/schools-block.tsx';
 import { SponsorsBlock } from './sponsors/sponsors-block.tsx';
 import { StandingsBlock } from './standings/standings-block.tsx';
 import { TeamGamesBlock } from './team-games/team-games-block.tsx';
@@ -65,6 +66,7 @@ export const homeViews: ViewsOf<'home'> = {
     <StandingsBlock id={block.id} options={block.options} data={data} beside={place.beside} />
   ),
   leaders: (_, data, place) => <LeadersBlock data={data} paired={place.paired} />,
+  schools: (block, data) => <SchoolsBlock options={block.options} data={data} />,
   sponsors: (block, data) => <SponsorsBlock options={block.options} data={data} />,
   'call-band': (_, data) => <CallBandBlock data={data} />,
   awards: (block, data) => (

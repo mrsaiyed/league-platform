@@ -2,6 +2,7 @@
 // documents draw the pages in today's order; a league's own document draws its blocks in
 // its order, Faraj's banner badge and a right-to-left line among them, its text as text.
 import { defaultPages, type PageDocument } from '@srleagues/contracts';
+import { startingPagesOf } from '@srleagues/core';
 import type { PublicAwardWeek } from '@srleagues/core';
 import { startingDesign } from '@srleagues/site';
 import { createElement } from 'react';
@@ -168,5 +169,67 @@ describe('AwardsBlocks and the awards block', () => {
     const ids = [...drawn.matchAll(/ id="([^"]+)"/g)].map((match) => match[1]);
     expect(ids.length).toBe(6);
     expect(ids.filter((id, index) => ids.indexOf(id) !== index)).toEqual([]);
+  });
+});
+
+describe('the association home (step 2.319)', () => {
+  const table = (key: string, caption: string, teams: readonly [string, string | null][]) => ({
+    key,
+    caption,
+    columns: [{ key: 'w', label: 'W' }],
+    rows: teams.map(([team, color]) => ({
+      id: `${key}-${team}`,
+      team,
+      color,
+      href: `/harbor-city/teams/${team.toLowerCase().replace(/ /g, '-')}`,
+      cells: { w: 1 },
+    })),
+    footnotes: [],
+    briefFootnotes: [],
+  });
+  const tables = [
+    table('north', 'North District', [
+      ['Ashford High', '#1d3557'],
+      ['Birchwood Academy', null],
+    ]),
+    table('south', 'South District', [['Harbor Point', '#ffffff']]),
+  ];
+  const withTables: HomeBlockData = {
+    ...data,
+    empty: false,
+    hasStandings: true,
+    tables,
+    compacted: tables,
+  };
+  const drawn = renderToStaticMarkup(
+    createElement(HomeBlocks, {
+      page: startingPagesOf('association').home as PageDocument,
+      data: withTables,
+    }),
+  );
+
+  it('draws the schools as cards grouped by district, each a link to its team', () => {
+    expect(drawn).toContain('data-block="schools"');
+    expect(drawn.split('class="schools-card"').length - 1).toBe(3);
+    expect(drawn).toContain('<h3 class="schools-division">North District</h3>');
+    expect(drawn).toContain('<h3 class="schools-division">South District</h3>');
+    expect(drawn).toContain('href="/harbor-city/teams/ashford-high"');
+    // The badge: initials, in the team's color when it has one, the design's when not.
+    expect(drawn).toContain('--school-color:#1d3557');
+    expect(drawn).toContain('>AH</span>');
+    expect(drawn).toContain('>BA</span>');
+    // The grid stands after the standings, which are drawn by district.
+    expect(at(drawn, 'North District')).toBeLessThan(at(drawn, 'data-block="schools"'));
+    expect(drawn).toContain('data-block="schools"');
+  });
+
+  it('draws nothing with no teams', () => {
+    const none = renderToStaticMarkup(
+      createElement(HomeBlocks, {
+        page: { sections: [{ id: 'schools', type: 'schools', options: {} }] },
+        data,
+      }),
+    );
+    expect(none).not.toContain('data-block="schools"');
   });
 });
