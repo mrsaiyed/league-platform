@@ -91,6 +91,8 @@ export const enActivity = {
   'activity.leagues.restore_division': 'Restored a {word:division} from the bin',
   'activity.leagues.restore_game': 'Restored a game from the bin',
   'activity.leagues.restore_person': 'Restored a person from the bin',
+  'activity.leagues.restore_site_release_to_draft':
+    'Put version {number} of the site back in its draft',
   'activity.leagues.restore_team': 'Restored a team from the bin',
   'activity.leagues.save_site_design_draft': "Saved a draft of the site's design",
   'activity.leagues.save_site_pages': "Saved a draft of the site's pages",

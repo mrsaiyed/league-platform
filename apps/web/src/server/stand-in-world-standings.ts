@@ -758,6 +758,9 @@ export function worldLeaguesStores(
     saveSitePagesDraft: async () => false,
     siteDesignDraft: async () => undefined,
     saveSiteDesignDraft: async () => false,
+    siteReleases: async () => [],
+    siteRelease: async () => undefined,
+    saveSiteDraft: async () => false,
     isPlatformStaff: async () => false,
     settingRows: async (key, places) =>
       s.settings

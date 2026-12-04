@@ -4,9 +4,11 @@
 // carrying its marker. Imported by isolation-cases.test-helper.ts.
 import {
   createLeague,
+  listSiteReleases as listSiteReleasesCommand,
   publishSiteDesign,
   publishSitePages,
   readSiteDraft,
+  restoreSiteReleaseToDraft,
   saveSiteDesignDraft,
   saveSitePages,
 } from '@srleagues/core';
@@ -19,8 +21,11 @@ import {
   findPublishedPages,
   findSiteDesignDraft,
   findSitePagesDraft,
+  findSiteRelease,
   insertSiteRelease,
+  listSiteReleases,
   updateSiteDesignDraft,
+  updateSiteDraft,
   updateSitePagesDraft,
 } from '../queries/index.ts';
 import {
@@ -235,4 +240,74 @@ registerCommandCase(publishSitePages, harnessTx, {
 registerCommandCase(readSiteDraft, harnessTx, {
   name: "read the league's draft pages as its owner",
   input: () => ({}),
+});
+
+// Edit site's History (step 2.324, T-972): the list and the one release a restore reads meet
+// the target's release 99, carrying its marker, beside the scope's own; the whole-draft write
+// meets the target's draft, carrying its marker in both documents.
+registerIsolationCase({
+  subject: listSiteReleases,
+  name: "list the scope's league's releases, with a later release of the target's beside it",
+  arrange: (inTarget, target) =>
+    laterTargetRelease(inTarget, target, { design: { version: 1, mark: target.marker } }),
+  run: (scope) => listSiteReleases(scope),
+});
+
+registerIsolationCase({
+  subject: findSiteRelease,
+  name: "read the scope's league's release 99, which only the target has",
+  arrange: (inTarget, target) =>
+    laterTargetRelease(inTarget, target, {
+      design: { version: 1, mark: target.marker },
+      pages: { version: 1, mark: target.marker },
+    }),
+  run: (scope) => findSiteRelease(scope, 99),
+});
+
+registerIsolationCase({
+  subject: findSiteRelease,
+  name: "read the scope's league's release 1, with the target's release 1 beside it",
+  run: (scope) => findSiteRelease(scope, 1),
+});
+
+registerIsolationCase({
+  subject: updateSiteDraft,
+  name: "replace the scope's league's whole draft, with the target's draft beside it",
+  arrange: async (inTarget, target) => {
+    await targetDraft(inTarget, target);
+    await targetDesignDraft(inTarget, target);
+  },
+  // At the scope's own version, so the write is made, never refused before it reaches a row.
+  run: async (scope) =>
+    updateSiteDraft(
+      scope,
+      {
+        startingDesign: 'crest',
+        design: { version: 1, base: 'light' },
+        pages: { version: 1, pages: { awards: { sections: [] } } },
+      },
+      (await findSitePagesDraft(scope))?.version ?? 1,
+    ),
+});
+
+registerCommandCase(listSiteReleasesCommand, harnessTx, {
+  name: "list the league's published versions as its owner, after a later release",
+  arrange: (inTarget, target) =>
+    laterTargetRelease(inTarget, target, {
+      design: startingDesignWith('crest', { primary: '#123456' }) as unknown as JsonObject,
+    }),
+  input: () => ({}),
+});
+
+// The target's release 99 is of a real design, so restoring it in the target works; from the
+// other league it is a release that league does not have.
+registerCommandCase(restoreSiteReleaseToDraft, harnessTx, {
+  name: "restore the league's release 99 to its draft as its owner",
+  arrange: (inTarget, target) =>
+    laterTargetRelease(inTarget, target, {
+      design: startingDesignWith('crest', { primary: '#123456' }) as unknown as JsonObject,
+      pages: { version: 1, pages: { awards: { sections: [] } } },
+    }),
+  // The scope's site is written once, so it stands at version 1 (0020's on_row_update).
+  input: () => ({ number: 99, draftVersion: 1 }),
 });

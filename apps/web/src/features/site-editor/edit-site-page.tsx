@@ -5,7 +5,11 @@
 // Publish makes the draft the site's next release. "Design" beside the page picker opens the
 // Design panel (step 2.314): starting design, light or dark, every color, fonts, corners
 // and cards, saved to the draft design, which the mirror is drawn in at once and Publish
-// publishes with the pages. Drag, preview sizes and history come in the next parts.
+// publishes with the pages. "History" (step 2.324) lists the published versions, each with
+// "Restore to draft", which puts that version in the draft and publishes nothing (C-3); a
+// badge says when the draft holds unpublished changes. "Phone · Tablet · Laptop" draw the
+// mirror 390, 768 or 1280 wide, the choice kept in the address. Drag stays out (Move up and
+// Move down place a block).
 import {
   designFontKeys,
   pageKeys,
@@ -17,14 +21,20 @@ import {
 import { designToCssText } from '@srleagues/site';
 import { notFound } from 'next/navigation';
 import { Fragment, type ReactNode } from 'react';
-import { readSiteDraft } from '@srleagues/core';
+import { listSiteReleases, readSiteDraft } from '@srleagues/core';
 import { commandContextOf } from '../../server/context.ts';
 import { webPorts } from '../../server/container.ts';
+import { momentText } from '../../server/game-when.ts';
 import { loadLeaguePage } from '../../server/load-league-page.ts';
-import { t, type TextKey } from '../../server/messages.ts';
+import { locale, t, type TextKey } from '../../server/messages.ts';
 import { shownHere } from '../../server/releases.ts';
 import { DesignSwatch } from '../league-setup/index.ts';
-import { designSiteAction, editSiteAction, publishSiteAction } from './actions.ts';
+import {
+  designSiteAction,
+  editSiteAction,
+  publishSiteAction,
+  restoreSiteAction,
+} from './actions.ts';
 import {
   designCards,
   designColorKeys,
@@ -34,7 +44,7 @@ import {
   firstUnreadable,
 } from './design-fields.ts';
 import { draftPage, optionFields, typesOf, type ChoiceOption } from './draft-edits.ts';
-import { editSiteAddress, pageKeyOf } from './site-address.ts';
+import { editSiteAddress, pageKeyOf, previewSizeOf, previewSizes } from './site-address.ts';
 
 /** One block of the mirror: the block, its place in the stack, and it drawn. */
 export type MirrorFrame = (block: Block, at: number, drawn: ReactNode) => ReactNode;
@@ -72,10 +82,13 @@ const saids = [
   'changed-since-read',
   'draft-refused',
   'invalid-input',
+  'no-release',
   'no-site',
   'not-allowed',
   'nothing',
   'published',
+  'release-refused',
+  'restored',
   'saved',
   'too-large',
   'unreadable',
@@ -93,10 +106,18 @@ export async function EditSitePage({
   if (!shownHere().adminArea('site')) notFound();
   const view = await loadLeaguePage(league, 'admin', 'site');
   const { adminSettings } = await webPorts();
-  const read = await readSiteDraft(commandContextOf(view.context), {}, adminSettings.deps);
+  const context = commandContextOf(view.context);
+  const read = await readSiteDraft(context, {}, adminSettings.deps);
   // The area opens for `site.publish` or `content.edit` too; the draft is `site.edit`'s.
   if (!read.ok) notFound();
+  // History is `site.publish`'s (S-329): whoever cannot restore is not shown the list.
+  const history = await listSiteReleases(context, {}, adminSettings.deps);
   const addressee = view.context.league;
+  // The preview size, kept in every address and form of the page (step 2.324).
+  const size = previewSizeOf(one(search['size']));
+  const sized = size === undefined ? {} : { size };
+  const addressOf = (query: Readonly<Record<string, string>>) =>
+    editSiteAddress(addressee, { ...query, ...sized });
   const page = pageKeyOf(one(search['page']));
   const said = saids.find((code) => code === one(search['said']));
   const heading = (saying?: string) => (
@@ -118,7 +139,8 @@ export async function EditSitePage({
       </main>
     );
   }
-  const { pages, sinceRelease, refused, draftVersion, design, startingDesign } = read.value;
+  const { pages, sinceRelease, refused, draftVersion, design, startingDesign, unpublished } =
+    read.value;
   // A refused design save comes back with what was typed (designSiteAction): its boxes show
   // it, checked again here, while the mirror stays in the saved draft design.
   const searched = Object.fromEntries(
@@ -141,13 +163,13 @@ export async function EditSitePage({
   // Every form names the draft's version it was drawn from (T-949): a press on a page
   // someone changed since is refused and the page drawn afresh.
   const hidden = (fields: Readonly<Record<string, string>>) =>
-    Object.entries({ league, page, draft: String(draftVersion), ...fields }).map(
+    Object.entries({ league, page, draft: String(draftVersion), ...sized, ...fields }).map(
       ([name, value]) => <input key={name} type="hidden" name={name} value={value} />,
     );
   const addLink = (at: number) => (
     <a
       className="edit-site-add"
-      href={`${editSiteAddress(addressee, { page, add: String(at) })}#side-panel`}
+      href={`${editSiteAddress(addressee, { page, add: String(at), ...sized })}#side-panel`}
     >
       + {t('siteEditor.add')}
     </a>
@@ -167,7 +189,7 @@ export async function EditSitePage({
           {hidden({ block: block.id })}
           <strong>{t(`siteEditor.block.${block.type}`)}</strong>
           {block.hidden === true ? <em>{t('siteEditor.hidden')}</em> : null}
-          <a href={`${editSiteAddress(addressee, { page, edit: block.id })}#side-panel`}>
+          <a href={`${editSiteAddress(addressee, { page, edit: block.id, ...sized })}#side-panel`}>
             {t('siteEditor.edit')}
           </a>
           <button name="op" value={op.up} disabled={at === 0}>
@@ -191,7 +213,7 @@ export async function EditSitePage({
     </>
   );
   const editedBlock = document.sections.find((block) => block.id === editing);
-  const close = <a href={editSiteAddress(addressee, { page })}>{t('siteEditor.close')}</a>;
+  const close = <a href={addressOf({ page })}>{t('siteEditor.close')}</a>;
   let panel: ReactNode = null;
   if (editedBlock !== undefined) {
     const options = editedBlock.options as Readonly<Record<string, unknown>>;
@@ -387,6 +409,45 @@ export async function EditSitePage({
       </aside>
     );
   }
+  const historyOpen = one(search['history']) === 'open' && history.ok;
+  if (panel === null && historyOpen) {
+    const { clockOf } = (await webPorts()).publicSchedule;
+    const times = { locale, timeZone: (await clockOf(addressee.id)).timeZone };
+    const releases = history.value.releases;
+    panel = (
+      <aside className="edit-site-panel edit-site-history" id="side-panel">
+        <h2>{t('siteEditor.history')}</h2>
+        <p>{t('siteEditor.history.note')}</p>
+        {releases.length === 0 ? (
+          <p>{t('siteEditor.history.empty')}</p>
+        ) : (
+          <ol className="edit-site-releases">
+            {releases.map((release) => (
+              <li key={release.number} data-release={release.number}>
+                <strong>{t('siteEditor.history.version', { number: release.number })}</strong>
+                {release.number === history.value.live ? (
+                  <em>{t('siteEditor.history.live')}</em>
+                ) : null}
+                <span>{momentText(release.publishedAt.getTime(), times, { withYear: true })}</span>
+                <span>
+                  {release.byYou
+                    ? t('siteEditor.history.byYou')
+                    : release.publishedBy === null
+                      ? t('siteEditor.history.byNobody')
+                      : t('siteEditor.history.by', { name: release.publishedBy })}
+                </span>
+                <form action={restoreSiteAction}>
+                  {hidden({ number: String(release.number) })}
+                  <button>{t('siteEditor.history.restore')}</button>
+                </form>
+              </li>
+            ))}
+          </ol>
+        )}
+        {close}
+      </aside>
+    );
+  }
   const drawn = await mirror(page, document, frame);
   return (
     <main className="edit-site">
@@ -396,7 +457,7 @@ export async function EditSitePage({
         {pageKeys.map((key) => (
           <a
             key={key}
-            href={editSiteAddress(addressee, { page: key })}
+            href={addressOf({ page: key })}
             aria-current={key === page ? 'page' : undefined}
           >
             {t(`siteEditor.page.${key}`)}
@@ -404,14 +465,40 @@ export async function EditSitePage({
         ))}
         <a
           className="edit-site-design-link"
-          href={`${editSiteAddress(addressee, { page, design: 'open' })}#side-panel`}
+          href={`${addressOf({ page, design: 'open' })}#side-panel`}
           aria-current={designOpen ? 'true' : undefined}
         >
           {t('siteEditor.design')}
         </a>
+        {history.ok ? (
+          <a
+            className="edit-site-history-link"
+            href={`${addressOf({ page, history: 'open' })}#side-panel`}
+            aria-current={historyOpen ? 'true' : undefined}
+          >
+            {t('siteEditor.history')}
+          </a>
+        ) : null}
+      </nav>
+      <nav className="edit-site-sizes" aria-label={t('siteEditor.size')}>
+        {previewSizes.map((key) => (
+          <a
+            key={key}
+            data-size={key}
+            href={editSiteAddress(addressee, { page, size: key })}
+            aria-current={key === size ? 'true' : undefined}
+          >
+            {t(`siteEditor.size.${key}`)}
+          </a>
+        ))}
       </nav>
       <form action={publishSiteAction} className="edit-site-publish">
         {hidden({ since: String(sinceRelease) })}
+        {unpublished ? (
+          <p className="edit-site-unpublished" data-unpublished="">
+            {t('siteEditor.unpublished')}
+          </p>
+        ) : null}
         <p>{t('siteEditor.publishNote')}</p>
         <button>{t('siteEditor.publish')}</button>
       </form>
@@ -420,16 +507,18 @@ export async function EditSitePage({
         <style
           dangerouslySetInnerHTML={{ __html: designToCssText(design, '.edit-site-drawn-design') }}
         />
-        <div
-          className="edit-site-page edit-site-drawn-design"
-          data-page={page}
-          data-design-background={design.colors.background}
-        >
-          {document.sections.length === 0 ? addLink(0) : null}
-          {drawn ??
-            document.sections.map((block, at) => (
-              <Fragment key={block.id}>{frame(block, at, null)}</Fragment>
-            ))}
+        <div className="edit-site-frame" data-size={size}>
+          <div
+            className="edit-site-page edit-site-drawn-design"
+            data-page={page}
+            data-design-background={design.colors.background}
+          >
+            {document.sections.length === 0 ? addLink(0) : null}
+            {drawn ??
+              document.sections.map((block, at) => (
+                <Fragment key={block.id}>{frame(block, at, null)}</Fragment>
+              ))}
+          </div>
         </div>
         {panel}
       </div>

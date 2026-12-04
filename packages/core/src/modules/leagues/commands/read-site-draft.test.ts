@@ -45,6 +45,8 @@ const read = {
   draftVersion: 2,
   design: startingDesign('crest'),
   startingDesign: 'crest',
+  // The saved draft pages are not yet published (step 2.324).
+  unpublished: true,
 };
 
 describe('readSiteDraft', () => {
