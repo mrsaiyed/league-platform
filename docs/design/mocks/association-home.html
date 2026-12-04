@@ -1,0 +1,548 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Mock: a school association's Home</title>
+    <link rel="stylesheet" href="mock.css" />
+    <style>
+      /* The `association` design's tokens (packages/contracts/src/site-design.ts): pale slate
+         page, white outlined panels, navy primary, one burnt-orange accent, soft corners. */
+      :root {
+        --paper: #eef1f5;
+        --panel: #fff;
+        --ink: #1c2633;
+        --navy: #1d3557;
+        --accent: #c2410c;
+        --line: #d5dbe4;
+        --quiet: #5b6675;
+      }
+      body {
+        background: var(--paper);
+        color: var(--ink);
+        font-family: 'Source Sans 3', 'Source Sans Pro', system-ui, sans-serif;
+      }
+      h1,
+      h2,
+      h3,
+      .name {
+        font-family: Inter, system-ui, sans-serif;
+      }
+      .ban {
+        background: var(--navy);
+        color: #fff;
+        padding: 22px 16px 20px;
+        border-bottom: 4px solid var(--accent);
+      }
+      .ban small {
+        color: #ffd9c7;
+        font:
+          700 12px/1 Inter,
+          system-ui;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+      }
+      .ban h1 {
+        color: #fff;
+        font-size: 26px;
+        margin: 8px 0 4px;
+      }
+      .ban p {
+        margin: 0;
+        opacity: 0.85;
+      }
+      .tabs {
+        display: flex;
+        gap: 4px;
+        padding: 8px 12px;
+        background: #fff;
+        border-bottom: 1px solid var(--line);
+        overflow-x: auto;
+      }
+      .tabs a {
+        padding: 10px 12px;
+        color: var(--navy);
+        text-decoration: none;
+        font-weight: 600;
+        border-radius: 8px;
+        white-space: nowrap;
+      }
+      .tabs a.on {
+        background: var(--paper);
+      }
+      main {
+        max-width: 1080px;
+        padding-top: 16px;
+      }
+      main > section,
+      main > div.blk {
+        margin-bottom: 28px;
+      }
+      h2 {
+        font-size: 13px;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: var(--accent);
+        margin: 0 0 12px;
+      }
+      .card {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 14px;
+      }
+      .bd {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 34px;
+        height: 34px;
+        border-radius: 50%;
+        color: #fff;
+        font:
+          700 12px/1 Inter,
+          system-ui;
+        margin-right: 10px;
+        flex: none;
+      }
+      .upl {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: grid;
+        gap: 10px;
+      }
+      .upl li {
+        display: flex;
+        gap: 14px;
+        align-items: center;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 12px 14px;
+      }
+      .when {
+        min-width: 92px;
+        border-right: 3px solid var(--accent);
+        padding-right: 12px;
+      }
+      .when b,
+      .when small,
+      .mu small {
+        display: block;
+      }
+      .when small,
+      .mu small {
+        color: var(--quiet);
+        font-size: 14px;
+      }
+      .mu i {
+        color: var(--quiet);
+        font-style: normal;
+        margin: 0 4px;
+      }
+      .dists {
+        display: grid;
+        gap: 12px;
+        grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      }
+      .dist {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-top: 4px solid var(--d);
+        border-radius: 12px;
+        padding: 12px 14px;
+      }
+      .dist h3 {
+        margin: 0 0 6px;
+        font-size: 16px;
+      }
+      .dist td {
+        vertical-align: middle;
+      }
+      .dist td .bd {
+        width: 26px;
+        height: 26px;
+        font-size: 10px;
+        margin-right: 8px;
+      }
+      .rs {
+        display: grid;
+        gap: 12px;
+        grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      }
+      .res small {
+        color: var(--accent);
+        font-weight: 700;
+      }
+      .res .ln {
+        display: flex;
+        justify-content: space-between;
+        padding: 4px 0;
+      }
+      .res .ln b {
+        font-size: 20px;
+        color: var(--navy);
+      }
+      .res em {
+        font-style: normal;
+        color: var(--quiet);
+        font-size: 13px;
+      }
+      .gh {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 15px;
+        margin: 16px 0 8px;
+      }
+      .gh i {
+        width: 12px;
+        height: 12px;
+        border-radius: 3px;
+      }
+      .sg {
+        display: grid;
+        gap: 8px;
+        grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      }
+      .sc {
+        display: flex;
+        align-items: center;
+        min-height: 56px;
+        padding: 8px 10px;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        color: var(--ink);
+        text-decoration: none;
+        font-weight: 600;
+        font-size: 15px;
+        line-height: 1.2;
+      }
+      .sp {
+        display: grid;
+        gap: 10px;
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      }
+      .sp div {
+        background: var(--panel);
+        border: 1px dashed var(--line);
+        border-radius: 12px;
+        padding: 18px 10px;
+        text-align: center;
+        color: var(--quiet);
+        font-weight: 700;
+      }
+    </style>
+  </head>
+  <body>
+    <header class="ban">
+      <small>Season 2026-27</small>
+      <h1>Larkvale Schools Athletic Association</h1>
+      <p>Boys and girls basketball · 28 schools · 4 districts</p>
+    </header>
+    <nav class="tabs">
+      <a class="on" href="#">Home</a><a href="#">Schedule</a><a href="#">Standings</a
+      ><a href="#">Teams</a>
+    </nav>
+    <main>
+      <section>
+        <h2>Games to come</h2>
+        <ul class="upl">
+          <li>
+            <div class="when"><b>Fri, Nov 13</b><small>6:30 pm</small></div>
+            <div class="mu">
+              Birchwood Academy <i>vs</i> Dunmore School<small>North District</small>
+            </div>
+          </li>
+          <li>
+            <div class="when"><b>Fri, Nov 13</b><small>7:00 pm</small></div>
+            <div class="mu">
+              Juniper Hills <i>vs</i> Kingsley School<small>South District</small>
+            </div>
+          </li>
+          <li>
+            <div class="when"><b>Sat, Nov 14</b><small>1:00 pm</small></div>
+            <div class="mu">
+              Pinecrest School <i>vs</i> Riverbend Academy<small>East District</small>
+            </div>
+          </li>
+        </ul>
+      </section>
+      <section>
+        <h2>Standings by district</h2>
+        <div class="dists">
+          <section class="dist" style="--d: #1d3557">
+            <h3>North District</h3>
+            <table>
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>School</th>
+                  <th class="n">W</th>
+                  <th class="n">L</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>1</td>
+                  <td><span class="bd" style="background: #1d3557">AS</span>Ashford High</td>
+                  <td class="n">6</td>
+                  <td class="n">0</td>
+                </tr>
+                <tr>
+                  <td>2</td>
+                  <td><span class="bd" style="background: #1d3557">BI</span>Birchwood Academy</td>
+                  <td class="n">5</td>
+                  <td class="n">1</td>
+                </tr>
+                <tr>
+                  <td>3</td>
+                  <td><span class="bd" style="background: #1d3557">CR</span>Cedar Ridge</td>
+                  <td class="n">3</td>
+                  <td class="n">3</td>
+                </tr>
+                <tr>
+                  <td>4</td>
+                  <td><span class="bd" style="background: #1d3557">DU</span>Dunmore School</td>
+                  <td class="n">2</td>
+                  <td class="n">4</td>
+                </tr>
+              </tbody>
+            </table>
+          </section>
+          <section class="dist" style="--d: #2a6f6b">
+            <h3>South District</h3>
+            <table>
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>School</th>
+                  <th class="n">W</th>
+                  <th class="n">L</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>1</td>
+                  <td><span class="bd" style="background: #2a6f6b">HP</span>Harbor Point</td>
+                  <td class="n">6</td>
+                  <td class="n">0</td>
+                </tr>
+                <tr>
+                  <td>2</td>
+                  <td><span class="bd" style="background: #2a6f6b">IR</span>Ironwood High</td>
+                  <td class="n">5</td>
+                  <td class="n">1</td>
+                </tr>
+                <tr>
+                  <td>3</td>
+                  <td><span class="bd" style="background: #2a6f6b">JH</span>Juniper Hills</td>
+                  <td class="n">3</td>
+                  <td class="n">3</td>
+                </tr>
+                <tr>
+                  <td>4</td>
+                  <td><span class="bd" style="background: #2a6f6b">KI</span>Kingsley School</td>
+                  <td class="n">2</td>
+                  <td class="n">4</td>
+                </tr>
+              </tbody>
+            </table>
+          </section>
+          <section class="dist" style="--d: #7a3b6e">
+            <h3>East District</h3>
+            <table>
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>School</th>
+                  <th class="n">W</th>
+                  <th class="n">L</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>1</td>
+                  <td><span class="bd" style="background: #7a3b6e">OA</span>Oakdale High</td>
+                  <td class="n">6</td>
+                  <td class="n">0</td>
+                </tr>
+                <tr>
+                  <td>2</td>
+                  <td><span class="bd" style="background: #7a3b6e">PI</span>Pinecrest School</td>
+                  <td class="n">5</td>
+                  <td class="n">1</td>
+                </tr>
+                <tr>
+                  <td>3</td>
+                  <td><span class="bd" style="background: #7a3b6e">QH</span>Quarry Hill</td>
+                  <td class="n">3</td>
+                  <td class="n">3</td>
+                </tr>
+                <tr>
+                  <td>4</td>
+                  <td><span class="bd" style="background: #7a3b6e">RI</span>Riverbend Academy</td>
+                  <td class="n">2</td>
+                  <td class="n">4</td>
+                </tr>
+              </tbody>
+            </table>
+          </section>
+          <section class="dist" style="--d: #8a5a12">
+            <h3>West District</h3>
+            <table>
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>School</th>
+                  <th class="n">W</th>
+                  <th class="n">L</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>1</td>
+                  <td><span class="bd" style="background: #8a5a12">VF</span>Valley Forge High</td>
+                  <td class="n">6</td>
+                  <td class="n">0</td>
+                </tr>
+                <tr>
+                  <td>2</td>
+                  <td><span class="bd" style="background: #8a5a12">WE</span>Westbrook School</td>
+                  <td class="n">5</td>
+                  <td class="n">1</td>
+                </tr>
+                <tr>
+                  <td>3</td>
+                  <td><span class="bd" style="background: #8a5a12">YA</span>Yarrow Academy</td>
+                  <td class="n">3</td>
+                  <td class="n">3</td>
+                </tr>
+                <tr>
+                  <td>4</td>
+                  <td><span class="bd" style="background: #8a5a12">ZE</span>Zephyr High</td>
+                  <td class="n">2</td>
+                  <td class="n">4</td>
+                </tr>
+              </tbody>
+            </table>
+          </section>
+        </div>
+      </section>
+      <section>
+        <h2>Latest results</h2>
+        <div class="rs">
+          <article class="card res">
+            <small>North District · Fri, Nov 6</small>
+            <div class="ln"><span>Ashford High</span><b>58</b></div>
+            <div class="ln"><span>Cedar Ridge</span><b>51</b></div>
+            <em>Final</em>
+          </article>
+          <article class="card res">
+            <small>South District · Fri, Nov 6</small>
+            <div class="ln"><span>Harbor Point</span><b>44</b></div>
+            <div class="ln"><span>Ironwood High</span><b>47</b></div>
+            <em>Final</em>
+          </article>
+          <article class="card res">
+            <small>East District · Thu, Nov 5</small>
+            <div class="ln"><span>Oakdale High</span><b>62</b></div>
+            <div class="ln"><span>Quarry Hill</span><b>40</b></div>
+            <em>Final</em>
+          </article>
+          <article class="card res">
+            <small>West District · Thu, Nov 5</small>
+            <div class="ln"><span>Westbrook School</span><b>55</b></div>
+            <div class="ln"><span>Zephyr High</span><b>49</b></div>
+            <em>Final</em>
+          </article>
+        </div>
+      </section>
+      <section>
+        <h2>Schools</h2>
+        <h3 class="gh"><i style="background: #1d3557"></i>North District</h3>
+        <div class="sg">
+          <a class="sc" href="#"
+            ><span class="bd" style="background: #1d3557">AS</span><span>Ashford High</span></a
+          ><a class="sc" href="#"
+            ><span class="bd" style="background: #1d3557">BI</span><span>Birchwood Academy</span></a
+          ><a class="sc" href="#"
+            ><span class="bd" style="background: #1d3557">CR</span><span>Cedar Ridge</span></a
+          ><a class="sc" href="#"
+            ><span class="bd" style="background: #1d3557">DU</span><span>Dunmore School</span></a
+          ><a class="sc" href="#"
+            ><span class="bd" style="background: #1d3557">EL</span><span>Elmhurst High</span></a
+          ><a class="sc" href="#"
+            ><span class="bd" style="background: #1d3557">FA</span><span>Fairview Prep</span></a
+          ><a class="sc" href="#"
+            ><span class="bd" style="background: #1d3557">GL</span><span>Glenhaven High</span></a
+          >
+        </div>
+        <h3 class="gh"><i style="background: #2a6f6b"></i>South District</h3>
+        <div class="sg">
+          <a class="sc" href="#"
+            ><span class="bd" style="background: #2a6f6b">HP</span><span>Harbor Point</span></a
+          ><a class="sc" href="#"
+            ><span class="bd" style="background: #2a6f6b">IR</span><span>Ironwood High</span></a
+          ><a class="sc" href="#"
+            ><span class="bd" style="background: #2a6f6b">JH</span><span>Juniper Hills</span></a
+          ><a class="sc" href="#"
+            ><span class="bd" style="background: #2a6f6b">KI</span><span>Kingsley School</span></a
+          ><a class="sc" href="#"
+            ><span class="bd" style="background: #2a6f6b">LA</span><span>Lakemont Academy</span></a
+          ><a class="sc" href="#"
+            ><span class="bd" style="background: #2a6f6b">MG</span><span>Maple Grove</span></a
+          ><a class="sc" href="#"
+            ><span class="bd" style="background: #2a6f6b">NO</span><span>Northgate High</span></a
+          >
+        </div>
+        <h3 class="gh"><i style="background: #7a3b6e"></i>East District</h3>
+        <div class="sg">
+          <a class="sc" href="#"
+            ><span class="bd" style="background: #7a3b6e">OA</span><span>Oakdale High</span></a
+          ><a class="sc" href="#"
+            ><span class="bd" style="background: #7a3b6e">PI</span><span>Pinecrest School</span></a
+          ><a class="sc" href="#"
+            ><span class="bd" style="background: #7a3b6e">QH</span><span>Quarry Hill</span></a
+          ><a class="sc" href="#"
+            ><span class="bd" style="background: #7a3b6e">RI</span><span>Riverbend Academy</span></a
+          ><a class="sc" href="#"
+            ><span class="bd" style="background: #7a3b6e">ST</span><span>Stonebridge High</span></a
+          ><a class="sc" href="#"
+            ><span class="bd" style="background: #7a3b6e">TH</span><span>Thornfield Prep</span></a
+          ><a class="sc" href="#"
+            ><span class="bd" style="background: #7a3b6e">UP</span><span>Upland School</span></a
+          >
+        </div>
+        <h3 class="gh"><i style="background: #8a5a12"></i>West District</h3>
+        <div class="sg">
+          <a class="sc" href="#"
+            ><span class="bd" style="background: #8a5a12">VF</span><span>Valley Forge High</span></a
+          ><a class="sc" href="#"
+            ><span class="bd" style="background: #8a5a12">WE</span><span>Westbrook School</span></a
+          ><a class="sc" href="#"
+            ><span class="bd" style="background: #8a5a12">YA</span><span>Yarrow Academy</span></a
+          ><a class="sc" href="#"
+            ><span class="bd" style="background: #8a5a12">ZE</span><span>Zephyr High</span></a
+          ><a class="sc" href="#"
+            ><span class="bd" style="background: #8a5a12">AL</span><span>Amber Lane School</span></a
+          ><a class="sc" href="#"
+            ><span class="bd" style="background: #8a5a12">BA</span><span>Bayview High</span></a
+          ><a class="sc" href="#"
+            ><span class="bd" style="background: #8a5a12">CH</span><span>Crown Hill Prep</span></a
+          >
+        </div>
+      </section>
+      <section>
+        <h2>Sponsors</h2>
+        <div class="sp">
+          <div>Larkvale Credit Union</div>
+          <div>Hilltop Sports</div>
+          <div>Riverbend Dental</div>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>
