@@ -401,7 +401,8 @@ if (browser && ownerState !== undefined) {
             'saved',
         );
         await page.goto(editor('awards'));
-        const trophy = page.locator('[data-trophy="list"]');
+        // An added trophy with no style chosen hangs as banners (S-323, step 2.318).
+        const trophy = page.locator('[data-trophy="banner-wall"]');
         note('the mirror draws the trophy', (await trophy.count()) === 1);
         note(
           'the trophy names the champion',
