@@ -5,6 +5,11 @@
 // - League settings opens and lists only the Awards and Your site rows, and fits 390 wide;
 // - an award renamed in League settings → Awards is saved and read back;
 // - "Add a sponsor" in League settings → Your site is saved and the sponsor is listed;
+// - (step 2.323) that sponsor is given a logo in its box: a file that is not a picture is
+//   refused beside the box with the name typed kept (by the server without scripts, by the
+//   page with them); a PNG is saved and the sponsors page and the home's sponsor block show
+//   it beside the name from the league's own address (a PNG); a second PNG replaces it (a
+//   new address); "Remove logo" takes it away; the home with the logo fits 390 wide;
 // - none of the league's own settings is reachable by its address: each such page draws no
 //   box, no choice and no form of its own (only the awards and sponsors panels may), and the
 //   league's other pages under settings (admins, export, delete, the kind of league) are
@@ -12,6 +17,7 @@
 // Builds the app first unless given --no-build. Pictures go to `.local/` (never committed).
 import fs from 'node:fs';
 import path from 'node:path';
+import { deflateSync } from 'node:zlib';
 import {
   answerNameScreen,
   buildNext,
@@ -223,6 +229,167 @@ async function addSponsor(page, name) {
   return (await sponsorRow(page, name).count()) === 1;
 }
 
+/** A PNG of `side` pixels square in one made-up color (as small-logos-test's). */
+function logoPng(side) {
+  const crc = (bytes) => {
+    let c = ~0;
+    for (const byte of bytes) {
+      c ^= byte;
+      for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xedb88320 & -(c & 1));
+    }
+    return ~c >>> 0;
+  };
+  const chunk = (type, data) => {
+    const body = Buffer.concat([Buffer.from(type, 'latin1'), data]);
+    const length = Buffer.alloc(4);
+    length.writeUInt32BE(data.length);
+    const sum = Buffer.alloc(4);
+    sum.writeUInt32BE(crc(body));
+    return Buffer.concat([length, body, sum]);
+  };
+  const head = Buffer.alloc(13);
+  head.writeUInt32BE(side, 0);
+  head.writeUInt32BE(side, 4);
+  head.set([8, 2, 0, 0, 0], 8);
+  const row = Buffer.from([0, ...Array.from({ length: side }, () => [0x6b, 0x1a, 0x3c]).flat()]);
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk('IHDR', head),
+    chunk('IDAT', deflateSync(Buffer.concat(Array.from({ length: side }, () => row)))),
+    chunk('IEND', Buffer.alloc(0)),
+  ]);
+}
+const notPng =
+  'Only a PNG picture can be kept as a logo. With scripts off in this browser only a PNG can be sent: turn them on to use a JPEG or SVG picture, or choose a PNG.';
+const logoAddress = new RegExp(`^/${slug}/logos/[0-9a-f-]{36}$`);
+/** The sponsor's own Save form: the one of its row that holds the logo box. */
+const sponsorForm = (page, name) => sponsorRow(page, name).locator('form:has(input[name="logo"])');
+
+/** Sends a sponsor form and waits for the answer: a new page without scripts, else "Saved" or a refusal. */
+async function send(page, form, button, scripts) {
+  const click = form.getByRole('button', { name: button, exact: true }).click();
+  if (scripts) {
+    await click;
+    await page
+      .locator(
+        'section.settings-sponsors [data-said="saved"], section.settings-sponsors [role=alert]',
+      )
+      .first()
+      .waitFor({ timeout: 15_000 });
+  } else {
+    await Promise.all([page.waitForEvent('load'), click]);
+  }
+}
+
+/** The logo addresses drawn beside `name` on a public page of the league. */
+const publicLogos = async (page, address, name) => {
+  await page.goto(address);
+  return page
+    .locator(`li.sponsor-card:has(.sponsor-name:text-is("${name}")) img.sponsor-logo`)
+    .evaluateAll((all) => all.map((img) => img.getAttribute('src') ?? ''));
+};
+
+/** A sponsor's logo set, refused, replaced and removed in League settings → Your site. */
+async function sponsorLogo(page, name, scripts, label) {
+  await page.goto(settingsSite);
+  await page.waitForLoadState('networkidle');
+  const typed = `${name} Typed`;
+  const sponsorId = await sponsorRow(page, name).getAttribute('data-sponsor-row');
+  let form = sponsorForm(page, name);
+  await form.locator('input[name="name"]').fill(typed);
+  if (scripts) {
+    // The page cannot draw it: it says so beside the box and keeps nothing in the box.
+    await form.locator('input[name="logo"]').setInputFiles({
+      name: 'not-a-picture.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from('made-up text, not a picture'),
+    });
+    await form.locator('[data-logo-said="unreadable"]').waitFor({ timeout: 15_000 });
+    note(`${label}: a file that is not a picture is said beside the box`, true);
+  } else {
+    await form.locator('input[name="logo"]').setInputFiles({
+      name: 'cafe.svg',
+      mimeType: 'image/svg+xml',
+      buffer: Buffer.from(
+        '<svg xmlns="http://www.w3.org/2000/svg"><rect width="9" height="9"/></svg>',
+      ),
+    });
+    await send(page, form, 'Save', scripts);
+    note(
+      `${label}: an SVG sent without scripts is refused in plain words`,
+      (await sponsorsPanel(page).locator('[role=alert]').filter({ hasText: notPng }).count()) >= 1,
+      (await sponsorsPanel(page).innerText()).slice(0, 300),
+    );
+    // Its own form, found by the sponsor's id (the name in its box is now the one typed).
+    const own = sponsorsPanel(page).locator(
+      `li[data-sponsor-row="${sponsorId}"] input[name="name"]`,
+    );
+    note(
+      `${label}: the refused form keeps the name typed`,
+      (await own.inputValue()) === typed,
+      await own.inputValue(),
+    );
+    await page.goto(settingsSite);
+  }
+  const keep = async (side) => {
+    await page.goto(settingsSite);
+    await page.waitForLoadState('networkidle');
+    form = sponsorForm(page, name);
+    await form.locator('input[name="logo"]').setInputFiles({
+      name: `cafe-${side}.png`,
+      mimeType: 'image/png',
+      buffer: logoPng(side),
+    });
+    if (scripts) await form.locator('[data-logo-said="ready"]').waitFor({ timeout: 15_000 });
+    await send(page, form, 'Save', scripts);
+  };
+  await keep(40);
+  const sponsorsPage = `${origin}/${slug}/sponsors`;
+  const first = await publicLogos(page, sponsorsPage, name);
+  note(
+    `${label}: the sponsors page shows the logo beside the name`,
+    first.length === 1 && logoAddress.test(first[0]),
+    JSON.stringify(first),
+  );
+  const answer = first[0] === undefined ? null : await page.request.get(`${origin}${first[0]}`);
+  note(
+    `${label}: the logo is a PNG from the league's own address`,
+    answer?.status() === 200 && answer.headers()['content-type'] === 'image/png',
+    `${answer?.status()} ${answer?.headers()['content-type']}`,
+  );
+  const home = await publicLogos(page, `${origin}/${slug}`, name);
+  note(
+    `${label}: the home's sponsor block shows the logo`,
+    home.length === 1 && home[0] === first[0],
+    JSON.stringify(home),
+  );
+  note(
+    `${label}: the home with a sponsor's logo fits 390 wide`,
+    (await wideness(page)) <= phone.width,
+  );
+  const block = page.locator('[data-sponsors="home"]');
+  if ((await block.count()) > 0) {
+    await block.first().screenshot({ path: picture(`sponsor-logo-${scripts ? 'on' : 'off'}`) });
+  }
+  await keep(64);
+  const second = await publicLogos(page, sponsorsPage, name);
+  note(
+    `${label}: a second logo replaces the first`,
+    second.length === 1 && logoAddress.test(second[0]) && second[0] !== first[0],
+    JSON.stringify([first, second]),
+  );
+  await page.goto(settingsSite);
+  await page.waitForLoadState('networkidle');
+  await send(
+    page,
+    sponsorRow(page, name).locator('form[data-form^="sponsor-logo-remove-"]'),
+    'Remove logo',
+    scripts,
+  );
+  const gone = await publicLogos(page, sponsorsPage, name);
+  note(`${label}: "Remove logo" takes it away`, gone.length === 0, JSON.stringify(gone));
+}
+
 if (browser) {
   await step('the editor signs in', async () => {
     const { context, page } = await editor();
@@ -290,6 +457,7 @@ if (browser && editorState !== undefined) {
           (await wideness(page)) <= phone.width,
           String(await wideness(page)),
         );
+        await sponsorLogo(page, `Made-up Editor Cafe ${scripts ? 'On' : 'Off'}`, scripts, label);
 
         for (const query of leagueOwn) {
           await page.goto(`${settings}${query}`);

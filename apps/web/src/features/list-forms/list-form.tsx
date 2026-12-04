@@ -71,6 +71,11 @@ export type ListField =
       readonly unreadable: string;
       /** Said of a picture too large a file even drawn at its smallest (review M1). */
       readonly tooBig: string;
+      /**
+       * Whether a picture must be chosen to send the form (the default); false where the box
+       * sits in a form that saves other things too, a sponsor's (step 2.323).
+       */
+      readonly required?: boolean;
     }
   | {
       /** Words between the boxes, drawn by the server (what a change puts back). */
@@ -696,7 +701,7 @@ function LogoChoice({
         name={field.name}
         type="file"
         accept="image/*"
-        required
+        required={field.required ?? true}
         aria-describedby={`${boxId}-hint`}
         onChange={(event) => void redraw(event.currentTarget)}
         {...marked}

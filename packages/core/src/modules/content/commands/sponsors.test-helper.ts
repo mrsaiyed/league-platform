@@ -7,7 +7,7 @@ import {
 } from '../../../command/testing/memory-transaction.ts';
 import type { Grant } from '../../access/index.ts';
 import type { LogosTx } from '../../leagues/index.ts';
-import { memoryLogos } from '../../leagues/logo-png.test-helper.ts';
+import { memoryLogos } from '../logo-png.test-helper.ts';
 import type { ContentStore, ContentTx, SponsorRecord } from '../ports.ts';
 
 export const leagueId = '01900000-0000-7000-8000-000000000001';

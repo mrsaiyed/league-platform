@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { madeUpPng, madeUpSvg } from '../../leagues/logo-png.test-helper.ts';
+import { madeUpPng, madeUpSvg } from '../logo-png.test-helper.ts';
 import { removeSponsorLogo } from './remove-sponsor-logo.ts';
 import { removeSponsor } from './remove-sponsor.ts';
 import { setSponsorLogo } from './set-sponsor-logo.ts';

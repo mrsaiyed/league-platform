@@ -8,6 +8,7 @@ import { webPorts } from '../../server/container.ts';
 import { seasonsOfLeague } from '../../server/league-seasons.ts';
 import { loadLeaguePage } from '../../server/load-league-page.ts';
 import { t } from '../../server/messages.ts';
+import { shownSponsors } from '../../server/sponsors.ts';
 import { chooseSeason, firstValue, type SearchParams } from '../stats-pages/index.ts';
 import { SponsorList } from './sponsor-list.tsx';
 
@@ -38,7 +39,7 @@ export async function SponsorsPage({
         <EmptyPanel text={t('sponsors.empty')} />
       ) : (
         <section className="staff-panel" aria-label={t('sponsors.listTitle')}>
-          <SponsorList sponsors={list} place="page" />
+          <SponsorList sponsors={shownSponsors(addressee, list)} place="page" />
         </section>
       )}
     </main>

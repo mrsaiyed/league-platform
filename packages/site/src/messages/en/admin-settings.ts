@@ -297,9 +297,20 @@ export const enAdminSettings = {
   'adminSettings.sponsors.change': 'Change {name}',
   'adminSettings.sponsors.division': 'Sponsor of',
   'adminSettings.sponsors.intro':
-    'The sponsors of each current season, as they show on your home page and your sponsors page. Add, change, remove or reorder them here.',
+    'The sponsors of each current season, as they show on your home page and your sponsors page. Add, change, remove or reorder them here, and give each one its logo.',
   'adminSettings.sponsors.link': 'Web address (optional)',
   'adminSettings.sponsors.linkHelp': 'Starts with https:// or http://. Leave it empty for no link.',
+  'adminSettings.sponsors.logo': 'Logo (optional)',
+  'adminSettings.sponsors.logoCurrent': 'The logo of {name}',
+  'adminSettings.sponsors.logoHint':
+    'A PNG, JPEG or SVG picture, shown beside the name. Your device makes it at most 256 pixels wide and high and keeps it as a PNG. Leave it empty to keep the logo as it is.',
+  'adminSettings.sponsors.logoReady': 'This is the logo as it will be kept. Save to keep it.',
+  'adminSettings.sponsors.logoRemove': 'Remove logo',
+  'adminSettings.sponsors.logoRemoveOf': 'Remove the logo of {name}',
+  'adminSettings.sponsors.logoTooBig':
+    'That picture is too large a file even made smaller: a logo can be at most 64 KB. Choose a simpler picture.',
+  'adminSettings.sponsors.logoUnreadable':
+    'This browser cannot show that file as a picture. Choose another.',
   'adminSettings.sponsors.moveDown': 'Move down',
   'adminSettings.sponsors.moveDownOf': 'Move {name} down',
   'adminSettings.sponsors.moveUp': 'Move up',

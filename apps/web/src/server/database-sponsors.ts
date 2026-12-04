@@ -3,7 +3,7 @@
 // row, asked of no database. The switch is read the most protective way (record 065, as
 // the awards' is): a stored `site.sponsors` row that cannot be read is OFF, never the default.
 import { lookupSetting, siteSponsors } from '@srleagues/core';
-import type { CommandDeps, ContentTx } from '@srleagues/core';
+import type { CommandDeps, ContentTx, LogosTx } from '@srleagues/core';
 import type * as DatabaseModule from '@srleagues/database';
 import type { DatabaseHandle, LeagueScope } from '@srleagues/database';
 import { coreEventHandlers } from './database-event-handlers.ts';
@@ -22,6 +22,7 @@ export type SponsorsQueries = Pick<
   | 'listSeasonDivisions'
   | 'listSettingValues'
   | 'contentStore'
+  | 'logosStore'
   | 'jobsStore'
   | 'accessStore'
   | 'activityLogStore'
@@ -42,7 +43,7 @@ async function switchOn(database: SponsorsQueries, scope: LeagueScope): Promise<
 export function databaseSponsors(
   database: SponsorsQueries,
   db: DatabaseHandle,
-  log: CommandDeps<ContentTx>['log'],
+  log: CommandDeps<ContentTx & LogosTx>['log'],
 ): SponsorsPorts {
   return {
     // The content commands' one transaction, as the awards' (database-awards.ts).
@@ -50,12 +51,13 @@ export function databaseSponsors(
       transaction: database.commandTransaction(db, (scope) => ({
         jobs: database.jobsStore(scope),
         content: database.contentStore(scope),
+        logos: database.logosStore(scope),
         access: database.accessStore(scope),
         activity: database.activityLogStore(scope),
         standings: database.standingsStore(scope),
         games: database.gamesStore(scope),
       })),
-      events: coreEventHandlers<ContentTx>(),
+      events: coreEventHandlers<ContentTx & LogosTx>(),
       log,
       now: () => performance.now(),
     },
@@ -72,6 +74,7 @@ export function databaseSponsors(
             link: row.link,
             tier: row.tier,
             divisionName: row.divisionName,
+            logoId: row.logoId,
           }));
         },
         { snapshot: 'page' },

@@ -114,7 +114,7 @@ const played: HomeBlockData = {
   leadersBeside: { leaders: [leader(1), leader(2)] },
   leadersAlone: { leaders: [leader(1), leader(2), leader(3)] },
   leadersWaitFor: null,
-  sponsors: [{ name: 'Cedar Bakery', link: null, tier: 'Gold', divisionName: null }],
+  sponsors: [{ name: 'Cedar Bakery', link: null, tier: 'Gold', divisionName: null, logo: null }],
   hrefs: { ...base.hrefs, awards: '/harbor-city/awards' },
 };
 

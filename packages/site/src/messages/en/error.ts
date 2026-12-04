@@ -48,8 +48,18 @@ export const enError = {
     'Someone changed this award meanwhile. The page shows it as it is now.',
   'error.content.remove_sponsor.sponsor-not-found':
     'That sponsor is no longer there. Open Your site again.',
+  'error.content.remove_sponsor_logo.sponsor-not-found':
+    'That sponsor is no longer there. Open Your site again.',
   'error.content.rename_award_type.award-type-not-found':
     'That award is no longer there. Open Awards again.',
+  'error.content.set_sponsor_logo.logo-not-png':
+    'Only a PNG picture can be kept as a logo. With scripts off in this browser only a PNG can be sent: turn them on to use a JPEG or SVG picture, or choose a PNG.',
+  'error.content.set_sponsor_logo.logo-too-big':
+    'That logo is too large a file: it can be at most 64 KB. Choose a simpler picture.',
+  'error.content.set_sponsor_logo.logo-wrong-size':
+    'That logo is too large: it can be at most 256 pixels wide and 256 pixels high.',
+  'error.content.set_sponsor_logo.sponsor-not-found':
+    'That sponsor is no longer there. Open Your site again.',
   'error.content.update_sponsor.division-not-found':
     'That {word:division} is no longer in this season. Open Your site again and choose another.',
   'error.content.update_sponsor.sponsor-not-found':

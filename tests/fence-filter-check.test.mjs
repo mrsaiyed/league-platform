@@ -86,9 +86,10 @@ const run = (...args) => execFileSync(process.execPath, [script, ...args], { enc
  * stage piece (168), and step 2.304 part b the public bracket, which reads only through other
  * queries (169). Step 2.305 excused insert-given-award.ts#1 (a count keyed by one season,
  * awards_season) and the two files that read only through given-award-select.ts, whose filter
- * its own cases catch (171).
+ * its own cases catch (171). Step 2.323 put-sponsor-logo.ts, an insert as put-logo.ts whose
+ * delete goes through remove-sponsor-logo.ts, whose filter is caught (172).
  */
-const reviewedExcused = 171;
+const reviewedExcused = 172;
 
 /** The audit's confirmed gaps, by name, each with the start of the filter it takes out. */
 const gaps = [

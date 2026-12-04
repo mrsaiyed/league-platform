@@ -2,7 +2,9 @@
 // season per program, T3 §12), then each past season that has sponsors (fix 1), each with
 // boxes to change its name, tier, link and division ("The whole season" or one), a
 // "Remove" with a tick, and "Move up" / "Move down"; then "Add a sponsor". It works with
-// no script in the page, and a refused save keeps what was typed (ListForm).
+// no script in the page, and a refused save keeps what was typed (ListForm). Since step
+// 2.323 (S-328) each sponsor's form has a logo box too, as a team's (the picture is redrawn
+// in the browser as a PNG at most 256 pixels a side), with "Remove logo" when one is kept.
 import { randomUUID } from 'node:crypto';
 import {
   allows,
@@ -13,7 +15,7 @@ import {
   sponsorTierMax,
   type SponsorsView,
 } from '@srleagues/core';
-import type { leagueUrl } from '@srleagues/core';
+import { leagueUrl } from '@srleagues/core';
 import { commandContextOf } from '../../server/context.ts';
 import { webPorts } from '../../server/container.ts';
 import type { loadLeaguePage } from '../../server/load-league-page.ts';
@@ -25,6 +27,7 @@ import {
   addSponsorAction,
   moveSponsorAction,
   removeSponsorAction,
+  removeSponsorLogoAction,
   updateSponsorAction,
 } from './sponsors-actions.ts';
 import { settingAddress } from './section-address.ts';
@@ -120,6 +123,28 @@ const boxes = (
       ]),
 ];
 
+/** A sponsor's logo box (step 2.323): optional, its kept logo drawn above it. */
+const logoBox = (
+  league: League,
+  sponsor: { readonly name: string; readonly logoId: string | null },
+) => ({
+  kind: 'logo' as const,
+  name: 'logo',
+  label: t('adminSettings.sponsors.logo'),
+  hint: t('adminSettings.sponsors.logoHint'),
+  required: false,
+  current:
+    sponsor.logoId === null
+      ? null
+      : {
+          src: leagueUrl(league, 'logo', { logo: sponsor.logoId }),
+          alt: t('adminSettings.sponsors.logoCurrent', { name: sponsor.name }),
+        },
+  ready: t('adminSettings.sponsors.logoReady'),
+  unreadable: t('adminSettings.sponsors.logoUnreadable'),
+  tooBig: t('adminSettings.sponsors.logoTooBig'),
+});
+
 export function SponsorsPanel({
   league,
   blocks,
@@ -181,16 +206,34 @@ export function SponsorsPanel({
                         name={`sponsor-${sponsor.id}`}
                         label={t('adminSettings.sponsors.change', { name: sponsor.name })}
                         button={t('adminSettings.sponsors.save')}
-                        fields={boxes(
-                          {
-                            name: sponsor.name,
-                            tier: sponsor.tier,
-                            link: sponsor.link ?? '',
-                            division: sponsor.divisionId ?? '',
-                          },
-                          season.divisions,
-                        )}
+                        fields={[
+                          ...boxes(
+                            {
+                              name: sponsor.name,
+                              tier: sponsor.tier,
+                              link: sponsor.link ?? '',
+                              division: sponsor.divisionId ?? '',
+                            },
+                            season.divisions,
+                          ),
+                          logoBox(league, sponsor),
+                        ]}
                       />
+                      {sponsor.logoId === null ? null : (
+                        <ListForm
+                          action={removeSponsorLogoAction}
+                          permalink={address}
+                          hidden={{
+                            league: league.slug,
+                            sponsor: sponsor.id,
+                            [requestTokenField]: randomUUID(),
+                          }}
+                          name={`sponsor-logo-remove-${sponsor.id}`}
+                          label={t('adminSettings.sponsors.logoRemoveOf', { name: sponsor.name })}
+                          button={t('adminSettings.sponsors.logoRemove')}
+                          kind="quiet"
+                        />
+                      )}
                       {(['up', 'down'] as const)
                         .filter((way) => (way === 'up' ? place > 0 : place < last))
                         .map((way) => (

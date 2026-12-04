@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { commandTransaction } from '../db/command-transaction.ts';
 import { createDatabase } from '../db/create-database.ts';
 import type { DatabaseHandle } from '../db/database-handle.ts';
+import type { LeagueScope } from '../db/transaction-scope.ts';
 import { withTransaction } from '../db/with-transaction.ts';
 import {
   findLogo,
@@ -19,6 +20,7 @@ import { freshSchema, newLeague, newSeason, newTeam } from '../schema/schema.tes
 import { accessStore } from './access-store.ts';
 import { activityLogStore } from './activity-log-store.ts';
 import { contentStore } from './content-store.ts';
+import { divisionsStore } from './divisions-store.ts';
 import { madeUpPng } from './logo-png.test-helper.ts';
 import { logosStore } from './logos-store.ts';
 import { teamsStore } from './teams-store.ts';
@@ -42,6 +44,7 @@ const depsOf = () => ({
     logos: logosStore(scope),
     teams: teamsStore(scope),
     leagues: leaguesStore(scope),
+    divisions: divisionsStore(scope),
     access: accessStore(scope),
     activity: activityLogStore(scope),
   })),
@@ -68,7 +71,7 @@ async function sponsorWorld(status: 'active' | 'completed' = 'active') {
   const first = await add('Made-up Bank');
   const second = await add('Made-up Bakery');
   await pglite.query(`update seasons set status = $2 where id = $1`, [seasonId, status]);
-  const inLeague = <T>(work: Parameters<typeof withTransaction<T>>[2]) =>
+  const inLeague = <T>(work: (scope: LeagueScope) => Promise<T>) =>
     withTransaction(db, { leagueId: L }, work);
   const logoIds = async () =>
     (await inLeague((scope) => listSeasonSponsors(scope, seasonId))).map((s) => s.logoId);
