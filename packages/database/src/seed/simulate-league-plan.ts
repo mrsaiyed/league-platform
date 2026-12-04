@@ -477,8 +477,8 @@ export function planSimulation(
         const vt = division.teams[v]!;
         let homeScore = score(ht.strength, vt.strength, true, random);
         let awayScore = score(vt.strength, ht.strength, false, random);
-        // A level game goes to overtime and one side wins it, except in a sport that ends in
-        // a draw (soccer): a drawn game of a final-score-only league stays drawn (S-327).
+        // A level game goes to overtime and one side wins it, except in a sport whose games may
+        // end level (the sports list says which): a drawn game of a final-score-only league stays drawn (S-327).
         // `drawsAllowed` is read from the sports list; no sport is named here.
         const edge = shape.scores === 'points' ? 2 : 1;
         if (homeScore === awayScore && !(drawsAllowed && shape.scores === 'small')) {
