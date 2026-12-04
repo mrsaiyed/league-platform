@@ -14,6 +14,10 @@
 // The season's roster rules apply as on adding one by hand (largest size, lock date) and a
 // team that has left takes nobody new: a refused place is named, the rest is added (fix 1).
 // Once applied, the report keeps no name or birth date (fix 1): counts and refusals only.
+// Step 2.321: a Division column's divisions the season has not got are created (as
+// create_division does, on the same store), new teams are made in theirs, and teams of the
+// season are put in or moved to theirs (division-plan.ts, S-326); what was created and
+// moved is remembered for undo.
 import { z } from 'zod';
 import { defineCommand, fail, ok, type Result } from '../../command/index.ts';
 import { recordActivity } from '../access/index.ts';
@@ -24,6 +28,7 @@ import {
 } from '../leagues/index.ts';
 import { leagueStartingStatsLevel, rosterRuleRefusal } from '../teams/index.ts';
 import { importInArchivedSeason } from './archived-season.ts';
+import { planDivisions } from './division-plan.ts';
 import {
   knownPeople,
   mayImportPeople,
@@ -52,6 +57,8 @@ export type ApplyPeopleImportError =
       readonly code:
         | 'team-taken'
         | 'team-not-found'
+        /** A division of the file could not be made or a team not moved: it changed since. */
+        | 'divisions-changed'
         | 'jersey-taken'
         /** A possible duplicate the preview showed has no choice. */
         | 'duplicate-unchosen'
@@ -67,13 +74,16 @@ export type ApplyPeopleImportError =
 /** A row whose place on a roster a roster rule refused: the person is added, not placed. */
 export type RefusedPlace = {
   readonly rowNumber: number;
-  readonly code: 'roster-full' | 'roster-locked' | 'team-left';
+  readonly code: 'roster-full' | 'roster-locked' | 'team-left' | 'team-has-games';
 };
 
 export type PeopleImportApplied = {
   readonly peopleAdded: number;
   readonly teamsAdded: number;
   readonly entriesAdded: number;
+  /** Step 2.321: divisions created, and teams of the season put in or moved to one. */
+  readonly divisionsAdded: number;
+  readonly teamsMoved: number;
   readonly refused: readonly RefusedPlace[];
   /** Present when this was the adult league's first child and the yes went back to no. */
   readonly clearedChildrenInFull?: true;
@@ -163,11 +173,48 @@ export const applyPeopleImport = defineCommand({
       teamIds: [],
       entryIds: [],
     };
+    // Step 2.321: the divisions, read now; the missing ones made at the top, after the others.
+    const plan = await planDivisions(tx, seasonId, report.rows);
+    const divisionIdOf = new Map<string, string>();
+    const divisionIds: string[] = [];
+    if (plan.divisionsToCreate.length > 0) {
+      const topLevel = (await tx.divisions.list(seasonId)).filter(
+        (d) => d.parentDivisionId === null,
+      );
+      let sort = topLevel.reduce((next, d) => Math.max(next, d.sort + 1), 0);
+      for (const name of plan.divisionsToCreate) {
+        const made = await tx.divisions.create({
+          seasonId,
+          parentDivisionId: null,
+          name,
+          color: null,
+          sort: Math.min(sort, 100000),
+        });
+        const rowNumber =
+          plan.placements.find((p) => nameKey(p.divisionName) === nameKey(name))?.rowNumber ?? 0;
+        if (made === 'name-taken') return fail({ code: 'divisions-changed', rowNumber });
+        divisionIdOf.set(nameKey(name), made);
+        divisionIds.push(made);
+        sort += 1;
+      }
+    }
+    const placementOf = new Map(plan.placements.map((p) => [nameKey(p.teamName), p]));
+    const divisionFor = async (teamName: string): Promise<string | null | false> => {
+      const placement = placementOf.get(nameKey(teamName));
+      if (placement === undefined) return null;
+      const id = placement.divisionId ?? divisionIdOf.get(nameKey(placement.divisionName));
+      if (id === undefined) return null;
+      // T-780: held shared, so a remove of the division waits or is waited for.
+      if (placement.divisionId !== null && !(await tx.teams.lockDivisionShared(id))) return false;
+      return id;
+    };
     for (const r of report.rows) {
       if (r.teamName === null || teamIdOf.has(nameKey(r.teamName))) continue;
+      const divisionId = await divisionFor(r.teamName);
+      if (divisionId === false) return fail({ code: 'divisions-changed', rowNumber: r.rowNumber });
       let made = await tx.teams.create({
         seasonId,
-        divisionId: null,
+        divisionId,
         slug: slugOf(r.teamName, slugs),
         name: r.teamName,
         color: null,
@@ -176,7 +223,7 @@ export const applyPeopleImport = defineCommand({
       while (made === 'slug-taken') {
         made = await tx.teams.create({
           seasonId,
-          divisionId: null,
+          divisionId,
           slug: slugOf(r.teamName, slugs),
           name: r.teamName,
           color: null,
@@ -188,6 +235,22 @@ export const applyPeopleImport = defineCommand({
       }
       teamIdOf.set(nameKey(r.teamName), made);
       created.teamIds.push(made);
+    }
+    // Teams of the season put in a division, or moved from another while they have no games.
+    const movedTeams: { teamId: string; fromDivisionId: string | null; version: number }[] = [];
+    for (const p of plan.placements) {
+      if (p.teamId === null || p.teamVersion === null) continue;
+      if (p.change !== 'placed' && p.change !== 'moved') continue;
+      const divisionId = await divisionFor(p.teamName);
+      const team = await tx.teams.find(p.teamId);
+      if (divisionId === false || divisionId === null || team === undefined) {
+        return fail({ code: 'divisions-changed', rowNumber: p.rowNumber });
+      }
+      const version = await tx.teams.update(p.teamId, { divisionId }, p.teamVersion);
+      if (typeof version !== 'number') {
+        return fail({ code: 'divisions-changed', rowNumber: p.rowNumber });
+      }
+      movedTeams.push({ teamId: p.teamId, fromDivisionId: team.divisionId, version });
     }
 
     // People: one for all the rows of the same person in the file.
@@ -228,7 +291,10 @@ export const applyPeopleImport = defineCommand({
         return fail({ code: 'same-name-choices-differ', rowNumber: differs.rowNumber });
       }
     }
-    const refused: RefusedPlace[] = [];
+    const refused: RefusedPlace[] = plan.refused.map((r) => ({
+      rowNumber: r.rowNumber,
+      code: r.code,
+    }));
     const leftTeams = new Map<string, boolean>();
     const personOf = new Map<string, string>();
     for (const r of personRows) {
@@ -293,6 +359,8 @@ export const applyPeopleImport = defineCommand({
       version: 1,
       ...created,
       refused,
+      ...(divisionIds.length > 0 ? { divisionIds } : {}),
+      ...(movedTeams.length > 0 ? { movedTeams } : {}),
       ...(putBack ? { clearedChildrenInFull: true as const } : {}),
       ...(cleared.length > 0
         ? { clearedSettings: cleared.map((c) => ({ key: c.key, document: { ...c.document } })) }
@@ -311,12 +379,16 @@ export const applyPeopleImport = defineCommand({
         people: created.personIds.length,
         teams: created.teamIds.length,
         entries: created.entryIds.length,
+        divisions: divisionIds.length,
+        moved: movedTeams.length,
       },
     });
     return ok({
       peopleAdded: created.personIds.length,
       teamsAdded: created.teamIds.length,
       entriesAdded: created.entryIds.length,
+      divisionsAdded: divisionIds.length,
+      teamsMoved: movedTeams.length,
       refused,
       ...(putBack ? { clearedChildrenInFull: true as const } : {}),
     });
