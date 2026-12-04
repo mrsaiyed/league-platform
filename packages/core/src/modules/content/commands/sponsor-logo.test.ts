@@ -3,6 +3,7 @@ import { madeUpPng, madeUpSvg } from '../logo-png.test-helper.ts';
 import { removeSponsorLogo } from './remove-sponsor-logo.ts';
 import { removeSponsor } from './remove-sponsor.ts';
 import { setSponsorLogo } from './set-sponsor-logo.ts';
+import { updateSponsor } from './update-sponsor.ts';
 import {
   adminId,
   grantOf,
@@ -91,5 +92,58 @@ describe('content.set_sponsor_logo and content.remove_sponsor_logo (step 2.323, 
     });
     expect(scorer.logos).toEqual([]);
     expect(archived.logos).toEqual([]);
+  });
+
+  // The review of step 2.323: a sponsor's Save keeps its details and its logo in one
+  // command, every check first, so a refusal of either keeps neither.
+  const save = (png: Uint8Array, version = 1) => ({
+    sponsorId: first,
+    divisionId: null,
+    tier: 'Gold',
+    name: 'Made-up Renamed',
+    link: '',
+    version,
+    png,
+  });
+
+  it('a Save keeps the details and the logo together', async () => {
+    const w = sponsorsWorld();
+    expect(await updateSponsor(w.as(adminId), save(madeUpPng(8, 8)), w.deps)).toEqual({
+      ok: true,
+      value: { version: 2 },
+    });
+    expect(w.rows.find((r) => r.id === first)?.name).toBe('Made-up Renamed');
+    expect(w.logos.map((l) => l.sponsorId)).toEqual([first]);
+    expect(w.activity).toEqual(['content.update_sponsor', 'content.set_sponsor_logo']);
+  });
+
+  it('a Save refused for its details (changed since read) keeps no new logo', async () => {
+    const w = sponsorsWorld();
+    expect(await updateSponsor(w.as(adminId), save(madeUpPng(8, 8), 7), w.deps)).toMatchObject({
+      ok: false,
+      error: { code: 'changed-since-read' },
+    });
+    expect(w.logos).toEqual([]);
+    expect(w.activity).toEqual([]);
+  });
+
+  it('a Save refused for its picture keeps the details as they were', async () => {
+    const w = sponsorsWorld();
+    expect(await updateSponsor(w.as(adminId), save(madeUpSvg), w.deps)).toMatchObject({
+      ok: false,
+      error: { code: 'logo-not-png' },
+    });
+    expect(w.rows.find((r) => r.id === first)).toMatchObject({ name: 'Made-up Co 1', version: 1 });
+    expect(w.logos).toEqual([]);
+  });
+
+  it('a Save with the details unchanged still keeps the logo chosen', async () => {
+    const w = sponsorsWorld();
+    const same = { ...save(madeUpPng(8, 8)), tier: 'Title sponsor', name: 'Made-up Co 1' };
+    expect(await updateSponsor(w.as(adminId), same, w.deps)).toEqual({
+      ok: true,
+      value: { version: 1 },
+    });
+    expect(w.logos.map((l) => l.sponsorId)).toEqual([first]);
   });
 });

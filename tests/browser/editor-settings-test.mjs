@@ -317,7 +317,7 @@ async function sponsorLogo(page, name, scripts, label) {
     await send(page, form, 'Save', scripts);
     note(
       `${label}: an SVG sent without scripts is refused in plain words`,
-      (await sponsorsPanel(page).locator('[role=alert]').filter({ hasText: notPng }).count()) >= 1,
+      (await sponsorsPanel(page).locator('[role=alert]').filter({ hasText: notPng }).count()) === 1,
       (await sponsorsPanel(page).innerText()).slice(0, 300),
     );
     // Its own form, found by the sponsor's id (the name in its box is now the one typed).
@@ -328,6 +328,18 @@ async function sponsorLogo(page, name, scripts, label) {
       `${label}: the refused form keeps the name typed`,
       (await own.inputValue()) === typed,
       await own.inputValue(),
+    );
+    // Only the refused sponsor's form shows what was typed (step 2.323 review): every
+    // sponsor's Save posts to one action, and without scripts React hands the answer to
+    // each form of it; another sponsor's form showing the typed name would rename it.
+    const others = sponsorsPanel(page).locator(
+      `li[data-sponsor-row]:not([data-sponsor-row="${sponsorId}"]) form:has(input[name="logo"]) input[name="name"]`,
+    );
+    const otherNames = await others.evaluateAll((all) => all.map((box) => box.value));
+    note(
+      `${label}: no other sponsor's form shows the name typed`,
+      otherNames.length > 0 && !otherNames.includes(typed),
+      JSON.stringify(otherNames),
     );
     await page.goto(settingsSite);
   }

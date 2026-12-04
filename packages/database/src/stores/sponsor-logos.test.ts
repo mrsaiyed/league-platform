@@ -125,7 +125,12 @@ describe('a sponsor’s logo (step 2.323, 0065)', () => {
       value: { removed: true },
     });
     expect(await w.logoIds()).toEqual([null, expect.any(String)]);
-    await core.setSponsorLogo(w.owner, { sponsorId: w.first, png: madeUpPng(8, 8) }, w.deps);
+    const kept = await core.setSponsorLogo(
+      w.owner,
+      { sponsorId: w.first, png: madeUpPng(8, 8) },
+      w.deps,
+    );
+    const keptId = kept.ok ? kept.value.logoId : '';
     const removed = await core.removeSponsor(w.owner, { sponsorId: w.first, version: 1 }, w.deps);
     expect(removed.ok).toBe(true);
     const left = await pglite.query<{ sponsor_id: string }>(
@@ -133,6 +138,8 @@ describe('a sponsor’s logo (step 2.323, 0065)', () => {
       [w.L],
     );
     expect(left.rows.map((r) => r.sponsor_id)).toEqual([w.second]);
+    // A removed sponsor's logo is no longer served from the league's logo address.
+    expect(await w.inLeague((scope) => findLogoFile(scope, keptId))).toBeUndefined();
     // The one place a sponsor row itself goes, a deleted league's purge: the key cascades.
     await pglite.query('delete from sponsors where id = $1', [w.second]);
     const none = await pglite.query('select id from logos where league_id = $1', [w.L]);
@@ -156,6 +163,9 @@ describe('a sponsor’s logo (step 2.323, 0065)', () => {
     await insert(null, w.second);
     await insert(null, null);
     await expect(insert(null, null)).rejects.toThrow(/logos_one_for_the_league/);
+    // A logo of one league can never name another league's sponsor (the key is composite).
+    const other = await sponsorWorld();
+    await expect(insert(null, other.first)).rejects.toThrow(/logos_sponsor/);
   });
 
   it('is set and removed in an archived season, as the sponsor commands are', async () => {

@@ -3,9 +3,9 @@
 // sponsor. Who acts and in which league come from the session (T-23); the content commands
 // check who may (`content.edit`) and the version read, and a refusal is said beside the
 // form in plain words, with what was typed kept (scripts on or off). Since step 2.323
-// (S-328) a sponsor's "Save" also keeps the logo chosen in its box (content.set_sponsor_logo,
-// first, so a refused picture changes nothing and is said beside the box with the name
-// typed kept), and "Remove logo" takes it away.
+// (S-328) a sponsor's "Save" also keeps the logo chosen in its box, in the one
+// content.update_sponsor (a refused picture or detail changes nothing, and is said beside
+// the form with what was typed kept), and "Remove logo" takes it away.
 import {
   addSponsor,
   moveSponsor,
@@ -102,32 +102,29 @@ const logoChosen = (sent: FormDataEntryValue | null): boolean =>
 
 /**
  * "Save" (a sponsor): its name, tier, link and division, at the version the form was drawn
- * with; and its logo when one is chosen (step 2.323), kept first so a refused picture leaves
- * the sponsor as it was.
+ * with; and its logo when one is chosen (step 2.323), in the same command and transaction,
+ * so a refusal of either keeps neither. A refused picture is said in the logo's own words.
  */
 export async function updateSponsorAction(_state: FormState, form: FormData): Promise<FormState> {
   const sent = form.get('logo');
   const png = logoChosen(sent) ? await logoPngOf(sent) : undefined;
   return runSponsorForm(form, updateSponsor.commandName, sponsorBoxes, async (c, f, deps) => {
-    const sponsorId = f['sponsor'] ?? '';
-    if (png !== undefined) {
-      const kept = await setSponsorLogo(c, { sponsorId, png }, deps);
-      if (!kept.ok) {
-        return { ok: false, error: { ...kept.error, command: setSponsorLogo.commandName } };
-      }
-    }
-    return updateSponsor(
+    const saved = await updateSponsor(
       c,
       {
-        sponsorId,
+        sponsorId: f['sponsor'] ?? '',
         divisionId: divisionOf(f),
         tier: f['tier'] ?? '',
         name: f['name'] ?? '',
-        link: linkOf(f),
+        link: f['link'] ?? '',
         version: versionOf(f),
+        ...(png === undefined ? {} : { png }),
       },
       deps,
     );
+    return saved.ok || !saved.error.code.startsWith('logo-')
+      ? saved
+      : { ok: false, error: { ...saved.error, command: setSponsorLogo.commandName } };
   });
 }
 
