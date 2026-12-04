@@ -104,6 +104,18 @@ export const formCardCss = `
   inline-size: 100%;
   font-size: var(--text-16);
 }
+/* "Start a league" on the account page (step 2.320): its time zone list holds long names,
+   so a phone's box stays inside the card instead of widening the page. */
+.ui-root .ui-form-card .account-start :is(input, select) {
+  inline-size: 100%;
+  max-inline-size: 100%;
+  min-inline-size: 0;
+}
+.ui-form-card .account-start label {
+  display: grid;
+  gap: var(--step-2);
+  min-inline-size: 0;
+}
 .ui-form-card .ui-field-row {
   display: flex;
   align-items: stretch;

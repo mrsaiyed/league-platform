@@ -1601,3 +1601,17 @@ fieldset:disabled .league-setup-choice {
   block-size: 44px;
   padding: 0;
 }
+
+/* The set-up's sport box (step 2.320): "Another sport"'s name box fills the card's width and
+   its note sits under it, not beside it, at 390 wide. */
+.staff .league-setup-sport .ui-field {
+  display: grid;
+  gap: var(--step-2);
+}
+.staff .league-setup-sport .ui-field input {
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+.staff .league-setup-sport .ui-field-help {
+  display: block;
+}
