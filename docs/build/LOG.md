@@ -4,6 +4,8 @@ Moved out of `STATUS.md` on 2026-11-22 so that the status stays short (USAGE.md,
 
 ## Entries
 
+- 2026-12-04 22:38 UTC — Step 2.321 landed (2026-12-04): the people-and-teams import reads a Division/District column; the preview names the divisions to create and where each team goes; apply creates them, undo bins them; a team with games is not moved (S-326 decided for you); T-969.
+
 - 2026-12-04 21:47 UTC — Step 2.320 landed (2026-12-04): the association walk run step by step at 390 by a script; a league started on the account page now has a site from the start (S-325), so its kind places its pages; the account page and the set-up's sport note fit 390; the walk page's words corrected; T-968.
 
 - 2026-12-04 20:34 UTC — Step 2.319 landed (2026-12-04): the practice association's six school leagues publish their association design and pages; a schools grid block by district; the association Home's standings compact; the walk page true; pictures beside a mock in docs/build/handover/association-side (S-324).
