@@ -9,7 +9,13 @@
 // when the proxy set that status on this answer (fix round 1). The page decides as before
 // when the proxy says nothing, and for the app's own data requests (RSC). A
 // page's own "not found" (a missing game) is not known here.
-import { adminAreas, isShortNameFormat, isSystemShortName, type AdminArea } from '@srleagues/core';
+import {
+  adminAreas,
+  isShortNameFormat,
+  isSystemShortName,
+  platformPages,
+  type AdminArea,
+} from '@srleagues/core';
 import type { RequestFacts } from './context.ts';
 import {
   leaguePageOutcome,
@@ -18,6 +24,7 @@ import {
   type LeagueWant,
   type ResolvedLeagueRequest,
 } from './league-gate.ts';
+import { platformPageReleases, shownHere } from './releases.ts';
 
 export type Refusal = 404 | 403;
 
@@ -56,9 +63,34 @@ const trackerFiles: readonly string[] = ['manifest.webmanifest', 'tracker-worker
  * logos, the tracker's files, and anything that is no league's address: a public file). A wrong answer here gives a page that answers 404 a 403
  * (the review of step 2.217); null is always safe: the page then answers as before.
  */
-export function wantOfPath(path: string): LeagueWant | null {
+/**
+ * Our own pages not built yet that are one word (`/status`, `/contact`…): none has a route of
+ * its own; the route of an unknown league address answers them (unreleased-page.ts).
+ */
+const unbuiltOwnWords: ReadonlySet<string> = new Set(
+  Object.entries(platformPages).flatMap(([page, words]) =>
+    platformPageReleases[page as keyof typeof platformPages] === 'not-built' && words.length === 1
+      ? words
+      : [],
+  ),
+);
+
+/**
+ * `unreleasedShown` says whether pages not built yet are drawn here (releases.ts): where they
+ * are not (staging, production), one of our own one-word pages not built yet is asked for as
+ * an unknown league's address is, so both answer alike, byte for byte (fix round 2,
+ * nothing-unfinished-test); where they are, its placeholder is left to its page.
+ */
+export function wantOfPath(
+  path: string,
+  unreleasedShown: () => boolean = () => shownHere().unreleased,
+): LeagueWant | null {
   const parts = (path.split(/[?#]/)[0] ?? '').split('/').slice(1);
   const first = parts[0] ?? '';
+  if (unbuiltOwnWords.has(first)) {
+    if (unreleasedShown()) return null;
+    return { page: 'site' };
+  }
   // Only an address whose first word could be a league's short name: the app's public
   // files (`/fixtures-template.csv`, the tracker's icons) and route handlers such as
   // `/robots.txt` are left alone, so a download is never given a status (fix round 1).

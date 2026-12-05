@@ -53,6 +53,18 @@ describe('wantOfPath', () => {
     }
     expect(wantOfPath('/tracker-icon-192.png')).toBeNull();
   });
+
+  it('asks for our one-word pages not built yet as for an unknown league, where not drawn', () => {
+    // Staging and production: `/status` must answer as `/zqxunknownzqx` (fix round 2).
+    for (const word of ['contact', 'find', 'help', 'start', 'status']) {
+      expect(wantOfPath(`/${word}`, () => false)).toEqual(wantOfPath('/zqxunknownzqx'));
+      expect(wantOfPath(`/${word}`, () => true)).toBeNull();
+    }
+    // Our released pages and the other words of ours stay ours in every mode.
+    for (const path of ['/signin', '/account', '/account/inbox', '/api', '/privacy']) {
+      expect(wantOfPath(path, () => false)).toBeNull();
+    }
+  });
 });
 
 /**
