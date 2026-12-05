@@ -54,6 +54,7 @@ import {
   teamOfSide,
 } from '../live-game.ts';
 import { gameScope, mayChangeGames } from '../policy.ts';
+import { correctedPlayTimes } from '../corrected-play-times.ts';
 import type { TrackerTx } from '../ports.ts';
 import { effectiveRulesOf } from '../season-rules-of.ts';
 import { keptForScoring, tapNotKept } from '../statistic-of-tap.ts';
@@ -252,6 +253,14 @@ export const correctTrackedBoxScore = defineCommand({
       input,
     }));
     const ids = commands.map((c) => c.commandId.toLowerCase());
+    // A moved foul or turnover keeps the time of the play it corrects (T-993).
+    const times = correctedPlayTimes(state.plays, made.plays);
+    const playTimes = new Map(
+      times.flatMap((time, i) => {
+        const id = ids[i];
+        return time === undefined || id === undefined ? [] : [[id, time] as const];
+      }),
+    );
     const refusedBefore = await tx.liveGames.refusedAdds(gameId);
     const applied = await applyPlays({
       context,
@@ -271,6 +280,7 @@ export const correctTrackedBoxScore = defineCommand({
       playedWithout: false,
       // T-408: each play says it came from a correction, for the scoring screen's Undo.
       source: correctionPlaySource,
+      playTimes,
     });
     if (applied.results.some((r) => r.status !== 'accepted')) {
       throw new Error('A play of a box score correction, judged beforehand, was refused.');
