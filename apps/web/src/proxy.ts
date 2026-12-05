@@ -217,7 +217,8 @@ async function answer(request: NextRequest): Promise<NextResponse> {
 
 /**
  * The gate's refusal for a whole league page asked for, or null. A second identification of
- * the session for such a request (the page identifies it again, record 108). A gate that
+ * the session for an admin or tracker page, or a public page refused to a visitor (the page
+ * identifies it again, record 108); none for a public page of a shown league. A gate that
  * cannot be asked just now says nothing: the page answers as it did before step 2.217.
  */
 async function refusalHere(
@@ -232,11 +233,8 @@ async function refusalHere(
   try {
     const token = request.cookies.get(sessionCookieName)?.value ?? '';
     return await refusalOf(
-      {
-        host: request.headers.get('host') ?? '',
-        path: url.pathname + url.search,
-        session: token === '' ? null : await ports.identify(token),
-      },
+      { host: request.headers.get('host') ?? '', path: url.pathname + url.search },
+      token === '' ? null : () => ports.identify(token),
       { ...ports, siteOrigin },
     );
   } catch {

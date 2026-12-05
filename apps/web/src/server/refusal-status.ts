@@ -6,8 +6,9 @@
 // the page asks (resolveLeagueRequest and leaguePageOutcome), sets the status (404 or 403)
 // on its answer, and the layouts, asking the same request worked out once
 // (load-league-page.ts, leagueViewAndRefusal), put the refusal screen as the fallback of a
-// Suspense boundary around the page, which still refuses. The page decides as before: when the proxy says nothing, the page answers as it
-// did before this step. A page's own "not found" (a missing game) is not known here.
+// Suspense boundary around the page, which still refuses. The page decides as
+// before: when the proxy says nothing, the page answers as it did before this step. A
+// page's own "not found" (a missing game) is not known here.
 import { adminAreas, isSystemShortName, type AdminArea } from '@srleagues/core';
 import type { RequestFacts } from './context.ts';
 import {
@@ -24,9 +25,36 @@ const isAdminArea = (word: string): word is AdminArea =>
   (adminAreas as readonly string[]).includes(word);
 
 /**
- * The kind of page an address asks the gate for, as the page itself asks (loadLeaguePage):
- * the admin's home, an admin area, the tracker, or a public page; null for addresses the
- * proxy leaves to the page (ours, the invitation page, which is not gated, and logos).
+ * The admin's routes under `app/[league]/admin`, by area: for each, the addresses below the
+ * area that have a page of their own (`[id]` for one dynamic part). Any other address under
+ * the admin is `admin/[...missing]`, which asks the gate for a public page and then answers
+ * "not found" (an area not released, `registration` and `messages`, included). Written by
+ * hand from the route folders: a page added under the admin is added here
+ * (`refusal-status.test.ts` and the shell check guard it).
+ */
+const adminRoutes: Readonly<Partial<Record<AdminArea, readonly (readonly string[])[]>>> = {
+  games: [[], ['scorekeepers'], ['[id]'], ['[id]', 'edit']],
+  people: [[], ['[id]']],
+  schedule: [[], ['import'], ['venues']],
+  season: [[], ['divisions']],
+  settings: [[], ['activity'], ['admins'], ['delete'], ['export'], ['hand-over'], ['setup']],
+  site: [[]],
+  standings: [[]],
+  teams: [[], ['[id]']],
+};
+
+const routeMatches = (route: readonly string[], rest: readonly string[]): boolean =>
+  route.length === rest.length && route.every((part, i) => part === '[id]' || part === rest[i]);
+
+/** The tracker's own files under `score/`, route handlers that are not gated. */
+const trackerFiles: readonly string[] = ['manifest.webmanifest', 'tracker-worker.js'];
+
+/**
+ * The kind of page an address asks the gate for, exactly as the page drawn at it asks
+ * (loadLeaguePage): the admin's home, an admin area, the tracker, or a public page; null for
+ * addresses the proxy leaves to the page (ours, the invitation page, which is not gated,
+ * logos and the tracker's files). A wrong answer here gives a page that answers 404 a 403
+ * (the review of step 2.217); null is always safe: the page then answers as before.
  */
 export function wantOfPath(path: string): LeagueWant | null {
   const parts = (path.split(/[?#]/)[0] ?? '').split('/').slice(1);
@@ -34,23 +62,52 @@ export function wantOfPath(path: string): LeagueWant | null {
   if (first === '' || isSystemShortName(first)) return null;
   const second = parts[1] ?? '';
   if (second === 'invitation' || second === 'logos') return null;
-  if (second === 'score') return { page: 'score' };
+  const rest = parts.slice(2);
+  if (second === 'score') {
+    if (rest.length === 1 && trackerFiles.includes(rest[0] ?? '')) return null;
+    // `score/[game]` and `score/[game]/upload`; anything else is `(site)/[...missing]`.
+    const tracker = rest.length === 1 || (rest.length === 2 && rest[1] === 'upload');
+    return tracker && rest[0] !== '' ? { page: 'score' } : { page: 'site' };
+  }
   if (second !== 'admin') return { page: 'site' };
-  const area = parts[2] ?? '';
-  if (area === '') return { page: 'admin', area: null };
+  const area = rest[0] ?? '';
+  if (area === '') return rest.length <= 1 ? { page: 'admin', area: null } : { page: 'site' };
+  const below = rest.slice(1);
   // The bin is open to anyone with an area of the admin (bin-page.tsx asks for no area).
-  if (area === 'settings' && parts[3] === 'bin') return { page: 'admin', area: null };
-  // An admin address of no area is the page's own "not found" ([...missing]: 'site').
-  return isAdminArea(area) ? { page: 'admin', area } : { page: 'site' };
+  if (area === 'settings' && below.length === 1 && below[0] === 'bin') {
+    return { page: 'admin', area: null };
+  }
+  const routes = isAdminArea(area) ? adminRoutes[area] : undefined;
+  if (isAdminArea(area) && routes?.some((route) => routeMatches(route, below)) === true) {
+    return { page: 'admin', area };
+  }
+  return { page: 'site' };
 }
 
 /**
  * The status the gate gives this address, or null when it shows, forwards or sends to
  * sign-in (a visitor at the admin or the tracker): those are the page's own to answer.
+ * `identify` identifies the session cookie, null with none. For a public page it is called
+ * only when the page is refused to a visitor: a league open to a visitor is open to anyone
+ * signed in (mayOpenLeague: live and archived leagues to all), so a public page of a shown
+ * league costs no identification here (the review of step 2.217). A hidden league and no
+ * league are refused to a visitor alike, and then take the same second way.
  */
-export async function refusalOf(facts: RequestFacts, deps: GateDeps): Promise<Refusal | null> {
-  if (wantOfPath(facts.path) === null) return null;
-  return refusalOfResolved(facts.path, await resolveLeagueRequest(facts, deps));
+export async function refusalOf(
+  facts: Omit<RequestFacts, 'session'>,
+  identify: (() => Promise<RequestFacts['session']>) | null,
+  deps: GateDeps,
+): Promise<Refusal | null> {
+  const want = wantOfPath(facts.path);
+  if (want === null) return null;
+  if (identify === null || want.page === 'site') {
+    const asVisitor = await resolveLeagueRequest({ ...facts, session: null }, deps);
+    if (identify === null || leaguePageOutcome(asVisitor, want).kind === 'show') {
+      return refusalOfResolved(facts.path, asVisitor);
+    }
+  }
+  const session = await identify();
+  return refusalOfResolved(facts.path, await resolveLeagueRequest({ ...facts, session }, deps));
 }
 
 /** The same, from a request already worked out (the proxy's, or the page's own). */
