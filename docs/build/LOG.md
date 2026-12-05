@@ -4,6 +4,8 @@ Moved out of `STATUS.md` on 2026-11-22 so that the status stays short (USAGE.md,
 
 ## Entries
 
+- 2026-12-05 03:04 UTC — 2.184 landed whole: part 3 makes Add a player its own part of a team's page; an add's answer stays there for the next player (S-330 change, decided for you).
+
 - 2026-12-05 02:44 UTC — 2.166 landed: past fixture imports stay listed with their undo while it can work; games already in the schedule are named before anything is added; an unknown team's problem lists the season's teams (S-332 decided for you, T-975).
 
 - 2026-12-05 02:06 UTC — 2.184 part 2 landed: the removal answer counts the team's roster; harmful-text opens a roster line.
