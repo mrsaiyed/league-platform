@@ -433,3 +433,5 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 - 2.325: with scripts off a sign-out is sent before the Players drafts are forgotten (they go at the next scripted sign-out); a moved foul replayed from the event log lands in the final period
 
 - 2.176 part 2: a future loading.tsx or Suspense around a league page could make the refusal's one reload loop; a failed account-menu read shows 'You are signed out.' to a signed-in person
+
+- 2.176: a person with no name already on a league page who follows an in-app link with scripts on, or gets a copy from a shared cache, is not sent to the name screen (the proxy is skipped); the account read after the page could cover both.
