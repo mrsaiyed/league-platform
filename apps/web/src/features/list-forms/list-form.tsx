@@ -71,6 +71,11 @@ export type ListField =
       readonly unreadable: string;
       /** Said of a picture too large a file even drawn at its smallest (review M1). */
       readonly tooBig: string;
+      /**
+       * Whether a picture must be chosen to send the form (the default); false where the box
+       * sits in a form that saves other things too, a sponsor's (step 2.323).
+       */
+      readonly required?: boolean;
     }
   | {
       /** Words between the boxes, drawn by the server (what a change puts back). */
@@ -161,6 +166,14 @@ export type ListFormProps = {
   readonly about?: string;
 };
 
+/**
+ * The hidden field that names the form a post came from (step 2.323 review). With scripts
+ * off, React hands a post's answer to every form of the page that shares its action (a
+ * season's sponsors all post to one), so each form shows a refusal only when it names this
+ * form: another sponsor's Save never shows the boxes typed into the refused one.
+ */
+const listFormField = 'list-form';
+
 /** "yes" is what a tick sends when ticked. */
 const tickedValue = 'yes';
 
@@ -219,13 +232,15 @@ export function ListForm({
 }: ListFormProps) {
   const [state, dispatch, pending] = useActionState(action, untouched, permalink);
   const onSubmit = useOneSubmit(pending, state);
+  const refused =
+    state.kind === 'refused' && (state.typed[listFormField] ?? name) === name ? state : undefined;
   const formRef = useRef<HTMLFormElement>(null);
   // After a refusal the first wrong box has the focus, so the keyboard and the screen
   // reader are where the sentence is (step 2.155, as the games area's boxes).
   useEffect(() => {
-    if (state.kind !== 'refused') return;
+    if (refused === undefined) return;
     formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
-  }, [state]);
+  }, [refused]);
   // A mark that changes with every answer (step 2.155 part 4): two refusals in a row that
   // read the same are still two answers, drawn as a new line each, so a person's screen
   // reader says the second one and a test can tell it from the first.
@@ -233,7 +248,6 @@ export function ListForm({
   if (answers.state !== state) setAnswers({ state, count: answers.count + 1 });
   const base = useId();
   const problemId = `${base}-problem`;
-  const refused = state.kind === 'refused' ? state : undefined;
   const wrongField = fields.find((f) => refused?.wrong.includes(f.name) === true)?.name;
   const typed = (field: string) => refused?.typed[field];
   const problem =
@@ -281,6 +295,7 @@ export function ListForm({
       {Object.entries(hidden).map(([field, value]) => (
         <input key={field} type="hidden" name={field} value={value} />
       ))}
+      <input type="hidden" name={listFormField} value={name} />
       {fields.map((field) => {
         if (field.kind === 'color') {
           return (
@@ -696,7 +711,7 @@ function LogoChoice({
         name={field.name}
         type="file"
         accept="image/*"
-        required
+        required={field.required ?? true}
         aria-describedby={`${boxId}-hint`}
         onChange={(event) => void redraw(event.currentTarget)}
         {...marked}

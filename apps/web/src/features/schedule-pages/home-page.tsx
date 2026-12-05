@@ -6,6 +6,7 @@ import type { ReactNode } from 'react';
 import { webPorts } from '../../server/container.ts';
 import { logoAddresses } from '../../server/logos.ts';
 import { seasonsOfLeague } from '../../server/league-seasons.ts';
+import { shownSponsors } from '../../server/sponsors.ts';
 import { leagueSites, siteOf } from '../../server/league-site.ts';
 import { loadLeaguePage } from '../../server/load-league-page.ts';
 import { timesAreText } from '../../server/game-when.ts';
@@ -183,7 +184,10 @@ export async function HomePage({
   const awardsHref = awardsLinkOf(addressee, season, awardWeeks);
   // The season's sponsors (step 2.283): only when the league's switch is on and the season
   // shown has sponsors; the whole list is also on the sponsors page.
-  const seasonSponsors = (await sponsors.seasonSponsorsOf(addressee.id, season.id)) ?? [];
+  const seasonSponsors = shownSponsors(
+    addressee,
+    (await sponsors.seasonSponsorsOf(addressee.id, season.id)) ?? [],
+  );
   const sponsorsHref = leagueUrl(addressee, 'sponsors', { season: askedSeason });
   // What only some blocks draw is read only for a page that holds them (step 2.307 part c):
   // the league's champions, the season's bracket.

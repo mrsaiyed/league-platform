@@ -64,6 +64,8 @@ export { addSponsor, type AddSponsorError } from './commands/add-sponsor.ts';
 export { updateSponsor, type UpdateSponsorError } from './commands/update-sponsor.ts';
 export { removeSponsor, type RemoveSponsorError } from './commands/remove-sponsor.ts';
 export { moveSponsor, type MoveSponsorError } from './commands/move-sponsor.ts';
+export { setSponsorLogo, type SetSponsorLogoError } from './commands/set-sponsor-logo.ts';
+export { removeSponsorLogo, type RemoveSponsorLogoError } from './commands/remove-sponsor-logo.ts';
 export {
   sponsorLinkMax,
   sponsorLinkPattern,

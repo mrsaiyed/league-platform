@@ -21,6 +21,12 @@ registerIsolationCase({
 });
 
 registerIsolationCase({
+  subject: findLogoFile,
+  name: "read the target's sponsor logo file by its id",
+  run: (scope, target) => findLogoFile(scope, target.sponsorLogoId),
+});
+
+registerIsolationCase({
   subject: listLogos,
   name: "list the scope's league's logos",
   run: (scope) => listLogos(scope),

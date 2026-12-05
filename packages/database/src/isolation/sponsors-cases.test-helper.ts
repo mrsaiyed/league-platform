@@ -7,6 +7,8 @@ import {
   moveSponsor,
   readSponsors,
   removeSponsor,
+  removeSponsorLogo,
+  setSponsorLogo,
   sourceTransferId,
   updateSponsor,
 } from '@srleagues/core';
@@ -17,12 +19,15 @@ import {
   listSeasonSponsors,
   listSponsors,
   listSponsoredSeasons,
+  putSponsorLogo,
   removeSponsor as removeSponsorQuery,
+  removeSponsorLogo as removeSponsorLogoQuery,
   seasonHoldsDivisions,
   setSponsorOrder,
   updateSponsor as updateSponsorQuery,
 } from '../queries/index.ts';
-import { contentStore } from '../stores/index.ts';
+import { contentStore, logosStore } from '../stores/index.ts';
+import { madeUpPng } from '../stores/logo-png.test-helper.ts';
 import { harnessTx, registerCommandCase } from './command-cases.test-helper.ts';
 import { registerIsolationCase } from './isolation-registry.test-helper.ts';
 import { twoLeaguesSponsorKey } from './two-leagues.test-helper.ts';
@@ -196,4 +201,53 @@ registerCommandCase(bringTransferredSponsors, harnessTx, {
       },
     ],
   }),
+});
+
+// A sponsor's logo (step 2.323, 0065): its two queries, the store's two calls and the two
+// commands, aimed at the target's sponsor. The target's sponsor keeps a logo (the seed's),
+// so the sponsor reads above would name its id if they read across leagues.
+registerIsolationCase({
+  subject: putSponsorLogo,
+  name: "put a logo on the target's sponsor",
+  run: (scope, target) =>
+    putSponsorLogo(scope, {
+      sponsorId: target.sponsorId,
+      png: madeUpPng(8, 8),
+      width: 8,
+      height: 8,
+    }),
+});
+
+registerIsolationCase({
+  subject: removeSponsorLogoQuery,
+  name: "remove the target sponsor's logo",
+  run: (scope, target) => removeSponsorLogoQuery(scope, target.sponsorId),
+});
+
+registerIsolationCase({
+  subject: logosStore,
+  name: "put a logo on the target's sponsor through the store",
+  run: (scope, target) =>
+    logosStore(scope).putSponsor({
+      sponsorId: target.sponsorId,
+      png: madeUpPng(8, 8),
+      width: 8,
+      height: 8,
+    }),
+});
+
+registerIsolationCase({
+  subject: logosStore,
+  name: "remove the target sponsor's logo through the store",
+  run: (scope, target) => logosStore(scope).removeSponsor(target.sponsorId),
+});
+
+registerCommandCase(setSponsorLogo, harnessTx, {
+  name: "keep a logo for the target's sponsor",
+  input: (target) => ({ sponsorId: target.sponsorId, png: madeUpPng(8, 8) }),
+});
+
+registerCommandCase(removeSponsorLogo, harnessTx, {
+  name: "remove the target sponsor's logo",
+  input: (target) => ({ sponsorId: target.sponsorId }),
 });
