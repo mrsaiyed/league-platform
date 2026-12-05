@@ -124,8 +124,8 @@ const data: HomeBlockData = {
   leadersAlone: { leaders: [] },
   leadersWaitFor: null,
   sponsors: [
-    { name: 'Cedar Bakery', link: null, tier: 'Gold', divisionName: null },
-    { name: 'Dock Hardware', link: null, tier: 'Silver', divisionName: null },
+    { name: 'Cedar Bakery', link: null, tier: 'Gold', divisionName: null, logo: null },
+    { name: 'Dock Hardware', link: null, tier: 'Silver', divisionName: null, logo: null },
   ],
   awardWeeks: [],
   champions,
@@ -361,6 +361,32 @@ describe('the options left', () => {
     expect(only(['Gold'])).toContain('Cedar Bakery');
     expect(only(['Gold'])).not.toContain('Dock Hardware');
     expect(only(['Platinum'])).not.toContain('<section');
+  });
+  it('a sponsor’s logo is drawn beside its name, in a tier block too (step 2.323)', () => {
+    const logo = '/harbor-city/logos/01900000-0000-7000-8000-000000000999';
+    const [first, second] = data.sponsors;
+    if (first === undefined || second === undefined) throw new Error('no sponsors');
+    const drawn = home(
+      parsed({
+        version: 1,
+        pages: { home: pageWith([{ id: 's', type: 'sponsors', options: { tiers: ['Gold'] } }]) },
+      }).pages?.home ?? defaultPages.home,
+      {
+        sponsors: [
+          { ...first, logo, link: 'https://example.invalid/bakery' },
+          { ...second, logo: '/harbor-city/logos/01900000-0000-7000-8000-000000000998' },
+        ],
+      },
+    );
+    // The picture inside the link, its name the link's text; the other tier's is not drawn.
+    expect(drawn).toMatch(
+      new RegExp(
+        `<a class="sponsor-name" dir="auto" href="https://example.invalid/bakery"[^>]*><img class="sponsor-logo" src="${logo}" alt="" width="48" height="48" loading="lazy" data-sponsor-logo=""/>Cedar Bakery</a>`,
+      ),
+    );
+    expect(drawn).not.toContain('000000000998');
+    // No logo kept: no picture at all.
+    expect(home(defaultPages.home, { sponsors: data.sponsors })).not.toContain('sponsor-logo');
   });
   it('sponsors are a row of cards, name and tier, never a bulleted list (2.316 fix 1)', () => {
     const drawn = home(

@@ -10,6 +10,8 @@ export async function listLogos(scope: LeagueScope): Promise<LogoRecord[]> {
     .selectFrom('logos')
     .select(['id', 'team_id', 'width', 'height'])
     .where('league_id', '=', scope.leagueId)
+    // A sponsor's logo (step 2.323) is read with its sponsor, never as the league's own.
+    .where('sponsor_id', 'is', null)
     .orderBy('id')
     .execute();
   return rows.map((row) => ({

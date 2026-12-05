@@ -194,7 +194,7 @@ export const notPlacedInWords = (item: NotPlaced): string => {
     case 'award-name-cut':
       return `In ${echoValue(item.season)}, ${awardWeekWords(item.week)}, ${echoValue(item.award)}: the name kept is longer than ${item.limit} characters: only its first ${item.limit} are kept.`;
     case 'sponsor-logo-not-brought':
-      return `In ${echoValue(item.season)}, the sponsor ${echoValue(item.name)}: logo not brought: add it in League settings when sponsors can carry a picture.`;
+      return `In ${echoValue(item.season)}, the sponsor ${echoValue(item.name)}: logo not brought: add it in League settings → Your site → Sponsors.`;
     case 'sponsor-division-not-found':
       return `In ${echoValue(item.season)}, the sponsor ${echoValue(item.name)} is of the conference "${echoValue(item.division)}", which matches no division of the season: brought as a sponsor of the whole season (set its division in League settings).`;
     case 'sponsor-division-ambiguous':

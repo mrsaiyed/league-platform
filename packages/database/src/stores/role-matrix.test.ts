@@ -177,6 +177,7 @@ import {
   bringTransferredSponsors,
   addSponsor,
   moveSponsor,
+  setSponsorLogo,
   readAwards,
   readSeasonAwards,
   addAwardType,
@@ -186,6 +187,7 @@ import {
   removeAward,
   readSponsors,
   removeSponsor,
+  removeSponsorLogo,
   updateSponsor,
   renameAwardType,
   clearAwardNote,
@@ -397,7 +399,7 @@ let removalDeps: CommandDeps<LeagueRemovalTx>;
 let staffDeps: CommandDeps<StaffLeagueTx>;
 let exportsDeps: CommandDeps<ExportCommandsTx>;
 let logosDeps: CommandDeps<TeamsTx & LeaguesTx & LogosTx>;
-let contentDeps: CommandDeps<ContentTx>;
+let contentDeps: CommandDeps<ContentTx & LogosTx>;
 let oldSitePlaysDeps: CommandDeps<OldSitePlaysTx>;
 beforeAll(async () => {
   pglite = await freshSchema();
@@ -1770,6 +1772,23 @@ const gameCommandRows: readonly Row[] = [
     },
     run: (c, i) => moveSponsor(c, i, contentDeps),
   },
+  // A sponsor's logo (step 2.323, S-328): the same right as changing the sponsor.
+  {
+    command: 'content.set_sponsor_logo',
+    name: "set a sponsor's logo",
+    needs: 'content.edit',
+    prepare: async (league) => ({
+      input: { sponsorId: await sponsorIn(league), png: madeUpPng(8, 8) },
+    }),
+    run: (c, i) => setSponsorLogo(c, i, contentDeps),
+  },
+  {
+    command: 'content.remove_sponsor_logo',
+    name: "remove a sponsor's logo",
+    needs: 'content.edit',
+    prepare: async (league) => ({ input: { sponsorId: await sponsorIn(league) } }),
+    run: (c, i) => removeSponsorLogo(c, i, contentDeps),
+  },
   // What League settings → Your site draws for sponsors: `content.edit`; a read, so it works
   // in an archived or suspended league too. A season holding a sponsor, so its fields are
   // compared, not an empty list.
@@ -1778,7 +1797,12 @@ const gameCommandRows: readonly Row[] = [
     name: "read a season's sponsors",
     needs: 'content.edit',
     prepare: async (league) => {
-      await sponsorIn(league);
+      // With its logo (step 2.323), so the logo's id is a field given, not a null.
+      const sponsorId = await sponsorIn(league);
+      await pglite.query(
+        `insert into logos (league_id, sponsor_id, png, width, height) values ($1, $2, $3, 8, 8)`,
+        [league.leagueId, sponsorId, madeUpPng(8, 8)],
+      );
       return { input: { seasonId: await sponsorsSeason(league) } };
     },
     run: (c, i) => readSponsors(c, i, contentDeps),

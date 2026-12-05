@@ -50,6 +50,8 @@ export const madeUpSvg = new TextEncoder().encode(
 /** A logos store in memory, and a runner that adds it to another runner's transaction. */
 export function memoryLogos() {
   const kept: (LogoRecord & { png: Uint8Array })[] = [];
+  /** The sponsors' logos (step 2.323), apart from the league's and the teams'. */
+  const sponsorKept: { id: string; sponsorId: string; png: Uint8Array }[] = [];
   let next = 0;
   const store: LogosStore = {
     find: async (teamId) => kept.find((l) => l.teamId === teamId),
@@ -66,6 +68,19 @@ export function memoryLogos() {
       if (at >= 0) kept.splice(at, 1);
       return at >= 0;
     },
+    putSponsor: async (logo) => {
+      const at = sponsorKept.findIndex((l) => l.sponsorId === logo.sponsorId);
+      if (at >= 0) sponsorKept.splice(at, 1);
+      next += 1;
+      const id = `01900000-0000-7000-8000-${String(next).padStart(12, '0')}`;
+      sponsorKept.push({ id, sponsorId: logo.sponsorId, png: logo.png });
+      return id;
+    },
+    removeSponsor: async (sponsorId) => {
+      const at = sponsorKept.findIndex((l) => l.sponsorId === sponsorId);
+      if (at >= 0) sponsorKept.splice(at, 1);
+      return at >= 0;
+    },
   };
   const withLogos =
     <Tx extends Omit<LogosTx, 'logos'>>(
@@ -73,5 +88,5 @@ export function memoryLogos() {
     ): TransactionRunner<Tx & LogosTx> =>
     (context, work) =>
       runner(context, (tx) => work({ ...tx, logos: store }));
-  return { kept, withLogos };
+  return { kept, sponsorKept, store, withLogos };
 }

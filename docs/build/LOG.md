@@ -4,6 +4,8 @@ Moved out of `STATUS.md` on 2026-11-22 so that the status stays short (USAGE.md,
 
 ## Entries
 
+- 2026-12-05 00:56 UTC — 2.323 landed: an admin adds, replaces and removes a sponsor's logo in League settings; the home, sponsors page and tier block show it (migration 0065; T-971, S-328 decided for you); a refused list form no longer fills its neighbours with scripts off.
+
 - 2026-12-05 00:32 UTC — 2.324 landed: Edit site's History lists published versions and restores one to the draft (C-3; T-972, S-329 decided for you); Phone, Tablet and Laptop preview links.
 
 - 2026-12-04 23:48 UTC — 2.322 landed: made-up soccer draws (S-327); an award-only undated round after the last dated round of a lower number and undated seasons newest first (T-970); the design contrast refusal in core's save and publish commands (T-970 supersedes T-961).

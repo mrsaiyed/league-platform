@@ -351,6 +351,7 @@ export interface LogosTable {
   width: number;
   height: number;
   created_at: ColumnType<Date, Date | string | undefined, Date | string>;
+  sponsor_id: string | null;
 }
 
 export interface OldSitePlaysTable {

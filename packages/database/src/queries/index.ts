@@ -69,6 +69,8 @@ export { findLogoFile } from './find-logo-file.ts';
 export { listLogos } from './list-logos.ts';
 export { putLogo } from './put-logo.ts';
 export { removeLogo } from './remove-logo.ts';
+export { putSponsorLogo } from './put-sponsor-logo.ts';
+export { removeSponsorLogo } from './remove-sponsor-logo.ts';
 export { findTeamGames } from './find-team-games.ts';
 export { findRosterEntry } from './find-roster-entry.ts';
 export { insertRosterEntry, type NewRosterEntryRow } from './insert-roster-entry.ts';

@@ -95,6 +95,6 @@ The rows marked “not yet” that name no step have none planned yet: the lead 
 ## What else is not in yet
 
 - **The 3D trophy** (step 2.310): waits for your yes to bring the old site's trophy code over.
-- **Sponsors' logos** (4 are not brought), **media**, **one long “About” text** (it comes over as one block), **the draft's four keys**, and **one unmatched player's plays**, which show without a name (the transfer's report lists them).
-- **Edit site's other pieces**: the preview at phone, tablet and laptop sizes, dragging blocks, and the history of changes.
+- **Sponsors' logos are not brought by the move** (4 of them): add each one in League settings → Your site → Sponsors (the report lists which). Also not in: **media**, **one long “About” text** (it comes over as one block), **the draft's four keys**, and **one unmatched player's plays**, which show without a name (the transfer's report lists them).
+- **Dragging blocks in Edit site** (Move up and Move down do it). Edit site's History and its Phone · Tablet · Laptop preview are in.
 - **Adding a program by hand** (stage 6), **result disputes**, and **the public “go live” button**: none is built yet.

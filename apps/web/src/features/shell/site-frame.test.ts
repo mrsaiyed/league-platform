@@ -521,6 +521,8 @@ describe('header, menu and footer', () => {
       // And one fewer while a game is being played (its board already heads the page):
       // the next game that will be played is always there.
       ".home-next[data-live='true'] .ui-card-grid > li:has(> .ui-game-card[data-status='scheduled']) ~ li:has(> .ui-game-card[data-status='scheduled'])",
+      // A sponsor with a logo stacks the picture over its name (a browser without `:has()` puts them side by side).
+      '.sponsor-card .sponsor-name:has(.sponsor-logo)',
       // The championship card spans the award grid's row (a browser without `:has()` keeps it one card wide).
       '.award-cards > .award-card:has(.champion-card)',
     ]);

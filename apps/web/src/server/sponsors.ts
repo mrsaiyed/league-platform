@@ -1,6 +1,6 @@
 // A league's sponsors (step 2.283): what the home's list and the sponsors page read, and what
 // League settings → Your site runs its read and its changes on.
-import type { CommandDeps, ContentTx } from '@srleagues/core';
+import { leagueUrl, type CommandDeps, type ContentTx, type LogosTx } from '@srleagues/core';
 
 /** A sponsor as the public site shows it: by name, with its link and its tier's words. */
 export type PublicSponsor = {
@@ -10,11 +10,30 @@ export type PublicSponsor = {
   readonly tier: string;
   /** The division it sponsors, or null for the whole season. */
   readonly divisionName: string | null;
+  /** Its one small logo's id (step 2.323, S-328), or null: drawn from the league's logo address. */
+  readonly logoId: string | null;
 };
 
+/** A sponsor as a page draws it: its logo's address built by the address helper (T-34), or null. */
+export type ShownSponsor = Omit<PublicSponsor, 'logoId'> & { readonly logo: string | null };
+
+/** The league's sponsors with each logo's address, built by the one address helper (T-34). */
+export function shownSponsors(
+  league: Parameters<typeof leagueUrl>[0],
+  sponsors: readonly PublicSponsor[],
+): readonly ShownSponsor[] {
+  return sponsors.map(({ logoId, ...sponsor }) => ({
+    ...sponsor,
+    logo: logoId === null ? null : leagueUrl(league, 'logo', { logo: logoId }),
+  }));
+}
+
 export type SponsorsPorts = {
-  /** The content commands' transaction; null where no sponsors are kept (the made-up stand-in). */
-  readonly deps: CommandDeps<ContentTx> | null;
+  /**
+   * The content commands' transaction, with the logos' store for a sponsor's logo (step
+   * 2.323); null where no sponsors are kept (the made-up stand-in).
+   */
+  readonly deps: CommandDeps<ContentTx & LogosTx> | null;
   /**
    * The sponsors of the season a page shows, in their order; empty when it has none, and
    * undefined when the league's `site.sponsors` switch is off.

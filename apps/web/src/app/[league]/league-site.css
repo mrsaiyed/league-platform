@@ -1188,6 +1188,20 @@ html {
 .sponsor-card .sponsor-name {
   font-weight: 700;
 }
+/* A sponsor's logo (step 2.323, S-328): above its name, inside its link when it has one. */
+.sponsor-card .sponsor-name:has(.sponsor-logo) {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--step-1);
+}
+.sponsor-logo {
+  display: block;
+  inline-size: 3rem;
+  block-size: 3rem;
+  max-inline-size: 100%;
+  object-fit: contain;
+}
 .sponsor-card .sponsor-tier {
   font-size: var(--text-12);
   color: var(--color-muted);

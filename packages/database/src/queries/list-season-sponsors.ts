@@ -24,6 +24,11 @@ export async function listSeasonSponsors(
         .onRef('divisions.id', '=', 'sponsors.division_id')
         .on('divisions.deleted_at', 'is', null),
     )
+    .leftJoin('logos', (join) =>
+      join
+        .onRef('logos.league_id', '=', 'sponsors.league_id')
+        .onRef('logos.sponsor_id', '=', 'sponsors.id'),
+    )
     .select(sponsorColumns)
     .where('sponsors.league_id', '=', scope.leagueId)
     .where('sponsors.season_id', '=', seasonId)

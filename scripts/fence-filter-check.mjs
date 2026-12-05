@@ -313,6 +313,7 @@ const excused = new Map([
     'insert-team.ts',
     'insert-venue.ts',
     'put-logo.ts',
+    'put-sponsor-logo.ts',
     'save-game-state.ts',
   ),
   // Step 2.305: both read only through givenAwards(scope) of given-award-select.ts, whose
@@ -446,8 +447,10 @@ const excused = new Map([
 // statistics reads), and 2.304 part b one more (list-public-bracket.ts, no query of its own):
 // 168 after the merge with the transfer lane. Step 2.305 excused insert-given-award.ts#1 (its
 // count keyed by a season, awards_season), find-given-award.ts and list-given-awards.ts (read
-// only through given-award-select.ts, whose filter is caught): 171 after the merge.
-const mostExcused = 171;
+// only through given-award-select.ts, whose filter is caught): 171 after the merge. Step
+// 2.323 added put-sponsor-logo.ts (an insert as put-logo.ts; its delete goes through
+// remove-sponsor-logo.ts, whose filter is caught): 172.
+const mostExcused = 172;
 
 /** Whole-file excuses: each file name with the one reason. */
 function wholeFiles(reason, ...files) {
