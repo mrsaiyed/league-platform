@@ -135,6 +135,8 @@ describe("a box score's Total, played through core's commands (step 2.196)", () 
     const hawksTable = tables.find((x) => x.teamName === 'Hawks');
     if (hawksTable === undefined || hawksTable.players === null) throw new Error('no Hawks');
     expect(hawksTable.columns.map((c) => c.key)).toEqual([
+      // The full set keeps minutes (step 2.197): minutes and seconds, added up apart below.
+      'minutes',
       'points',
       'fg3',
       'fg1',
@@ -143,7 +145,7 @@ describe("a box score's Total, played through core's commands (step 2.196)", () 
     ]);
     // Every column is its players added up, but turnovers, which the sentence explains
     // exactly: the team's own one.
-    for (const column of hawksTable.columns) {
+    for (const column of hawksTable.columns.filter((c) => c.key !== 'minutes')) {
       const sum = hawksTable.players.reduce((n, p) => n + Number(p.cells[column.key] ?? 0), 0);
       expect(hawksTable.totals[column.key], column.key).toBe(
         column.key === 'turnovers' ? sum + 1 : sum,
@@ -169,9 +171,10 @@ describe("a box score's Total, played through core's commands (step 2.196)", () 
       { type: 'score', side: 'home', playerId: hawks[0], points: 3 },
       { type: 'team-turnover', side: 'home' },
     ]);
-    expect(statistics.statKeys).toEqual(['points', 'fg3', 'fg1', 'fouls']);
+    // Minutes first on both pages: the standard set keeps them (step 2.197).
+    expect(statistics.statKeys).toEqual(['minutes', 'points', 'fg3', 'fg1', 'fouls']);
     for (const table of tables) {
-      expect(table.columns.map((c) => c.key)).toEqual(['points', 'fg3', 'fg1', 'fouls']);
+      expect(table.columns.map((c) => c.key)).toEqual(statistics.statKeys);
       expect(table.notes).toEqual([]);
     }
   });

@@ -206,12 +206,12 @@ so there is nothing to publish here.
 16. **The game's page.** In the private window, on `…/still-waters`, tap the first game,
     now final. It says “Wolves at Ravens”, "Played" with the day and your first game's
     time, Wolves 6, Ravens 7 with "Winner" beside the Ravens, and the score line “Wolves 6, Ravens 7.” The
-    box scores have PTS (points), 3PM (3-pointers made), FTM (free throws made) and PF
+    box scores have MIN (minutes, as minutes and seconds), PTS (points), 3PM (3-pointers made), FTM (free throws made) and PF
     (fouls): Ann Wolves 3, 1, 0, 1; Ben Wolves 1, 0, 1, 0; Cal Wolves 2, 0, 0, 0; the
     Wolves' Total 6, 1, 1, 1. Ann Ravens 2; Ben Ravens 0 with 1 foul; Cal Ravens 2; Dee
     Ravens 2; Eli Ravens 1 (a free throw); the Ravens' Total 7, 0, 1, 1. In the play by play
-    the 3 you took back is not there. Players' minutes are kept but not shown on any public
-    page yet (that is being built), so do not look for them here.
+    the 3 you took back is not there. Each team's MIN Total is five times the time the game
+    ran on its clock (step 2.197).
 17. **The standings.** Tap the menu at the top right, then "Standings". The table's
     headings: SEED the team's place, GP games played, W won, L lost, PCT the share of games
     won (.500 is half), PF points scored, PA points let in, DIFF the difference between the

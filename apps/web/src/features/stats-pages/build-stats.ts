@@ -199,7 +199,10 @@ export const noLeaderCard: ReadonlySet<string> = new Set(['fouls', 'turnovers'])
 export const leadsACard = (
   measure: string,
   settings: Pick<PublicStatsSettings, 'leadersForFoulsAndTurnovers'>,
-): boolean => settings.leadersForFoulsAndTurnovers || !noLeaderCard.has(measure);
+): boolean =>
+  // Minutes are a column, never a leaders card (step 2.197, S-334): time on the court is
+  // the coach's choice, not a player's achievement.
+  measure !== 'minutes' && (settings.leadersForFoulsAndTurnovers || !noLeaderCard.has(measure));
 
 /**
  * The league's minimum games while no player has played them yet, or nothing: a page then
@@ -448,7 +451,8 @@ function pageData(
       fullName: t('stats.col.teamGamesFull'),
       numeric: true,
     },
-    ...statColumns,
+    // A team's minutes are its game's length times the players on the court: no column.
+    ...statColumns.filter((column) => column.key !== 'minutes'),
   ];
   const gamesWithStatistics = (stats: StatisticsTable['teams'][number]['stats']): number | null => {
     const counts = table.statKeys.flatMap((key) => {

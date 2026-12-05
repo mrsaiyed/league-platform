@@ -21,7 +21,7 @@ import {
 } from '@srleagues/ui';
 import { useEffect, useRef, useState } from 'react';
 import { serverSentEventsSubscriber } from '../live-updates/index.ts';
-import { clockIsRunning, clockRemainingMs, serverOffsetMs } from './clock.ts';
+import { clockIsRunning, clockRemainingMs, playedTime, serverOffsetMs } from './clock.ts';
 import { followGame, type FollowedGame } from './follow-game.ts';
 import {
   boxScoreName,
@@ -260,7 +260,7 @@ function PlayersTable({
         cells: {
           points: p.points ?? '',
           fouls: p.fouls ?? '',
-          minutes: p.seconds == null ? '' : Math.floor(p.seconds / 60),
+          minutes: p.seconds == null ? '' : playedTime(p.seconds),
           fg3: p.fg3 ?? '',
           fg2: p.fg2 ?? '',
           fg1: p.fg1 ?? '',

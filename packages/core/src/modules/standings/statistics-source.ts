@@ -3,7 +3,7 @@
 // before anything is ranked, so a rank, a gap in ranks or a count can never show that a
 // hidden player exists. Names come only through the one name function (T-81).
 import { seasonTotals, type CaptureMode, type StatsGame } from '@srleagues/sports';
-import { statisticsKept, unlinedCounts } from '../games/index.ts';
+import { statisticsShown, unlinedCounts } from '../games/index.ts';
 import type { Audience } from '../leagues/index.ts';
 import {
   numberInPlace,
@@ -322,8 +322,9 @@ export async function statisticsSource(
   const season = await store.findSeason(seasonId);
   const named = season === undefined ? undefined : await store.seasonStatKeys(season.id);
   if (season === undefined || named === undefined) return undefined;
-  // "Statistics kept" (P7 §1): the same answer a game's box score draws its columns from.
-  const keys = statisticsKept(named, season.rules);
+  // "Statistics kept" (P7 §1): the same answer a game's box score draws its columns from,
+  // minutes first where the season keeps them (step 2.197).
+  const kept = statisticsShown(named, season.rules);
   const [teams, totals, links, teamTotalRows, teamTurnoverGames, asTeamGames] = await Promise.all([
     store.teams(season.id),
     store.playerTotals(season.id),
@@ -387,6 +388,12 @@ export async function statisticsSource(
     }),
     ...recomputed.map((row) => ({ ...row, nameTeamId: row.teamIds[0] ?? '' })),
   ].sort((x, y) => (x.personId < y.personId ? -1 : x.personId > y.personId ? 1 : 0));
+  // Minutes are a column only where some line carries them (step 2.197), as on a box score:
+  // a season of typed box scores has none to show. Counted over the players listed here,
+  // so a hidden team's lines never decide it.
+  const keys = rows.some((row) => row.seconds.gamesRecorded > 0)
+    ? kept
+    : kept.filter((key) => key !== 'minutes');
   const people = await store.people(rows.map((row) => row.personId));
   const personOf = new Map(people.map((p) => [p.id, p]));
   const players: VisiblePlayer[] = rows.map((row) => {

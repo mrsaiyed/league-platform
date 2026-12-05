@@ -13,7 +13,7 @@ import type { BoxScoreColumn, BoxScorePlayer, FinalPill, PlayRow } from '@srleag
 import { displayLabels, finalPillOf } from '@srleagues/site';
 import { locale, t } from '../../server/messages.ts';
 import { hasStatLabel, statLabel } from '../stats-pages/index.ts';
-import { formatClock } from './clock.ts';
+import { formatClock, playedTime } from './clock.ts';
 import {
   boxScoreName,
   periodName,
@@ -326,7 +326,7 @@ export type BoxScoreView = {
    * (S-259), or that only the team's total is public (S-22). Null when they are shown.
    */
   readonly hiddenNotice: string | null;
-  readonly totals: Readonly<Record<string, number>>;
+  readonly totals: Readonly<Record<string, string | number>>;
   /** Sentences under the table saying why a Total is not its column added up. */
   readonly notes: readonly string[];
   /**
@@ -399,6 +399,7 @@ export function buildBoxScores(page: GamePage): BoxScoresView {
   );
   if (keys.length === 0) return { kind: 'no-stats' };
   const columns = keys.map(column);
+  const limit = keys.includes('fouls') ? page.game.playerFoulLimit : null;
   const ordered = [...page.boxScores].sort((a, b) =>
     a.side === b.side ? 0 : a.side === 'away' ? -1 : 1,
   );
@@ -415,23 +416,27 @@ export function buildBoxScores(page: GamePage): BoxScoresView {
             jersey: p.jersey,
             name: boxScoreName(t('game.jerseyOnly'), t('game.nameNotShown'), p),
             cells:
-              minutes && p.seconds !== null
-                ? { ...p.stats, minutes: Math.round(p.seconds / 60) }
+              // A player who never came on has no time on the court, only the note.
+              minutes && p.played && p.seconds !== null
+                ? { ...p.stats, minutes: playedTime(p.seconds) }
                 : p.stats,
+            // At the game's foul limit (T-128): marked in words a screen reader reads.
+            ...(limit !== null && (p.stats['fouls'] ?? 0) >= limit
+              ? { mark: t('game.foulLimit', { fouls: String(p.stats['fouls'] ?? 0) }) }
+              : {}),
             // A rostered player who never entered (P7 §5.6) reads so, not a row of dashes.
             ...(p.played ? {} : { note: t('game.didNotPlay') }),
           }))
         : null,
-      // A team's minutes are its players' added up, as each is shown.
-      totals: minutes
-        ? {
-            ...box.totals,
-            minutes: box.players.reduce(
-              (n, p) => n + (p.seconds === null ? 0 : Math.round(p.seconds / 60)),
-              0,
-            ),
-          }
-        : box.totals,
+      // A team's minutes are its players' time added up, as saved; none where this viewer
+      // does not see its players (a hidden line stays hidden, step 2.197).
+      totals:
+        minutes && box.playerLinesShown
+          ? {
+              ...box.totals,
+              minutes: playedTime(box.players.reduce((n, p) => n + (p.seconds ?? 0), 0)),
+            }
+          : box.totals,
       notes: totalNotes(box, keys),
       nothingRecorded:
         Object.keys(box.totals).length === 0 ? t('game.nothingRecordedForTeam') : null,

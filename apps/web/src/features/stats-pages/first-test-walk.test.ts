@@ -307,7 +307,8 @@ describe("the first test's walk, through core's commands (step 2.194)", async ()
       };
     };
     expect(of('Ravens')).toEqual({
-      columns: ['points', 'fg3', 'fg1', 'fouls'],
+      // Minutes first: the standard set keeps them (step 2.197).
+      columns: ['minutes', 'points', 'fg3', 'fg1', 'fouls'],
       players: [
         ['Ann Ravens', 2, 0, 0, 0],
         ['Ben Ravens', 0, 0, 0, 1],
@@ -319,7 +320,8 @@ describe("the first test's walk, through core's commands (step 2.194)", async ()
       notes: [],
     });
     expect(of('Wolves')).toEqual({
-      columns: ['points', 'fg3', 'fg1', 'fouls'],
+      // Minutes first: the standard set keeps them (step 2.197).
+      columns: ['minutes', 'points', 'fg3', 'fg1', 'fouls'],
       players: [
         ['Ann Wolves', 3, 1, 0, 1],
         ['Ben Wolves', 1, 0, 1, 0],

@@ -961,12 +961,13 @@ describe('the one world and the database, the same season by the same commands',
         };
       })(database);
     // The tracked game was played while the season kept the full set: its own rules (S-1).
+    // Minutes first on both: the standard and full sets keep them (step 2.197).
     expect(await columnsWith('standard')).toEqual({
-      game: ['points', 'fg3', 'fg1', 'fouls'],
-      statistics: ['points', 'fg3', 'fg1', 'fouls'],
+      game: ['minutes', 'points', 'fg3', 'fg1', 'fouls'],
+      statistics: ['minutes', 'points', 'fg3', 'fg1', 'fouls'],
     });
     const full = await columnsWith('full');
-    expect(full.game).toEqual(['points', 'fg3', 'fg1', 'fouls', 'turnovers']);
+    expect(full.game).toEqual(['minutes', 'points', 'fg3', 'fg1', 'fouls', 'turnovers']);
     expect(full.statistics).toContain('turnovers');
   });
 });
