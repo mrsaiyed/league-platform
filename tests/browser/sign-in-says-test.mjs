@@ -20,7 +20,8 @@
 // - A person who starts on a league's schedule, forgets the password and chooses a new one
 //   is back on the schedule; the forgotten-password screen has a way back to sign in (L10).
 // - Signing out from a league page leaves them on it with "You are signed out." (R-30),
-//   scripts on and off; from the admin it is the sign-in screen, saying so (U-15).
+//   with scripts on (with scripts off a league page has no account menu, step 2.176, and
+//   signing out is on the account page); from the admin it is the sign-in screen (U-15).
 // - The device list says which device is this one and gives times in the phone's own time
 //   ("today at 8:41 PM" with the phone's clock in Chicago); "Sign out everywhere" asks
 //   first, "No" keeps everyone signed in, "Yes" says what it did (M26, M30).
@@ -549,17 +550,46 @@ await step('signing out from a league page leaves the person on it, saying so (R
         `signed in, back on the standings (${label})`,
         pathOf(page) === '/north-valley/standings',
       );
-      await page.locator('.site-header .site-menu > summary').tap();
-      await tap(
-        page,
-        page.locator('.site-menu-panel').getByRole('button', { name: 'Sign out', exact: true }),
-        (url) => url.searchParams.get('notice') === 'signedOut',
-      );
+      if (scripts) {
+        // The account menu is drawn after the page (step 2.176): open the phone menu, wait
+        // for its "Sign out" in the page itself, and press it there, in one step, so nothing
+        // the read redraws in between can take the button away.
+        await Promise.all([
+          page.waitForURL((url) => url.searchParams.get('notice') === 'signedOut'),
+          page.waitForFunction(() => {
+            const menu = document.querySelector('.site-header .site-menu');
+            if (!(menu instanceof HTMLDetailsElement)) return false;
+            menu.open = true;
+            const out = [...menu.querySelectorAll('.site-menu-panel button')].find(
+              (b) => b.textContent?.trim() === 'Sign out',
+            );
+            if (!(out instanceof HTMLButtonElement)) return false;
+            out.click();
+            return true;
+          }),
+        ]);
+        await page.locator('main').first().waitFor();
+      } else {
+        // With scripts off the league page holds no account menu, only the sign-in link
+        // (step 2.176: nothing is lost but the menu); signing out is on the account page.
+        await page.locator('.site-header .site-menu > summary').tap();
+        const panel = page.locator('.site-menu-panel');
+        note(
+          `with scripts off the menu holds the sign-in link and no "Sign out" (${label})`,
+          (await panel.getByRole('link', { name: 'Sign in or create an account' }).count()) === 1 &&
+            (await panel.getByRole('button', { name: 'Sign out' }).count()) === 0,
+        );
+        await page.goto(`${origin}/account`);
+        await tap(page, button(page, 'Sign out'), (url) => url.pathname !== '/account');
+      }
       const session = (await context.cookies()).find((c) => c.name === 'srl_session');
       note(
-        `signed out, still on the standings, told "You are signed out." (${label})`,
-        new URL(page.url()).pathname === '/north-valley/standings' &&
-          (await page.getByText('You are signed out.', { exact: true }).count()) === 1 &&
+        scripts
+          ? `signed out, still on the standings, told "You are signed out." (${label})`
+          : `signed out from the account page (${label})`,
+        (!scripts ||
+          (new URL(page.url()).pathname === '/north-valley/standings' &&
+            (await page.getByText('You are signed out.', { exact: true }).count()) === 1)) &&
           !session?.value,
         page.url(),
       );

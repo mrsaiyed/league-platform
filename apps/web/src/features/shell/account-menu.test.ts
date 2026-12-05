@@ -184,7 +184,7 @@ describe('the account button in the header', () => {
         createElement(AccountPlace, {
           menu,
           place: where,
-          signIn: createElement('a', { href: signInHref }, en['account.signInOrCreate']),
+          signInLink: createElement('a', { href: signInHref }, en['account.signInOrCreate']),
           words: accountWords(),
           waitingQuestion: waitingQuestionWords(),
         }),

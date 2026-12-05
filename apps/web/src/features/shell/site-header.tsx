@@ -6,8 +6,9 @@ import { t } from '../../server/messages.ts';
 import { signOutAction } from '../../server/sign-in/actions.ts';
 import { leagueHomeStayUrl } from '../team-pages/index.ts';
 import { waitingQuestionWords, type AccountMenu } from './account-menu.ts';
-import type { ShownAccountMenu } from './account-menu-address.ts';
-import { AccountButtonView, AccountSlot, MyTeamItem, type AccountWords } from './account-slot.tsx';
+import type { ShownAccountMenu } from './account-menu-reply.ts';
+import { AccountButtonView, MyTeamItem, type AccountWords } from './account-button-view.tsx';
+import { AccountSlot } from './account-slot.tsx';
 import { isOwnTextPage, menuPages, type MenuPage, type OwnTextPage } from './current-menu-page.ts';
 import type { HeaderSeason } from './header-season.ts';
 
@@ -72,7 +73,7 @@ function MenuLinks({
   );
 }
 
-/** The account button's words, the same for everyone (account-slot.tsx draws them). */
+/** The account button's words, the same for everyone (account-button-view.tsx draws them). */
 export function accountWords(): AccountWords {
   return {
     menu: t('account.menu'),
@@ -211,7 +212,7 @@ export function SiteHeader({
               place="panel"
               words={menuWords}
               waitingQuestion={waiting}
-              signIn={
+              signInLink={
                 <a className="site-menu-sign-in" href={signInHref}>
                   {signInText}
                 </a>
@@ -239,7 +240,7 @@ export function SiteHeader({
           place="row"
           words={menuWords}
           waitingQuestion={waiting}
-          signIn={
+          signInLink={
             <a className="site-sign-in" href={signInHref}>
               {signInText}
             </a>

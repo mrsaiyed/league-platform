@@ -1,6 +1,6 @@
 import { MessagePage } from '@srleagues/ui';
 import { locale, t } from '../../server/messages.ts';
-import { SignedInLine } from './account-slot.tsx';
+import { SignedInLine } from './signed-in-line.tsx';
 import type { RefusalScreen, Saying } from './refusal-screen.ts';
 
 const wayOn = (way: RefusalScreen['action']) => ({

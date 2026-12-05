@@ -20,7 +20,7 @@ import {
   type LeagueAddressee,
 } from '@srleagues/core';
 import { accountMenuOf, type AccountMenu } from '../features/shell/account-menu.ts';
-import type { AccountMenuReply } from '../features/shell/account-menu-address.ts';
+import type { AccountMenuReply } from '../features/shell/account-menu-reply.ts';
 import { commandContextOf, type LeagueRequestContext } from './context.ts';
 import { refusalAnswer, type ApiAnswer, type ApiRefusal } from './league-api.ts';
 import { leaguePageOutcome } from './league-gate.ts';
