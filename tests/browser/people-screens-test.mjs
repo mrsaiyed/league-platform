@@ -28,6 +28,7 @@ import {
   startNext,
   waitFor,
   whatWentWrong,
+  openTeamPart,
 } from './web-browser-kit.mjs';
 
 const failures = [];
@@ -201,6 +202,8 @@ if (built) {
 
     at = 'the owner puts him on the Falcons';
     await toTeam('Falcons');
+    // "Add a player" is its own part of the team's page (step 2.184).
+    await openTeamPart(page, 'add');
     // The form that puts someone already in the league on the roster, found by its own button
     // (the new-player form comes first, step 2.194; the Find box above it, step 2.90, is labelled
     // "Find a person by name", which holds "person" too).
@@ -209,7 +212,7 @@ if (built) {
     });
     await adding.getByLabel('Person').selectOption({ label: 'Jon Smiht' });
     await Promise.all([
-      // Said on the new line (step 2.155).
+      // Said in "Add a player", naming him (step 2.184).
       page
         .locator('[data-said-on] [role=status]', { hasText: 'Saved: Jon Smiht was added to' })
         .waitFor({ timeout: 10_000 }),
@@ -221,6 +224,7 @@ if (built) {
     );
 
     at = "the owner taps his name on the Falcons' roster and puts it right";
+    await openTeamPart(page, 'roster');
     await Promise.all([
       page.waitForURL(/\/admin\/people\/[0-9a-f-]{36}$/),
       main().getByRole('link', { name: 'Jon Smiht', exact: true }).click(),

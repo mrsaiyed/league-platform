@@ -25,6 +25,7 @@ import {
   waitFor,
   whatWentWrong,
   worldAtNoon,
+  openTeamPart,
 } from './web-browser-kit.mjs';
 
 const failures = [];
@@ -294,6 +295,7 @@ async function journey(browser, origin) {
     );
 
     await page.goto(`${origin}${teamPage}`);
+    await openTeamPart(page, 'add');
     const player = page.locator('form[data-form=new-player]');
     await player.locator('input[name=firstName]').fill('Rowan');
     await player.locator('input[name=lastName]').fill('Okafor');
@@ -318,7 +320,9 @@ async function journey(browser, origin) {
     );
     note(
       'nobody was added',
-      (await page.locator('ol.admin-roster > li', { hasText: 'Okafor' }).count()) === 0,
+      (await page.locator('ol.admin-roster > li', { hasText: 'Okafor' }).count()) === 0 &&
+        (await openTeamPart(page, 'roster'),
+        (await page.locator('ol.admin-roster > li', { hasText: 'Okafor' }).count()) === 0),
     );
   } finally {
     await context.close();

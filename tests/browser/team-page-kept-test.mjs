@@ -69,6 +69,7 @@ async function postTwice(page, origin, form) {
 
 /** A double tap the browser let through makes one player and one team (scripts off). */
 async function postedTwice(page, origin, how, linesNow) {
+  await openTeamPart(page, 'add');
   const player = page.locator('form[data-form=new-player]');
   await player.locator('input[name=firstName]').fill('Twice');
   await player.locator('input[name=lastName]').fill('Posted');
@@ -79,7 +80,7 @@ async function postedTwice(page, origin, how, linesNow) {
     sent.statuses.every((s) => s === 303),
     String(sent.statuses),
   );
-  await page.reload();
+  await openTeamPart(page, 'roster');
   const lines = await page.locator('ol.admin-roster > li').count();
   const named = await page.locator('ol.admin-roster > li', { hasText: 'Twice Posted' }).count();
   note(
@@ -259,6 +260,8 @@ async function journey(browser, origin, scripts) {
     const worn = 'ab';
     const lines = () => page.locator('ol.admin-roster > li').count();
     const before = await lines();
+    // "Add a player" is its own part of the team's page (step 2.184).
+    await openTeamPart(page, 'add');
     const player = page.locator('form[data-form=new-player]');
     const first = scripts ? 'Rowan' : 'Sasha';
     await player.locator('input[name=firstName]').fill(first);
@@ -294,7 +297,7 @@ async function journey(browser, origin, scripts) {
       );
     }
 
-    // Put right (no number) and tapped twice: one player, said on their new line.
+    // Put right (no number) and tapped twice: one player, said in "Add a player", naming them.
     await numberBox.fill('');
     await send(
       player.getByRole('button', { name: 'Add the person and put them on the roster' }),
@@ -304,15 +307,16 @@ async function journey(browser, origin, scripts) {
       hasText: `Saved: ${first} Okafor was added to`,
     });
     await addedLine.waitFor({ timeout: 15_000 });
-    note(`${how}: the new line is on the screen without scrolling`, await onScreen(addedLine));
-    const after = await lines();
-    note(`${how}: one player was added`, after === before + 1, `${before} then ${after}`);
+    note(`${how}: the answer is on the screen without scrolling`, await onScreen(addedLine));
     await page.reload();
     await page.locator('form[data-form=new-player]').waitFor();
     note(
       `${how}: a reload says nothing old about the player`,
       (await page.locator('main', { hasText: 'was added to' }).count()) === 0,
     );
+    await openTeamPart(page, 'roster');
+    const after = await lines();
+    note(`${how}: one player was added`, after === before + 1, `${before} then ${after}`);
     if (!scripts) await postedTwice(page, origin, how, after);
   } finally {
     await context.close();

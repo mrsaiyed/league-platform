@@ -129,6 +129,7 @@ if (built) {
     await toTeams(page);
     await addTeam(page, kites.team);
     const teamAddress = page.url().replace(/\?.*$/, '');
+    await openTeamPart(page, 'add');
     const form = page.locator('form', { has: page.locator('input[name=firstName]') });
     await form.locator('input[name=firstName]').fill(kites.first);
     await form.locator('input[name=lastName]').fill(kites.last);

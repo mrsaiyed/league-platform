@@ -226,10 +226,11 @@ try {
     "Bea's page says she is the first child and the yes went back",
     (await firstChildLine().innerText()).startsWith(firstChildSaid),
   );
-  await page.goto(herons);
+  // "Add a player" is its own part of the team's page (step 2.184).
+  await page.goto(`${herons}?part=add`);
   const roster = page.locator('form', { has: page.locator('select[name=personId]') });
   await roster.locator('select[name=personId]').selectOption({ label: 'Bea Lark' });
-  // Said on the new roster line (step 2.155), with scripts on or off.
+  // Said in "Add a player", naming the player (step 2.184), with scripts on or off.
   await Promise.all([
     page
       .locator('[data-said-on] [role=status]', { hasText: 'was added to' })

@@ -229,6 +229,8 @@ if (built) {
       .getByRole('status')
       .filter({ hasText: `Saved: ${wrens.team} was added to the season.` })
       .waitFor({ timeout: 10_000 });
+    // "Add a player" is its own part, and each add's answer stays there (step 2.184).
+    await openTeamPart(page, 'add');
     for (const name of wrens.people) {
       const [first, last] = name.split(' ');
       const form = page.locator('form', { has: page.locator('input[name=firstName]') });

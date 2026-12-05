@@ -262,7 +262,7 @@ export async function TeamPage({
     `${leagueUrl(here, 'admin-area', {
       area: 'teams',
       subpath: [team.id],
-      query: pickQuery(pick, page),
+      query: { ...pickQuery(pick, page), ...teamPartQuery('add') },
     })}`;
   const morePeople = everyone.length === peopleShown;
   // A role that may not read the league's list of people (a club admin) is told so, in
@@ -329,6 +329,24 @@ export async function TeamPage({
       </div>
     );
 
+  // The season's roster rules (step 2.293), said on the roster and in "Add a player" alike,
+  // so a full roster is said where a player would be added (step 2.184).
+  const ruleNotesShown = ruleNotes.map((note) =>
+    note.kind === 'lock' ? (
+      <p key={note.kind} className="staff-quiet" data-roster-rule={note.kind}>
+        {t('adminTeams.roster.locksOn', { date: lockDayText(note.day, locale) })}
+      </p>
+    ) : (
+      <div key={note.kind} className="ui-notice" data-roster-rule={note.kind}>
+        <p>
+          {note.kind === 'below'
+            ? t('adminTeams.roster.belowSmallest', { count: note.count, min: note.min })
+            : t('adminTeams.roster.atLargest', { max: note.max })}
+        </p>
+      </div>
+    ),
+  );
+
   return (
     <main className="admin-teams admin-team">
       {/* The way back, then the page's head: the team's shield and name, one line of what
@@ -340,7 +358,7 @@ export async function TeamPage({
             className="ui-button"
             data-kind="main"
             data-icon="plus"
-            href={`${part === 'roster' ? '' : teamUrl}#${addPlayerAnchor}`}
+            href={`${partUrl('add')}#${addPlayerAnchor}`}
           >
             {t('adminTeams.add.title')}
           </a>
@@ -526,21 +544,7 @@ export async function TeamPage({
       {part !== 'roster' ? null : (
         <>
           <Section title={t('adminTeams.roster.title')}>
-            {ruleNotes.map((note) =>
-              note.kind === 'lock' ? (
-                <p key={note.kind} className="staff-quiet" data-roster-rule={note.kind}>
-                  {t('adminTeams.roster.locksOn', { date: lockDayText(note.day, locale) })}
-                </p>
-              ) : (
-                <div key={note.kind} className="ui-notice" data-roster-rule={note.kind}>
-                  <p>
-                    {note.kind === 'below'
-                      ? t('adminTeams.roster.belowSmallest', { count: note.count, min: note.min })
-                      : t('adminTeams.roster.atLargest', { max: note.max })}
-                  </p>
-                </div>
-              ),
-            )}
+            {ruleNotesShown}
             {!roster.ok ? (
               <StaffNotice kind="refused">{t('adminTeams.roster.readFailed')}</StaffNotice>
             ) : open.length === 0 ? (
@@ -701,15 +705,28 @@ export async function TeamPage({
               </>
             )}
           </Section>
+        </>
+      )}
 
+      {/* "Add a player", its own part (step 2.184, S-330): an add's answer is said here,
+      naming the player, so a team of twelve is entered without going back each time. */}
+      {part !== 'add' ? null : (
+        <div id={addPlayerAnchor} data-team-add="true">
+          {ruleNotesShown}
+          {saved === 'added' && onLine !== undefined ? (
+            // Marked with the line it is about, as an answer said on a line is.
+            <div data-said-on={onLine.entry} data-said-added="">
+              <SaidLine kind="saved">{onLine.text}</SaidLine>
+            </div>
+          ) : null}
           {/* A new player first: it is what an admin with an empty league does first (step
           2.194's walk). Each form under its own heading, so a number typed in one is never
-          meant for the other. The "Add a player" button at the top leads to the first. */}
+          meant for the other. The "Add a player" button at the top leads here. */}
           {mayAddPeople ? (
-            <Section title={t('adminTeams.newPerson.title')} id={addPlayerAnchor}>
+            <Section title={t('adminTeams.newPerson.title')}>
               <ListForm
                 action={addNewPersonAction}
-                permalink={`${teamUrl}#${addPlayerAnchor}`}
+                permalink={`${partUrl('add')}#${addPlayerAnchor}`}
                 hidden={{ league: here.slug, team: team.id, [requestTokenField]: randomUUID() }}
                 fields={[
                   {
@@ -750,15 +767,16 @@ export async function TeamPage({
             </Section>
           ) : null}
 
-          <Section
-            title={t('adminTeams.add.fromLeague')}
-            {...(mayAddPeople ? {} : { id: addPlayerAnchor })}
-          >
+          <Section title={t('adminTeams.add.fromLeague')}>
             {/* Step 2.90: a person is found by name on the server, so a league of more than
             200 can pick anyone; the select holds what was found, 200 to a page. */}
             {readFailed || peopleNotAllowed ? null : (
               <div id={fromListAnchor} data-find-person="true">
-                <FindPersonForm action={findPersonAction} to={teamUrl} anchor={fromListAnchor}>
+                <FindPersonForm
+                  action={findPersonAction}
+                  to={partUrl('add')}
+                  anchor={fromListAnchor}
+                >
                   <LeagueField league={here.slug} />
                   <input type="hidden" name="team" value={team.id} />
                   <StaffField label={t('adminTeams.find.label')}>
@@ -782,7 +800,7 @@ export async function TeamPage({
                 {pick.search === undefined ? null : (
                   <p className="staff-quiet" data-found-for="true">
                     {t('adminTeams.find.foundFor', { search: pick.search })}{' '}
-                    <a href={`${teamUrl}#${fromListAnchor}`}>{t('adminTeams.find.clear')}</a>
+                    <a href={`${partUrl('add')}#${fromListAnchor}`}>{t('adminTeams.find.clear')}</a>
                   </p>
                 )}
                 {morePeople || pick.page > 1 ? (
@@ -851,7 +869,7 @@ export async function TeamPage({
               />
             )}
           </Section>
-        </>
+        </div>
       )}
 
       {part !== 'remove' ? null : (

@@ -1,9 +1,13 @@
 // A team's page in parts (step 2.184): it opens on its roster, and a short row at its top
-// reaches the other parts, each drawn on its own: the details (name, colors, division,
+// reaches the other parts, each drawn on its own: adding a player (a new person, or one
+// from the league list; an add's answer stays there, so a team is entered in one go,
+// S-330), the details (name, colors, division,
 // logo, leaving the league), who sees the numbers, and removing the team. Which part is
 // open is said in the address (`?part=…`), so every part is a plain link and works with
 // scripts switched off; a save comes back to the part it was made in.
 import {
+  addPlayerAnchor,
+  fromListAnchor,
   removeTeamAnchor,
   teamDetailsAnchor,
   teamLogoAnchor,
@@ -13,7 +17,7 @@ import {
 } from './answer.ts';
 
 /** The parts, in the order the row at the top shows them; the roster is the page's own. */
-export const teamParts = ['roster', 'details', 'numbers', 'remove'] as const;
+export const teamParts = ['roster', 'add', 'details', 'numbers', 'remove'] as const;
 export type TeamPart = (typeof teamParts)[number];
 
 /** The address's name for the part shown, and for the roster line opened for editing. */
@@ -28,6 +32,8 @@ const leftLeagueDone: readonly string[] = ['teamLeft', 'teamBack'];
 
 /** Each place on the page that is not on the roster, and the part it is in. */
 const partOfPlace: Readonly<Record<string, TeamPart>> = {
+  [addPlayerAnchor]: 'add',
+  [fromListAnchor]: 'add',
   [teamDetailsAnchor]: 'details',
   [teamLogoAnchor]: 'details',
   [leftLeagueAnchor]: 'details',

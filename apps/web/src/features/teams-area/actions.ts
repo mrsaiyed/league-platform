@@ -158,7 +158,7 @@ async function answerTeamForm(
     // Every other form is back in the part of the page it was in (step 2.184).
     query:
       formName === 'fromList'
-        ? pickQuery(pickOf(fields))
+        ? { ...pickQuery(pickOf(fields)), ...teamPartQuery('add') }
         : teamPartQuery(partOfAnchor(anchor(result))),
   });
   return answerSaved(
@@ -383,7 +383,8 @@ export async function findPersonAction(form: FormData): Promise<void> {
   const page = leagueUrl(view.context.league, 'admin-area', {
     area: 'teams',
     ...(teamIdShape.test(teamId) ? { subpath: [teamId] } : {}),
-    query: findQuery(fields['q'] ?? ''),
+    // Back in "Add a player", where the search is (step 2.184).
+    query: { ...findQuery(fields['q'] ?? ''), ...teamPartQuery('add') },
   });
   redirect(`${page}#${fromListAnchor}`);
 }
@@ -404,7 +405,10 @@ export async function addToRosterAction(form: FormData): Promise<void> {
   });
 }
 
-/** "Add to the roster" from the league list (step 2.155): said on the new roster line. */
+/**
+ * "Add to the roster" from the league list (step 2.155): said in "Add a player", naming
+ * the new line's player, so the next one is added from there (step 2.184, S-330).
+ */
 export async function addFromListAction(_state: FormState, form: FormData): Promise<FormState> {
   return answerTeamForm(
     'fromList',
@@ -420,7 +424,7 @@ export async function addFromListAction(_state: FormState, form: FormData): Prom
         : { answer: refused(addToRoster.commandName, result.error.code) };
     },
     savedOnLine('added'),
-    (result) => anchorOfLine(result, addPlayerAnchor),
+    () => addPlayerAnchor,
   );
 }
 
@@ -462,8 +466,8 @@ export async function addNewPersonAction(_state: FormState, form: FormData): Pro
     async ({ context, ports, seasonId, fields }) =>
       addNewPerson(context, ports.deps, fields, await rosterRulesHere(context, seasonId)),
     savedOnLine('added'),
-    // The new line's own place, where it is said.
-    (result) => anchorOfLine(result, addPlayerAnchor),
+    // Said in "Add a player", where the next player is added (step 2.184, S-330).
+    () => addPlayerAnchor,
   );
 }
 

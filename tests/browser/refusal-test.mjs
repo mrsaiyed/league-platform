@@ -452,7 +452,8 @@ if (browser) {
   await step('a club admin is told their role does not include the league’s people', async () => {
     const { context, page } = await asToken('local-club-admin-token');
     try {
-      await page.goto(`${origin}/quiet-pines/admin/teams/${draftTeam}`);
+      // "Add a player" is its own part of a team's page (step 2.184).
+      await page.goto(`${origin}/quiet-pines/admin/teams/${draftTeam}?part=add`);
       await page
         .getByRole('heading', { level: 2, name: 'Someone already in the league' })
         .waitFor();
@@ -472,7 +473,7 @@ if (browser) {
       );
       note(
         'the club admin is not offered the head’s "Add a player", which could lead nowhere',
-        (await page.locator('main a[href="#add-player"]').count()) === 0,
+        (await page.locator('main a[href$="#add-player"]').count()) === 0,
       );
     } finally {
       await context.close();
@@ -484,13 +485,13 @@ if (browser) {
     async () => {
       const { context, page } = await asToken('local-admin-token');
       try {
-        await page.goto(`${origin}/quiet-pines/admin/teams/${draftTeam}`);
+        await page.goto(`${origin}/quiet-pines/admin/teams/${draftTeam}?part=add`);
         const heading = page.getByRole('heading', { name: 'A new player, not in the league yet' });
         await heading.waitFor();
         note('the draft league’s admin is offered "A new player, not in the league yet"', true);
         note(
           'the admin has the head’s "Add a player"',
-          (await page.locator('main a[href="#add-player"]').count()) === 1,
+          (await page.locator('main a[href$="?part=add#add-player"]').count()) === 1,
         );
         // The form, sent by a club admin who never had it: the command still refuses, in
         // plain words (signed in as the club admin before the form is sent).

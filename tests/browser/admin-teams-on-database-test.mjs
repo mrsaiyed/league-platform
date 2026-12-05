@@ -223,19 +223,22 @@ if (browser !== null) {
   });
 
   await step('someone new is added to the roster with a number', async () => {
+    // "Add a player" is its own part of the team's page (step 2.184).
+    await openTeamPart(page, 'add');
     const form = page.locator('form').filter({
       has: page.getByRole('button', { name: 'Add the person and put them on the roster' }),
     });
     await form.getByLabel('First name').fill(newcomer.first);
     await form.getByLabel('Last name').fill(newcomer.last);
     await form.getByLabel('Jersey number (0 to 99, or 00)').fill('21');
-    // Step 2.155: said on the new line, once, in the answer to the post.
+    // Said in "Add a player", naming the player, once, in the answer to the post (S-330).
     await form.getByRole('button', { name: 'Add the person and put them on the roster' }).click();
     await page
       .locator('[data-said-on] [role=status]', {
         hasText: `Saved: ${newcomer.first} ${newcomer.last} was added to`,
       })
       .waitFor({ timeout: 10_000 });
+    await openTeamPart(page, 'roster');
     const line = lineOf(page, `${newcomer.first} ${newcomer.last}`);
     note('the newcomer is on the roster', (await line.count()) === 1);
     note(
@@ -248,19 +251,25 @@ if (browser !== null) {
   });
 
   await step('a person from the league list is added with a number and a role', async () => {
+    await openTeamPart(page, 'add');
     const form = page.locator('form').filter({
       has: page.getByRole('button', { name: 'Add to the roster' }),
     });
     await form.getByLabel('Person').selectOption({ label: 'Morgan Example' });
     await form.getByLabel('Jersey number (0 to 99, or 00)').fill('8');
     await form.getByLabel('Role').selectOption({ label: 'Captain' });
-    // Answered on the new line itself (step 2.155): the team's page, at that line.
-    await submit(page, form.getByRole('button', { name: 'Add to the roster' }), /#entry-/);
+    // Answered in "Add a player" (step 2.184, S-330), naming the player.
+    await submit(
+      page,
+      form.getByRole('button', { name: 'Add to the roster' }),
+      /[?&]part=add#add-player$/,
+    );
     const addedSaid = page.locator('[data-said-on] [role=status]', {
       hasText: 'Saved: Morgan Example was added to',
     });
     await addedSaid.waitFor({ timeout: 10_000 });
-    note('it says the player was added, on their line', (await addedSaid.count()) === 1);
+    note('it says the player was added, naming them', (await addedSaid.count()) === 1);
+    await openTeamPart(page, 'roster');
     const line = lineOf(page, 'Morgan Example');
     note('Morgan Example is on the roster', (await line.count()) === 1);
     note(

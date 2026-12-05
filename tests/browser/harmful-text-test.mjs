@@ -39,6 +39,7 @@ import {
   waitFor,
   whatWentWrong,
   settingAnswer,
+  openTeamPart,
 } from './web-browser-kit.mjs';
 
 const failures = [];
@@ -562,6 +563,8 @@ if (browser) {
   });
 
   await step('a person is added with the attack as both names', async () => {
+    // In "Add a player", the team's page's own part (step 2.184).
+    await openTeamPart(page, 'add');
     const form = page.locator('form', { has: page.locator('input[name=firstName]') });
     await form.locator('input[name=firstName]').fill(typed.first);
     await form.locator('input[name=lastName]').fill(typed.last);
@@ -602,12 +605,13 @@ if (browser) {
   await step("the coach is put on the attack team's roster", async () => {
     // The refused jersey number's page may still be finishing its own navigation (it aborted
     // this one once on the lane of step 2.97): once more if so, as the next step does.
-    await page.goto(origin + teamAdmin).catch(() => page.goto(origin + teamAdmin));
+    const adding = `${origin}${teamAdmin}?part=add`;
+    await page.goto(adding).catch(() => page.goto(adding));
     const form = page.locator('form', {
       has: page.getByRole('button', { name: 'Add to the roster', exact: true }),
     });
     await form.getByLabel('Person').selectOption({ label: 'Amal Nasser' });
-    // Said on the new line (step 2.155), with scripts on or off.
+    // Said in "Add a player", naming the player (step 2.184), with scripts on or off.
     await Promise.all([
       page
         .locator('[data-said-on] [role=status]', { hasText: 'Saved: Amal Nasser was added to' })
@@ -619,6 +623,7 @@ if (browser) {
   // Step 2.184 part 2: a roster line opens on its own (`?edit=`), with a number box of its
   // own; the attack is typed there and the refusal draws nothing of it.
   await step("a roster line's own number box is typed the attack", async () => {
+    await openTeamPart(page, 'roster');
     const line = await openRosterLine(page, 'Amal Nasser');
     note('the roster line opened at its own address', /[?&]edit=[0-9a-f-]{36}/.test(page.url()));
     lineEdit = new URL(page.url()).pathname + new URL(page.url()).search;
@@ -1690,7 +1695,7 @@ async function walkEveryRoute() {
       ...SETUP_PAGES,
       // A team's page in parts (step 2.184): each part has an address of its own, its fields
       // (the details' name boxes, the tick of "Remove this team") read and posted to as well.
-      ...['details', 'numbers', 'remove'].map((part) => [
+      ...['add', 'details', 'numbers', 'remove'].map((part) => [
         '/[league]/admin/teams/[team]',
         teamAdmin === '' ? '' : `${teamAdmin}?part=${part}`,
       ]),

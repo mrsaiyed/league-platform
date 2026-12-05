@@ -21,6 +21,7 @@ import {
   startNext,
   waitFor,
   answered,
+  openTeamPart,
 } from './web-browser-kit.mjs';
 
 const failures = [];
@@ -113,6 +114,8 @@ if (built) {
     await accessible('the new team in the admin');
 
     at = 'the owner adds two players';
+    // "Add a player" is its own part, and each add's answer stays there (step 2.184).
+    await openTeamPart(page, 'add');
     for (const p of players) {
       const form = page.locator('form', { has: page.locator('input[name=firstName]') });
       await form.locator('input[name=firstName]').fill(p.first);
@@ -125,6 +128,7 @@ if (built) {
         })
         .waitFor({ timeout: 10_000 });
     }
+    await openTeamPart(page, 'roster');
     const roster = await page.locator('main').innerText();
     note(
       'both players are on the roster',
