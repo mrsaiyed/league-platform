@@ -186,3 +186,63 @@ describe('publicSeasonHonours (step 2.305)', () => {
     expect(JSON.stringify(publicSeasonHonours([mvp], where))).not.toContain('Amina');
   });
 });
+
+// Step 2.329 part 1 (from 2.143's list): the awards pages under a youth league's rule that
+// keeps surnames off (R-14, R-24 to R-27), and the next read after the name setting turns
+// off. Both read the rules afresh on every request (database-awards.ts); nothing is kept.
+describe('the awards pages follow the name rules (step 2.329)', () => {
+  const child: PersonForDisplay = { ...adult, firstName: 'Sami', isMinor: true };
+  const seasonMvp = row({
+    awardTypeId: 'type-mvp-season',
+    typeName: 'Most Valuable Player',
+    cadence: 'season',
+    roundId: null,
+    roundNumber: null,
+    roundLabel: null,
+    person: child,
+    ...onTeam,
+  });
+  const weekly = row({ person: child, ...onTeam });
+  const both = (where: {
+    leagueId: string;
+    audience: 'youth' | 'mixed' | 'adult';
+    policy: NamePolicy;
+  }) => ({
+    weeks: publicSeasonAwards([weekly, seasonMvp], where),
+    honours: publicSeasonHonours([weekly, seasonMvp], where),
+  });
+
+  it("shows a child in a youth or mixed league by first name and last initial, never the surname, on the week's and the season's awards", () => {
+    for (const audience of ['youth', 'mixed'] as const) {
+      // The league's starting rule: children never in full (R-14), whatever adults show.
+      for (const policy of [defaultNamePolicy, fullNames]) {
+        const shown = both({ leagueId, audience, policy });
+        expect(shown.weeks[0]?.awards[0]?.winners, audience).toEqual([
+          { kind: 'person', text: 'Sami Y.' },
+        ]);
+        expect(shown.honours[0]?.winners, audience).toEqual([{ kind: 'person', text: 'Sami Y.' }]);
+        expect(JSON.stringify(shown), audience).not.toContain('Yusuf');
+      }
+    }
+  });
+
+  it("keeps a child's request to be taken off, and a league that hides names, on both lists (R-17, R-24)", () => {
+    const off = { ...child, nameRequest: 'removed' as const };
+    const where = { leagueId, audience: 'youth' as const, policy: defaultNamePolicy };
+    const asked = publicSeasonHonours([{ ...seasonMvp, person: off }], where);
+    expect(asked[0]?.winners).toEqual([{ kind: 'not-shown' }]);
+    const hidden = both({ ...where, policy: hiddenNames });
+    expect(hidden.weeks[0]?.awards[0]?.winners).toEqual([{ kind: 'not-shown' }]);
+    expect(hidden.honours[0]?.winners).toEqual([{ kind: 'not-shown' }]);
+    expect(JSON.stringify(hidden)).not.toMatch(/Sami|Yusuf/);
+  });
+
+  it('names nobody on the next read once the name setting turns off, from the very same rows', () => {
+    const rows = [weekly, { ...seasonMvp, person: adult }];
+    const on = { leagueId, audience: 'adult' as const, policy: fullNames };
+    expect(JSON.stringify(publicSeasonHonours(rows, on))).toContain('Amina Yusuf');
+    const off = { ...on, policy: hiddenNames };
+    const after = [publicSeasonAwards(rows, off), publicSeasonHonours(rows, off)];
+    expect(JSON.stringify(after)).not.toMatch(/Amina|Yusuf|Sami/);
+  });
+});
