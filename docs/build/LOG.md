@@ -4,6 +4,8 @@ Moved out of `STATUS.md` on 2026-11-22 so that the status stays short (USAGE.md,
 
 ## Entries
 
+- 2026-12-05 04:58 UTC — Step 2.217 part 1 landed (2026-12-05): refusals and the gate's Page not found drawn by the server with scripts off (record 108).
+
 - 2026-12-05 04:32 UTC — Step 2.89 landed (2026-12-05): a browser test enters a final score and a forfeit in Games and sees exactly the teams that played move in the standings. The rest was already done by later steps (database games port 2.93, the standings handler, the league's time zone 2.33/2.103, page-step rows).
 
 - 2026-12-05 04:16 UTC — Step 2.88 landed (2026-12-05): axe-core 4.14.1 runs on every screen of the exit test (no serious or critical finding); the exit test ends by inviting a scorekeeper, reading the captured email and following its link to sign up and accept. The invitation page and email capture already existed (2.96, 2.97).
