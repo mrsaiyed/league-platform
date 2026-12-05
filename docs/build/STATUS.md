@@ -50,7 +50,7 @@ THE METER: 99% at 06:26 UTC (no line, USAGE rule 18; the 97% line was already se
 
 10:15 UTC: 2.176 part 1 REVIEWED (two Highs fixed: three browser tests read the scripts-off account menu, now gone; two Mediums fixed: a race, and the endpoint's league gate now tested; product Low: with scripts off a coach needs three taps to reach their team and `/account` has no "My team"), merged, pushed (40ee5a8). GITHUB FAILED: the sign-in-shut list (account-slot, site-header), the public-page size budget, `sign-in-says-test` (sign-out from a league page). FIX ROUND 1 RUNNING (brief `.local/briefs/fix-2.176.md`).
 
-11:00 UTC: LANDED **2.176 part 1** (bd66a37; fix round 1 passed GitHub; the plan line stays open with its LEFT list). Nothing in flight. Next free: STEP 2.325, T-990, S-342, migration 0068.
+10:35 UTC: LANDED **2.176 part 1** (bd66a37; fix round 1 passed GitHub; the plan line stays open with its LEFT list). `main` moved to d740f94 (tracker untouched on 0259e87). THE METER 99% at 10:36 UTC. OPENED **2.244 a copy upload's plays marked by the server** (`lane/2.244-upload-marked`, Opus builder; migration 0068, T-990, S-343; brief `.local/briefs/build-2.244.md`; ONE OPUS REVIEW before landing: the tracker's taps). Next free: STEP 2.325, T-991, S-344, migration 0069.
 
 ## Handover of 2026-12-05, about 03:15 UTC: the twenty-sixth Opus lead (depth 2) hands over (delete this part when everything in it is done)
 
