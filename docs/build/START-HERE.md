@@ -114,6 +114,7 @@ repository is then already cloned on a temporary Linux machine. What differs fro
 
 1. Read, in this order: `docs/specs/v1/PROGRESS.md`, `docs/build/STATUS.md`,
    `docs/build/RUNBOOK.md`, `docs/build/LEADS.md`, `docs/build/DESIGN.md`.
+   Then `docs/build/SHORTCUTS.md`: where the product cuts a corner today and which step ends it.
 2. "In progress" in `STATUS.md` has one line per open lane, written for you: its branch, what
    is built, what its reviews found, what is left. For each: `git fetch origin`, then
    `git worktree add .local/lanes/<name> lane/<name>` (git makes the local branch from
