@@ -493,6 +493,8 @@ export const enSite = {
   // The games a statistics page counts (step 2.303, S-298).
   'stats.showStage': 'Games counted',
   // Above the numbers a signed-in coach, captain or admin sees beyond the public's (step 2.46).
+  'stats.staffNumbers.player':
+    "This player's page shows you more than visitors see: statistics or a name kept to the team's staff and the league's admins. Please keep them to yourself.",
   'stats.staffNumbers.text':
     "The players' statistics of {teams} are shown only to the team's staff and the league's admins. Visitors see the team's totals only, so please keep these to yourself.",
   'stats.staffNumbers.title': 'Not public: shown to you as staff',

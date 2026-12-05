@@ -1,21 +1,13 @@
-import { leagueUrl, signedInViewer } from '@srleagues/core';
-import {
-  EmptyPanel,
-  FilterToolbar,
-  OptionPicker,
-  PageHead,
-  Section,
-  SortableStatsTable,
-  TableKey,
-} from '@srleagues/ui';
+import { leagueUrl, publicViewer } from '@srleagues/core';
 import { displayLabels } from '@srleagues/site';
+import { FilterToolbar, OptionPicker } from '@srleagues/ui';
 import { notFound } from 'next/navigation';
+import type { ReactNode } from 'react';
 import { webPorts } from '../../server/container.ts';
-import { seasonsOfLeague } from '../../server/league-seasons.ts';
-import { commandContextOf } from '../../server/context.ts';
 import { loadLeaguePage } from '../../server/load-league-page.ts';
-import { locale, t } from '../../server/messages.ts';
+import { t } from '../../server/messages.ts';
 import { playerAddress } from '../../server/player-address.ts';
+import { staffNumbersAddress } from '../staff-numbers/index.ts';
 import {
   firstValue,
   parseStage,
@@ -23,33 +15,19 @@ import {
   stageParam,
   type SearchParams,
 } from '../stats-pages/index.ts';
-import { playerPageView, type PlayerTableView } from './player-page-view.ts';
-
-function PlayerTable({ table }: { readonly table: PlayerTableView }) {
-  const labels = displayLabels(t);
-  return (
-    <Section title={table.title} note={table.note ?? undefined}>
-      <SortableStatsTable
-        caption={table.title}
-        captionHidden
-        columns={table.columns}
-        rows={table.rows}
-        initialSort={null}
-        locale={locale}
-        labels={labels.stats}
-      />
-      <TableKey columns={table.columns} />
-    </Section>
-  );
-}
+import { loadPlayerPage } from './load-player-page.ts';
+import { PlayerPageDrawn } from './player-page-drawn.tsx';
+import { StaffPlayerPage } from './staff-player-page.tsx';
 
 /**
  * `/{league}/players/{player}` (step 2.131, P2, P7 "Player pages"): a player's games,
- * season totals and career in this league, as core's readPlayerPage gives them for the
- * person asking (T-758, T-759). The page is drawn per request and never kept (cache-headers.ts),
- * so it is read with the viewer of this request's own sign-in: a staff-only team's player is
- * shown to that team's coach and the league's admins, and is "not found" to everyone else,
- * as is every player while the league's player pages are off. "Not found" is the site's
+ * season totals and career in this league, as core's readPlayerPage gives them (T-758,
+ * T-759). Since step 2.176 part 3 (T-997) the page is read for a visitor whoever asks, so
+ * its HTML is the same for everyone and holds nothing the public may not see; a league
+ * admin's or a team's staff's copy (a staff-only team's lines, a name the public is not
+ * shown) is read after the page by the staff-numbers read and drawn in its place. A player
+ * of staff-only teams only is "not found" in the page for everyone (S-350), as is every
+ * player while the league's player pages are off. "Not found" is the site's
  * ordinary page, saying nothing of why. A league that holds a child asks not to be indexed
  * on every page, this one too (the league's layout, league-search-marks.ts).
  */
@@ -70,59 +48,64 @@ export async function PlayerPage({
   if (personId === undefined) return notFound();
   const ports = await webPorts();
   const stage = parseStage(firstValue(search[stageParam]));
-  const holder =
-    view.context.account === null
-      ? undefined
-      : await ports.accessOf(commandContextOf(view.context));
-  const [read, clock] = await Promise.all([
-    ports.publicStats.playerPageOf(
-      addressee.id,
-      personId,
-      signedInViewer(addressee.id, holder),
-      stage,
-    ),
-    ports.publicSchedule.clockOf(addressee.id),
-  ]);
-  if (!read.ok) return notFound();
-  // A season of a sport with no tracker keeps no statistics (step 2.291, S-293): it is not
-  // on the page, and a player with no other season has no page.
-  const noStats = new Set(
-    (await seasonsOfLeague(addressee.id)).filter((s) => s.finalScoreOnly === true).map((s) => s.id),
-  );
-  const seasons = read.value.seasons.filter((season) => !noStats.has(season.seasonId));
-  if (seasons.length === 0) return notFound();
-  const page = playerPageView(
-    { ...read.value, seasons },
-    (game) => leagueUrl(addressee, 'game', { game }),
+  const clock = await ports.publicSchedule.clockOf(addressee.id);
+  const page = await loadPlayerPage(
+    ports,
     clock.timeZone,
+    addressee,
+    personId,
+    publicViewer(addressee.id),
+    stage,
+  );
+  if (page === undefined) return notFound();
+  const toolbar = (
+    <FilterToolbar label={displayLabels(t).filters}>
+      <OptionPicker
+        id="player-stage"
+        name={stageParam}
+        label={t('stats.showStage')}
+        submitLabel={displayLabels(t).show}
+        action={leagueUrl(addressee, 'player', { player })}
+        value={stage}
+        options={stageOptions()}
+      />
+    </FilterToolbar>
   );
   return (
     <main className="player-page">
-      <PageHead title={page.name} kicker={page.kicker} sub={page.sub} />
-      <FilterToolbar label={displayLabels(t).filters}>
-        <OptionPicker
-          id="player-stage"
-          name={stageParam}
-          label={t('stats.showStage')}
-          submitLabel={displayLabels(t).show}
-          action={leagueUrl(addressee, 'player', { player })}
-          value={stage}
-          options={stageOptions()}
-        />
-      </FilterToolbar>
-      {page.seasons.map((season) => (
-        <section key={season.key} className="player-season" aria-label={season.title}>
-          <h2>{season.title}</h2>
-          <p className="ui-section-note">{season.teams}</p>
-          {season.games === null ? (
-            <EmptyPanel text={season.gamesNone} />
-          ) : (
-            <PlayerTable table={season.games} />
-          )}
-          <PlayerTable table={season.totals} />
-        </section>
-      ))}
-      <PlayerTable table={page.career} />
+      <StaffPlayerPage
+        address={staffNumbersAddress(addressee, { page: 'player', player, stage })}
+        toolbar={toolbar}
+      >
+        <PlayerPageDrawn view={page} toolbar={toolbar} />
+      </StaffPlayerPage>
     </main>
+  );
+}
+
+/**
+ * The league's "not found" at a player's address, with the staff's copy of the page drawn
+ * in its place for a league admin or a team's staff (players/[player]/not-found.tsx).
+ */
+export function StaffPlayerNotFound({
+  league,
+  player,
+  children,
+}: {
+  readonly league: { readonly id: string };
+  readonly player: string;
+  readonly children: ReactNode;
+}) {
+  return (
+    <StaffPlayerPage
+      address={staffNumbersAddress(league, {
+        page: 'player',
+        player,
+        stage: parseStage(undefined),
+      })}
+      toolbar={null}
+    >
+      {children}
+    </StaffPlayerPage>
   );
 }
