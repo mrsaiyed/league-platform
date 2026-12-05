@@ -3,7 +3,7 @@ import { headers } from 'next/headers';
 import type { ReactNode } from 'react';
 import { PickersTrue, TableEdge } from '@srleagues/ui';
 import {
-  accountMenuOf,
+  accountMenuAddress,
   currentMenuPage,
   DesignStyle,
   headerSeason,
@@ -14,7 +14,6 @@ import {
   leaguePageMetadata,
   pageWordsAt,
   SignedOutNotice,
-  MyTeamEntry,
   signInHrefFrom,
   SiteFooter,
   SiteHeader,
@@ -28,12 +27,9 @@ import {
 } from '../../features/shell/index.ts';
 import { paragraphsOf } from '../../features/league-texts/index.ts';
 import { isStaffAddress } from '../../features/staff/index.ts';
-import { myTeamsOf } from '../../features/team-pages/index.ts';
 import { isTrackerAddress } from '../../features/tracker/index.ts';
 import { webPorts } from '../../server/container.ts';
 import { crestAddress } from '../../server/logos.ts';
-import { commandContextOf } from '../../server/context.ts';
-import type { LeagueView } from '../../server/league-gate.ts';
 import { seasonsOfLeague } from '../../server/league-seasons.ts';
 import { siteOfThisRequest } from '../../server/league-site.ts';
 import { leagueRobots, siteFactsOfThisRequest } from '../../server/league-search-marks.ts';
@@ -41,28 +37,11 @@ import {
   leagueDeletedAtAddress,
   leagueView,
   leagueViewAndRefusal,
-  signedInEmail,
 } from '../../server/load-league-page.ts';
 import { t } from '../../server/messages.ts';
 import { shownHere } from '../../server/releases.ts';
 import { pathHeader } from '../../server/request-facts-header.ts';
 import './league-site.css';
-
-/** "My team" in the account menu, once the person's teams of the season have been read. */
-async function MyTeamOfPerson({
-  view,
-  email,
-  path,
-  teams,
-}: {
-  readonly view: LeagueView;
-  readonly email: string | null;
-  readonly path: string;
-  readonly teams: Promise<number>;
-}) {
-  const menu = accountMenuOf(view, email, path, await teams);
-  return <MyTeamEntry entry={menu === null ? null : menu.myTeam} />;
-}
 
 /**
  * Every page of one league. Each page refuses the league to those who may not see
@@ -74,10 +53,9 @@ async function MyTeamOfPerson({
  * visitor is on, read from the address as it arrived (the proxy's header). On the menu's
  * pages the header also holds the season picker, so the seasons are read here; the page
  * under it reads the same ones without asking again (league-seasons.ts). The account button
- * (U-8) is the signed-in person's own, drawn for this request only (account-menu.ts); it is
- * on the admin's pages and the scoring page too, which sit under this layout. Here it has
- * "My team" for someone with a team of the season (step 2.168), so their teams are read
- * for a signed-in person only. A page the person has just signed out from says "You are
+ * (U-8) is read after the page (step 2.176, account-slot.tsx): the header holds a visitor's
+ * sign-in link for everyone, and the page's script asks the league's account-menu read
+ * (who is signed in, "My team" for someone with a team of the season, step 2.168). A page the person has just signed out from says "You are
  * signed out." under the header (R-30).
  */
 /**
@@ -158,19 +136,6 @@ export default async function LeagueLayout({
   // "Awards" in the menu while its page exists: the league's awards switch (2.313 fix 1).
   const awardsShown = await ports.awards.awardsShown(league.id);
   const facts = await siteFactsOfThisRequest(league.id);
-  const email = await signedInEmail();
-  // The person's teams are read while the header is drawn, not before it: waiting for them
-  // here, for a signed-in person only, would let the page under the header be drawn first
-  // for them and not for a visitor, and the page's own picker would then be numbered
-  // differently (React's useId), so the page served would differ by who asked.
-  const teams =
-    account === null
-      ? null
-      : myTeamsOf(ports, {
-          leagueId: league.id,
-          accountId: account.accountId,
-          holder: () => ports.accessOf(commandContextOf(view.context)),
-        }).then((mine) => mine.teams.length);
   return (
     <div className="league-site ui-root">
       <DesignStyle design={site.design} />
@@ -182,12 +147,7 @@ export default async function LeagueLayout({
         league={league}
         name={site.name}
         crest={crestAddress(league, await ports.logos.crestOf(league.id))}
-        account={accountMenuOf(view, email, path)}
-        myTeam={
-          teams === null ? undefined : (
-            <MyTeamOfPerson view={view} email={email} path={path} teams={teams} />
-          )
-        }
+        accountAddress={accountMenuAddress(league, path)}
         signInHref={signInHrefFrom(path)}
         current={current}
         season={season}

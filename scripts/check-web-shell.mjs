@@ -301,13 +301,27 @@ const cases = [
     [],
     ['/signin/kept-emails', '/signin/made-up-people'],
   ]),
-  // The account button (U-8): a signed-in person's own, never in a visitor's page.
+  // The account button (U-8): read after the page (step 2.176), so the page holds a
+  // visitor's link for everyone and nobody's address; the read says who is signed in.
   [
     'owner',
     '/north-valley',
     200,
-    ['Signed in as local-owner-token@example.test', 'My games to score', 'Your account'],
     ['Sign in or create an account'],
+    ['Signed in as', 'site-account', 'My games to score', 'local-owner-token'],
+  ],
+  [
+    'owner',
+    `/api/v1/leagues/${northValley}/account-menu?from=%2Fnorth-valley`,
+    200,
+    ['"who":"Signed in as local-owner-token@example.test"', '"adminHref":"/north-valley/admin"'],
+    ['"email"'],
+  ],
+  [
+    'visitor',
+    `/api/v1/leagues/${northValley}/account-menu?from=%2Fnorth-valley`,
+    200,
+    ['{"menu":null}'],
   ],
   [
     'visitor',
@@ -2805,7 +2819,7 @@ async function everyWaySameAsNoLeague(origin) {
     copy: { copy: 'made-up copy' },
   };
   const routes = [
-    ...['scoring', 'my-team', 'staff-numbers'].map((end) => [end, end]),
+    ...['scoring', 'my-team', 'staff-numbers', 'account-menu'].map((end) => [end, end]),
     ...['commands', 'not-started', 'reopen', 'rosters', 'session', 'state', 'format', 'copy']
       .concat(['snapshot'])
       .map((end) => [end, `games/${draftUnscored}/${end}`]),

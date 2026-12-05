@@ -12,23 +12,13 @@ import { standInLeagueSites } from '../../server/stand-in-league-sites.ts';
 import { standInLeagues } from '../../server/stand-in-ports.ts';
 import { DesignStyle } from './design-style.tsx';
 import { SiteFooter } from './site-footer.tsx';
-import type { AccountMenu } from './account-menu.ts';
 import { PastSeasonLine } from './past-season-line.tsx';
 import { SiteHeader } from './site-header.tsx';
 
 const league = { slug: 'north-valley' };
 const signInHref = '/signin?next=%2Fnorth-valley';
-const madeUpAccount: AccountMenu = {
-  initial: 'O',
-  email: 'owner@example.test',
-  accountId: '00000000-0000-4000-8000-0000000000a1',
-  adminHref: '/north-valley/admin',
-  gamesHref: '/north-valley/admin/games',
-  myTeam: null,
-  accountHref: '/account',
-  onScoringPage: false,
-  signOutFields: { next: '/north-valley' },
-};
+const accountAddress =
+  '/api/v1/leagues/01900000-0000-7000-8000-000000000001/account-menu?from=%2Fnorth-valley';
 
 describe('league design', () => {
   it('turns the two starting designs into visibly different variables', () => {
@@ -73,7 +63,12 @@ describe('league design', () => {
 describe('header, menu and footer', () => {
   it('shows the league name first, the menu and sign in for a visitor', () => {
     const html = renderToStaticMarkup(
-      createElement(SiteHeader, { league, name: 'North Valley League', account: null, signInHref }),
+      createElement(SiteHeader, {
+        league,
+        name: 'North Valley League',
+        accountAddress,
+        signInHref,
+      }),
     );
     expect(html.indexOf('North Valley League')).toBeLessThan(html.indexOf(en['nav.schedule']));
     for (const key of [
@@ -86,22 +81,20 @@ describe('header, menu and footer', () => {
       expect(html).toContain(en[key]);
     }
     expect(html).toContain('href="/north-valley/schedule"');
-    const signedIn = renderToStaticMarkup(
-      createElement(SiteHeader, { league, name: 'x', account: madeUpAccount, signInHref }),
-    );
-    expect(signedIn).not.toContain(en['account.signInOrCreate']);
+    // Step 2.176: the header is the same for everyone; the account button comes after it.
+    expect(html).not.toContain('site-account');
   });
 
   it('lists Awards in the menu only while the league’s awards page exists (2.313 fix 1)', () => {
     const off = renderToStaticMarkup(
-      createElement(SiteHeader, { league, name: 'x', account: null, signInHref }),
+      createElement(SiteHeader, { league, name: 'x', accountAddress, signInHref }),
     );
     expect(off).not.toContain('href="/north-valley/awards"');
     const on = renderToStaticMarkup(
       createElement(SiteHeader, {
         league,
         name: 'x',
-        account: null,
+        accountAddress,
         signInHref,
         awardsShown: true,
       }),
@@ -118,7 +111,7 @@ describe('header, menu and footer', () => {
       createElement(SiteHeader, {
         league,
         name: 'North Valley League',
-        account: null,
+        accountAddress,
         signInHref,
         current: 'schedule',
         season: {
@@ -156,7 +149,7 @@ describe('header, menu and footer', () => {
     expect(top.indexOf('class="site-season"')).toBeLessThan(top.indexOf('class="site-sign-in"'));
     expect(html.match(/name="season"/g)).toHaveLength(1);
     const without = renderToStaticMarkup(
-      createElement(SiteHeader, { league, name: 'x', account: null, signInHref }),
+      createElement(SiteHeader, { league, name: 'x', accountAddress, signInHref }),
     );
     expect(without).not.toContain('site-season');
     expect(without).not.toContain('<select');
@@ -179,7 +172,7 @@ describe('header, menu and footer', () => {
 
   it('offers sign in inside the phone menu too, and the menu button has a name', () => {
     const html = renderToStaticMarkup(
-      createElement(SiteHeader, { league, name: 'x', account: null, signInHref }),
+      createElement(SiteHeader, { league, name: 'x', accountAddress, signInHref }),
     );
     const panel = html.slice(html.indexOf('class="site-menu-panel"'), html.indexOf('</details>'));
     expect(panel).toContain(
@@ -347,7 +340,7 @@ describe('header, menu and footer', () => {
       createElement(SiteHeader, {
         league,
         name: 'North Valley League',
-        account: null,
+        accountAddress,
         signInHref,
         season: { action: '/north-valley', value: 'a', options: [], keep: {}, past: null },
       }),
@@ -402,7 +395,7 @@ describe('header, menu and footer', () => {
       createElement(SiteHeader, {
         league,
         name: 'North Valley League',
-        account: madeUpAccount,
+        accountAddress,
         signInHref,
       }),
     );
@@ -548,14 +541,14 @@ describe('right to left (T-188)', () => {
       createElement(SiteHeader, {
         league,
         name: 'دوري الوادي',
-        account: madeUpAccount,
+        accountAddress,
         signInHref,
       }),
     );
     // dir="auto": the browser reads the name's first strong letter, so any script works
     expect(arabic).toMatch(/class="site-name"[^>]*dir="auto"/);
     const english = renderToStaticMarkup(
-      createElement(SiteHeader, { league, name: 'Valley', account: madeUpAccount, signInHref }),
+      createElement(SiteHeader, { league, name: 'Valley', accountAddress, signInHref }),
     );
     expect(english).toMatch(/class="site-name"[^>]*dir="auto"/);
   });

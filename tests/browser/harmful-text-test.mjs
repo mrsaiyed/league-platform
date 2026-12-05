@@ -1470,6 +1470,9 @@ const ANSWERS = {
   // A person's own teams (step 2.168): the coach's carry the attack team's name, a person with
   // no team and a visitor are answered nothing to mark.
   '/api/v1/leagues/[leagueId]/my-team': [null, coach, stranger],
+  // The account button read after a page (step 2.176): the attack asked as the page to come
+  // back to is never taken for one of another site; its answer is JSON data.
+  '/api/v1/leagues/[leagueId]/account-menu': [null, owner, stranger],
   // The email service's callback (step 2.137): from outside, never signed in; the attack
   // posted unsigned is refused (401, or 404 where no signing secret is set) and recorded nowhere.
   '/api/v1/email/status': [null],

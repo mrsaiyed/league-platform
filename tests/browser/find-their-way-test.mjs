@@ -597,9 +597,33 @@ if (browser) {
           );
         }
       }
+      // Step 2.176: the page names nobody; its script asks a private read who is signed in.
+      const signedInHtml = await signedIn.text();
       note(
-        'the signed-in page does hold the account button',
-        (await signedIn.text()).includes('Signed in as owner@example.test'),
+        'the signed-in page holds no trace of the person: the account button comes after it',
+        !signedInHtml.includes('owner@example.test') && !signedInHtml.includes('Signed in as'),
+      );
+      const menuAddress = signedInHtml.match(
+        /\/api\/v1\/leagues\/[0-9a-f-]{36}\/account-menu\?from=[^"\\]+/,
+      )?.[0];
+      const menuRead =
+        menuAddress === undefined
+          ? null
+          : await owner.context.request.get(`${origin}${menuAddress}`);
+      note(
+        'the read after the page says who is signed in, privately',
+        menuRead !== null &&
+          (await menuRead.text()).includes('Signed in as owner@example.test') &&
+          menuRead.headers()['cache-control'] === 'private, no-store',
+        menuAddress ?? 'no account-menu address in the page',
+      );
+      await owner.page.goto(`${origin}/north-valley`);
+      await openMenu(owner.page);
+      note(
+        'the menu still opens with the person a moment after the page',
+        (await owner.page.getByText('Signed in as owner@example.test').first().textContent({
+          timeout: 10_000,
+        })) !== null,
       );
       for (const path of ['/north-valley', '/north-valley/schedule', '/']) {
         const html = await (await visitor.context.request.get(`${origin}${path}`)).text();

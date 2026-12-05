@@ -4,6 +4,7 @@
 // drawn (a tracker address is no admin address), so the tracker carries no admin stylesheet.
 import { cookies } from 'next/headers';
 import {
+  accountMenuAddress,
   RefusalFresh,
   RefusalPage,
   refusalScreenOf,
@@ -14,6 +15,7 @@ import type { LeagueView } from '../server/league-gate.ts';
 import { siteOfThisRequest } from '../server/league-site.ts';
 import {
   leagueViewOfAddress,
+  proxyAnswered403,
   requestPath,
   rolesHere,
   signedInEmail,
@@ -78,6 +80,12 @@ export async function ForbiddenScreen() {
     path,
     roles: email === null ? [] : ((await orNull(rolesHere)) ?? []),
   });
+  // Step 2.176: inside every other page Next.js sends, "You are signed in as …" is read
+  // after the page; only a 403 the proxy answered (the whole answer, never kept) holds it.
+  const whoAfter =
+    view === null || (await proxyAnswered403())
+      ? undefined
+      : accountMenuAddress(view.context.league, path);
   const staff =
     screen.kind === 'staff' && view !== null && isStaffAddress(view.context.league, path)
       ? await orNull(staffViewOfAddress)
@@ -88,7 +96,7 @@ export async function ForbiddenScreen() {
     return (
       <RefusalFresh>
         <StaffFrame view={staff}>
-          <RefusalPage screen={screen} />
+          <RefusalPage screen={screen} whoAfter={whoAfter} />
         </StaffFrame>
       </RefusalFresh>
     );
@@ -96,7 +104,7 @@ export async function ForbiddenScreen() {
   return (
     <RefusalFresh>
       <StandalonePage>
-        <RefusalPage screen={screen} />
+        <RefusalPage screen={screen} whoAfter={whoAfter} />
       </StandalonePage>
     </RefusalFresh>
   );

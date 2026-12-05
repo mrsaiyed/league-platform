@@ -1,5 +1,6 @@
 import { MessagePage } from '@srleagues/ui';
 import { locale, t } from '../../server/messages.ts';
+import { SignedInLine } from './account-slot.tsx';
 import type { RefusalScreen, Saying } from './refusal-screen.ts';
 
 const wayOn = (way: RefusalScreen['action']) => ({
@@ -27,16 +28,31 @@ const sentence = (saying: Saying, email: string | null) =>
  * admin's own for staff at an admin address, SR Leagues' plain one for everyone else.
  * The refusal screen wraps it in RefusalFresh (refusal-fresh.tsx).
  */
-export function RefusalPage({ screen }: { readonly screen: RefusalScreen }) {
+export function RefusalPage({
+  screen,
+  whoAfter,
+}: {
+  readonly screen: RefusalScreen;
+  /**
+   * Step 2.176: the league's account-menu read, when "You are signed in as …" is read after
+   * the page (the screen Next.js draws into every page names no one); left out, the line is
+   * drawn here (a 403 the proxy answered, which no cache keeps; record 108).
+   */
+  readonly whoAfter?: string | undefined;
+}) {
   return (
     <MessagePage
       title={t('access.noAccess.title')}
       action={wayOn(screen.action)}
       also={screen.also.map(wayOn)}
     >
-      {screen.says.map((saying) => (
-        <p key={saying.key}>{sentence(saying, screen.email)}</p>
-      ))}
+      {screen.says.map((saying) =>
+        saying.key === 'access.noAccess.signedInAs' && whoAfter !== undefined ? (
+          <SignedInLine key={saying.key} address={whoAfter} />
+        ) : (
+          <p key={saying.key}>{sentence(saying, screen.email)}</p>
+        ),
+      )}
     </MessagePage>
   );
 }
