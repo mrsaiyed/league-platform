@@ -145,13 +145,9 @@ If it stops part-way, it says whether the league is still there. Removing is one
 
 These are still missing before this is used for a real league with real children's data:
 
-- step 2.115 landed (the start-up check that "Confirm email" is on);
 - a restore of the database, tried once;
-- the release procedure;
+- the release procedure ([releasing and going back](releasing-and-going-back.md)), tried once on the test copy;
 - the removal tried once on the test copy (step 4 of the practice run does it);
-- part 2 of step 2.125, so "who plays" and the contact email can be corrected (publishing is built, step 2.240);
-- step 2.133: until it is built, a league that has been used in any way cannot be deleted by anyone, its owner included;
-- step 2.114: until it is built, a person on a roster cannot be erased;
 - the founder's legal sign-off on holding children's data.
 
 The two steps above are duties about children's data: a family that asks for their child's details, or a school's whole league, to be removed must be able to have that done.

@@ -115,7 +115,7 @@ In **Admin → Messages**:
 
 The founder's direction (November 12): a league should be able to run its conversations here. One chat for the whole league, or one per division, per team, or for any group the admin picks. Each chat is either announcements only, or open for everyone in it to talk.
 
-**N-15 (new, recommended; needs the founder's yes on the order): chats arrive in two steps.**
+**N-15 (decided for you, the order included): chats arrive in two steps.**
 
 Step 1, with accounts and notifications (stage 4): **announcement chats.**
 
@@ -131,7 +131,7 @@ Step 2, after sign-up is open to strangers (after stage 5): **open chats**, wher
 
 Why this order: an open chat competes with WhatsApp, which is free and already on everyone's phone, and it only wins once we have push notifications. An announcement chat does not compete. It is the league's official voice, it follows the rosters by itself, and it works by email from day one.
 
-**N-16 (new, recommended; needs the founder's yes): rules for every chat.**
+**N-16 (decided for you): rules for every chat.**
 
 - Text and links only at first. No pictures or files. Pictures are where the serious risks of a chat feature are, and leaving them out keeps moderation manageable.
 - No private one-to-one messages. Every chat is a group that the league's admins can see.
