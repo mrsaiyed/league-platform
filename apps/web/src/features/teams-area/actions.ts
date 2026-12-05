@@ -8,6 +8,7 @@ import {
   changeRosterEntry,
   createTeam,
   getSeason,
+  listRoster,
   markLeft,
   markTeamLeft,
   putBackOnRoster,
@@ -45,6 +46,7 @@ import {
   done,
   entryAnchor,
   refused,
+  removedWith,
   teamDetailsAnchor,
   teamLogoAnchor,
   teamRosterShownAnchor,
@@ -355,9 +357,16 @@ export async function removeTeamAction(form: FormData): Promise<void> {
     if (fields['confirm'] === undefined) {
       return { answer: refused(removeTeam.commandName, 'not-confirmed'), teamId };
     }
+    // Counted before it goes, so the answer can say how many were on it (step 2.184 part 2).
+    const roster = await listRoster(context, { teamId }, ports.deps);
+    const people = roster.ok
+      ? roster.value.filter((line) => line.leftOn === null).length
+      : undefined;
     const result = await removeTeam(context, { teamId }, ports.deps);
     // Gone, so back to the list; a refusal stays on the team's own page.
-    return result.ok ? { answer: done('removed') } : settle(removeTeam, result, 'removed', teamId);
+    return result.ok
+      ? { answer: removedWith(people) }
+      : settle(removeTeam, result, 'removed', teamId);
   });
 }
 

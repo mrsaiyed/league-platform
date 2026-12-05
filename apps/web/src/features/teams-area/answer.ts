@@ -46,7 +46,13 @@ export type DoneAt = { readonly entry: string; readonly number?: string };
 export type LeavingAt = { readonly entry: string; readonly leftOn: string };
 
 export type Answer =
-  | { readonly kind: 'done'; readonly done: DoneName; readonly at?: DoneAt }
+  | {
+      readonly kind: 'done';
+      readonly done: DoneName;
+      readonly at?: DoneAt;
+      /** How many people were on a removed team's roster (step 2.184 part 2), when it was read. */
+      readonly people?: number;
+    }
   | {
       readonly kind: 'refused';
       readonly command: string;
@@ -65,6 +71,18 @@ export function done(name: DoneName, at?: DoneAt): Answer {
   return at === undefined ? { kind: 'done', done: name } : { kind: 'done', done: name, at };
 }
 
+/**
+ * "Moved to the bin", with how many people were on the team's roster then (step 2.184
+ * part 2): a count only, never a name; left out when the roster could not be read.
+ */
+export function removedWith(people: number | undefined): Answer {
+  return people !== undefined && peopleShape.test(String(people))
+    ? { kind: 'done', done: 'removed', people }
+    : { kind: 'done', done: 'removed' };
+}
+
+/** A count of people the address carries: a whole number, at most four digits. */
+const peopleShape = /^(0|[1-9][0-9]{0,3})$/;
 const uuidShape = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const dateShape = /^\d{4}-\d{2}-\d{2}$/;
 /** A jersey number as the roster takes it (core's roster-fields.ts): 0 to 99, or 00. */
@@ -107,7 +125,13 @@ export function removeRefusalOf(query: Query): string | undefined {
 export function answerQuery(answer: Answer): string {
   if (answer.kind === 'done') {
     const at = answer.at;
-    if (at === undefined || !uuidShape.test(at.entry)) return `?done=${answer.done}`;
+    if (at === undefined || !uuidShape.test(at.entry)) {
+      const people =
+        answer.people !== undefined && peopleShape.test(String(answer.people))
+          ? `&people=${answer.people}`
+          : '';
+      return `?done=${answer.done}${people}`;
+    }
     const entry = at.entry.toLowerCase();
     const number =
       at.number !== undefined && numberShape.test(at.number) ? `&number=${at.number}` : '';
@@ -153,6 +177,14 @@ export function doneAtOf(
       ...(number !== undefined && numberShape.test(number) ? { number } : {}),
     },
   };
+}
+
+/** How many people a removed team's roster held, from the address; undefined when it does not say. */
+export function removedPeopleOf(query: Query): number | undefined {
+  const people = only(query['people']);
+  return only(query['done']) === 'removed' && people !== undefined && peopleShape.test(people)
+    ? Number(people)
+    : undefined;
 }
 
 /** The text of what went well, from the address; undefined when nothing did or the word is not ours. */

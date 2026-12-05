@@ -311,6 +311,12 @@ if (built) {
     // The removal's answer leads to People (step 2.184), where the team's people still are.
     const toPeople = page.locator('main [role=status] a[data-removed-people]');
     note('the removal answer leads to People', (await toPeople.count()) === 1);
+    // It counts the roster the team had (step 2.184 part 2), plural form and all.
+    note(
+      'the removal answer counts the roster',
+      removed.includes(`${wrens.people.length} people were on its roster. See them in People`),
+      removed,
+    );
     await tap(toPeople, /\/admin\/people(\?|#|$)/);
     await tap(
       page.locator('main').getByRole('link', { name: wrens.people[0], exact: true }),

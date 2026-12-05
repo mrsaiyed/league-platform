@@ -9,6 +9,8 @@ import {
   problemKey,
   refused,
   removeRefusalOf,
+  removedPeopleOf,
+  removedWith,
 } from './answer.ts';
 import { answerHolds, answerQueryOf, teamsAnswerSaid, teamsListThing } from './answer-notice.ts';
 
@@ -57,6 +59,23 @@ describe("a Teams answer travels in the server's notice, not the address (T-435)
     expect(doneKey(answerQueryOf(left(removed.said, teamsListThing), teamsListThing))).toBe(
       'adminTeams.done.removed',
     );
+  });
+
+  it("counts a removed team's roster, a number only, and says nothing when it was not read", () => {
+    const back = (people: number | undefined) =>
+      answerQueryOf(
+        left(teamsAnswerSaid(removedWith(people)).said, teamsListThing),
+        teamsListThing,
+      );
+    expect(teamsAnswerSaid(removedWith(2)).said).toBe('?done=removed&people=2');
+    expect(removedPeopleOf(back(2))).toBe(2);
+    expect(removedPeopleOf(back(0))).toBe(0);
+    expect(doneKey(back(2))).toBe('adminTeams.done.removed');
+    expect(removedPeopleOf(back(undefined))).toBeUndefined();
+    expect(teamsAnswerSaid(removedWith(1.5)).said).toBe('?done=removed');
+    expect(teamsAnswerSaid(removedWith(-1)).said).toBe('?done=removed');
+    expect(removedPeopleOf({ done: 'removed', people: '2x' })).toBeUndefined();
+    expect(removedPeopleOf({ done: 'updated', people: '2' })).toBeUndefined();
   });
 
   it('says nothing to another page, another screen, or a notice it did not leave', () => {
