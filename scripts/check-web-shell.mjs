@@ -1329,7 +1329,16 @@ const cases = [
     200,
     ['/north-valley/admin/settings/hand-over'],
   ],
-  ['admin', '/quiet-pines/admin/settings/hand-over', 403, [noAccess], ['Offer the league']],
+  // Review of step 2.176 part 2: a page's own refusal (the proxy let an admin through; only
+  // the owner may hand over) still names the person and their roles: an admin address is
+  // never kept, so its refusal is drawn for whoever asked, not a visitor's "Sign in".
+  [
+    'admin',
+    '/quiet-pines/admin/settings/hand-over',
+    403,
+    [noAccess, 'You are signed in as local-admin-token@example.test.'],
+    ['Offer the league'],
+  ],
   // League settings → Set-up (step 2.269, S-227): the stand-in's leagues are set up, so the
   // owner is told so and offered nothing, on the page and on the admin home; whoever may not
   // change the league's settings is refused it.

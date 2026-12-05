@@ -12,6 +12,7 @@ import {
 } from '../features/shell/index.ts';
 import { isStaffAddress, StaffFrame } from '../features/staff/index.ts';
 import type { LeagueView } from '../server/league-gate.ts';
+import { publicPageOf } from '../server/refusal-status.ts';
 import { siteOfThisRequest } from '../server/league-site.ts';
 import {
   leagueViewOfAddress,
@@ -69,20 +70,19 @@ async function nameOf(view: LeagueView | null): Promise<string | null> {
  * features/shell/refusal-fresh.tsx). Staff are told their own roles in this league.
  */
 export async function ForbiddenScreen() {
-  // Step 2.176 part 2 (T-995): the copy Next.js draws into every page names no one and reads
-  // no session, so a page's HTML is the same for everyone. Only a whole page the proxy
-  // answered 403 (record 108: never kept) is drawn for the person who asked.
-  if (!(await proxyAnswered403())) {
+  // Step 2.176 part 2 (T-995): the copy Next.js draws into every public league page names no
+  // one and reads no session, so that page's HTML is the same for everyone. A whole page the
+  // proxy answered 403 (record 108: never kept) is drawn for the person who asked, and so is
+  // every other address (the admin's, "my", the tracker, the account's), which is never
+  // kept: there a page refuses by its own rule too (only the owner may hand the league over,
+  // say), which the proxy does not answer 403, and the person is still told who they are.
+  const path = await requestPath();
+  if (publicPageOf(path) !== null && !(await proxyAnswered403())) {
     return (
       <RefusalAfter>
         <StandalonePage>
           <RefusalPage
-            screen={refusalScreenOf({
-              email: null,
-              view: null,
-              leagueName: null,
-              path: await requestPath(),
-            })}
+            screen={refusalScreenOf({ email: null, view: null, leagueName: null, path })}
           />
         </StandalonePage>
       </RefusalAfter>
@@ -90,7 +90,6 @@ export async function ForbiddenScreen() {
   }
   await cookies();
   const email = await signedInEmail();
-  const path = await requestPath();
   const view = email === null ? null : await orNull(leagueViewOfAddress);
   const screen = refusalScreenOf({
     email,
