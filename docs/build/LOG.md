@@ -4,6 +4,8 @@ Moved out of `STATUS.md` on 2026-11-22 so that the status stays short (USAGE.md,
 
 ## Entries
 
+- 2026-12-05 23:42 UTC — Step 2.326 landed: a publish skips a draft move whose game was since postponed, called off or played (T-999); the fixture import flags home-and-away-swapped repeats and lets the admin leave flagged rows out (T-1000); binning a venue with games was already refused (test added); S-351 and S-352 decided for you.
+
 - 2026-12-05 23:22 UTC — Step 2.328 landed: Profile counts the games a time-zone change moves; Asia/Kolkata kept as chosen (T-1011); a staff release reads Published by SR Leagues staff (S-360 and S-361 decided for you).
 
 - 2026-12-05 23:15 UTC — Step 2.81 part 3 landed: Undo and player tiles named by their shown words (T-998); the axe kit waits for fades and reports every element; six scoring-screen button kinds left.
