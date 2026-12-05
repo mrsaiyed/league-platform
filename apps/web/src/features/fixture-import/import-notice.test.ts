@@ -30,6 +30,13 @@ describe('the fixture import answer (T-434)', () => {
       key: 'admin.import.error.draft-changed',
       problem: true,
     });
+    // Step 2.326: a refused leave-out says its own words, not "That did not work".
+    for (const code of ['all-left-out', 'left-out-not-named'] as const) {
+      expect(importNotice(left(importSaid({ ok: false, code }, 'apply')), id), code).toEqual({
+        key: `admin.import.error.${code}`,
+        problem: true,
+      });
+    }
     expect(importNotice(left('problem.<script>'), id)).toEqual({
       key: 'admin.import.error.unknown',
       problem: true,

@@ -46,6 +46,9 @@ const problemKeys: readonly TextKey[] = [
   'admin.import.error.team-left',
   'admin.import.error.venues-changed',
   'admin.import.error.change-refused',
+  // Rows left out of a fixtures file (step 2.326, T-1000).
+  'admin.import.error.all-left-out',
+  'admin.import.error.left-out-not-named',
   // A people-and-teams file (step 2.75).
   'admin.import.error.ages-unconfirmed',
   'admin.import.error.birth-date-in-future',

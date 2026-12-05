@@ -75,6 +75,8 @@ export const enAdminImport = {
     'This league is archived, so nothing here can be changed until it is un-archived.',
   'admin.import.error.league-suspended':
     'This league has been taken down, so nothing here can be changed.',
+  'admin.import.error.left-out-not-named':
+    'Only a row named above as already in the schedule or a likely repeat can be left out. Nothing was added. Look at the rows again and try once more.',
   'admin.import.error.no-account': 'Sign in again to import games.',
   'admin.import.error.no-file': 'Choose a spreadsheet file to upload first.',
   'admin.import.error.no-season':

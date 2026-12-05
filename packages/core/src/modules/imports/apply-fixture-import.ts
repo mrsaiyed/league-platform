@@ -28,6 +28,7 @@ import {
 } from './import-documents.ts';
 import { importRounds, roundKey, roundLabel } from './import-rounds.ts';
 import { mayImportInto } from './policy.ts';
+import { alreadyScheduledRows, likelyRepeatRows } from './repeat-rows.ts';
 import type { ImportsTx } from './ports.ts';
 
 /** At most as many rows as a fixtures file may have games. */
@@ -48,7 +49,12 @@ export type ApplyFixtureImportError =
         | 'teams-changed'
         | 'venues-changed'
         /** Every row of the file was left out (step 2.326): there is nothing to add. */
-        | 'all-left-out';
+        | 'all-left-out'
+        /**
+         * A row left out that the preview did not name as already scheduled or a likely
+         * repeat (T-1000): only a named row may be left out.
+         */
+        | 'left-out-not-named';
     }
   /** A row names a team that has left the league since (S-87): no new game for it. */
   | { readonly code: 'team-left'; readonly teamIds: readonly string[] }
@@ -71,7 +77,8 @@ export const applyFixtureImport = defineCommand({
     version: z.number().int().positive(),
     /**
      * The file's rows the admin leaves out (step 2.326, S-351): a game the preview named as
-     * already in the schedule or a likely repeat. Every other row is added.
+     * already in the schedule or a likely repeat. Every other row is added; a row not named
+     * so on the schedule as it is now is refused (T-1000).
      */
     leaveOut: z.array(z.number().int().positive()).max(maxLeftOut).optional(),
   }),
@@ -94,9 +101,6 @@ export const applyFixtureImport = defineCommand({
     if (read === undefined) return fail({ code: 'report-unreadable' });
     const leftOut = new Set(input.leaveOut ?? []);
     const report = { ...read, fixtures: read.fixtures.filter((f) => !leftOut.has(f.rowNumber)) };
-    if (report.fixtures.length === 0 && read.fixtures.length > 0) {
-      return fail({ code: 'all-left-out' });
-    }
     const seasonId = found.seasonId;
     const store = tx.scheduling;
     if ((await store.findSeason(seasonId)) === undefined) return fail({ code: 'season-not-found' });
@@ -138,6 +142,14 @@ export const applyFixtureImport = defineCommand({
     // The draft so far is replayed on the published schedule; each game must fit on it.
     const published = await store.loadSchedule(seasonId);
     let state = applyDraft(published, document.changes, []).state;
+    const named = new Set([
+      ...alreadyScheduledRows(state, read.fixtures),
+      ...likelyRepeatRows(state, read.fixtures),
+    ]);
+    if ([...leftOut].some((row) => !named.has(row))) return fail({ code: 'left-out-not-named' });
+    if (report.fixtures.length === 0 && read.fixtures.length > 0) {
+      return fail({ code: 'all-left-out' });
+    }
     const added: DraftChange[] = [];
     const gameIds: string[] = [];
     const scores: CreatedFixtures['scores'] = [];

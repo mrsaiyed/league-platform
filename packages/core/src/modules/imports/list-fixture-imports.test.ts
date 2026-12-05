@@ -226,4 +226,44 @@ describe('an import that keeps its promises (step 2.166)', () => {
       ),
     ).toMatchObject({ ok: true, value: { gamesAdded: 1 } });
   });
+
+  it('refuses leaving out a row the preview did not name, and adds nothing (T-1000)', async () => {
+    const world = memoryImports();
+    const first = await uploaded(world, weeksCsv);
+    await applyFixtureImport(
+      world.as(ownerId),
+      { importId: first.id, version: first.version },
+      world.deps,
+    );
+    // Row 2 is a likely repeat, row 3 a new game nobody named.
+    const again = await uploaded(
+      world,
+      [
+        'Date,Time,Home,Away',
+        '2027-01-02,20:00,Team 2,Team 1',
+        '2027-01-16,18:00,Team 1,Team 3',
+      ].join('\n'),
+    );
+    expect(again.likelyRepeats).toEqual([2]);
+    expect(again.alreadyScheduled).toEqual([]);
+    const changesBefore = JSON.stringify(world.db.state.draft);
+    for (const leaveOut of [[3], [2, 3], [99]]) {
+      expect(
+        await applyFixtureImport(
+          world.as(ownerId),
+          { importId: again.id, version: again.version, leaveOut },
+          world.deps,
+        ),
+        `leaveOut ${leaveOut.join(',')}`,
+      ).toEqual({ ok: false, error: { code: 'left-out-not-named' } });
+    }
+    expect(JSON.stringify(world.db.state.draft)).toBe(changesBefore);
+    expect(
+      await applyFixtureImport(
+        world.as(ownerId),
+        { importId: again.id, version: again.version, leaveOut: [2] },
+        world.deps,
+      ),
+    ).toMatchObject({ ok: true, value: { gamesAdded: 1 } });
+  });
 });
