@@ -14,6 +14,7 @@ import {
   leaguePageMetadata,
   pageWordsAt,
   SignedOutNotice,
+  signedOutWords,
   signInHrefFrom,
   SiteFooter,
   SiteHeader,
@@ -131,7 +132,6 @@ export default async function LeagueLayout({
   const statsKept = shownSeasonKeepsStats(path, seasons);
   // The league's own pages it has written (step 2.285): only those are in the menu.
   const ownPages = ownTextPages.filter((page) => paragraphsOf(site.texts?.[page]).length > 0);
-  const account = view.context.account;
   const ports = await webPorts();
   // "Awards" in the menu while its page exists: the league's awards switch (2.313 fix 1).
   const awardsShown = await ports.awards.awardsShown(league.id);
@@ -157,7 +157,10 @@ export default async function LeagueLayout({
       />
       <PastSeasonLine season={season} />
       <MenuCloser />
-      <SignedOutNotice path={path} signedIn={account !== null} />
+      <SignedOutNotice
+        words={signedOutWords(path)}
+        accountAddress={accountMenuAddress(league, path)}
+      />
       <LeagueNotice status={view.context.league.status} />
       <div className="site-body" id="content">
         {/* A page's own "not found" the proxy answered 404 (a missing game, part 2, T-988):

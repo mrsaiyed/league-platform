@@ -43,6 +43,7 @@ export { DocumentShown, RefusalFresh } from './refusal-fresh.tsx';
 export { RefusalPage } from './refusal-page.tsx';
 export { refusalScreenOf, type RefusalScreen } from './refusal-screen.ts';
 export { SignedOutNotice } from './signed-out-notice.tsx';
+export { signedOutWords } from './signed-out-words.ts';
 export { SiteFooter } from './site-footer.tsx';
 export { AccountButton, MyTeamEntry, SignOutFields, SiteHeader } from './site-header.tsx';
 export { accountMenuAddress, accountMenuParts } from './account-menu-address.ts';
