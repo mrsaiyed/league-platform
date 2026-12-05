@@ -77,9 +77,9 @@ with a note.
 | Shortcut                                                                                                                                                                        | Where                                     | Ends it     |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- | ----------- |
 | A person on both teams' rosters gets one line in a game (the table allows one line per person per game), so one did-not-play line and one grid row (2.30, 2.64).                | `player_game_stats_once` (migration 0010) | No step yet |
-| The put-back offer never expires on a box score corrected on purpose; the 4 MB and 16 KB sheet limits are not tested to refuse (2.229).                                         | box score sheet                           | No step yet |
-| The grid's 2-point column is headed with the raw key "fg2"; nothing warns before a grid save that changes a final game's winner (2.247).                                        | box score grid                            | No step yet |
-| In a read-only league a tracked game has no way to its grid, and a called-off game gets an empty panel (2.253 review).                                                          | `box-score-page.tsx`                      | No step yet |
+| The put-back offer never expires on a box score corrected on purpose; the 4 MB and 16 KB sheet limits are not tested to refuse (2.229).                                         | box score sheet                           | 2.327       |
+| The grid's 2-point column is headed with the raw key "fg2"; nothing warns before a grid save that changes a final game's winner (2.247).                                        | box score grid                            | 2.327       |
+| In a read-only league a tracked game has no way to its grid, and a called-off game gets an empty panel (2.253 review).                                                          | `box-score-page.tsx`                      | 2.327       |
 | Correcting a game in the grid, a box-score game corrected, a mercy-rule game with the clock switched and a game copy uploaded from another browser have no part-B browser walk. | browser tests                             | 2.81        |
 
 ## 5. Schedule, teams, people and imports
@@ -88,9 +88,9 @@ with a note.
 | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ | ----------- |
 | Generating a schedule has no browser walk; the generator job is tested only through its command, not on the real stores (2.74).                            | schedule generator | 2.81        |
 | A people import undone and a team removed and restored have no part-B browser walk; the people import on the database has no end-to-end run (2.75, 2.296). | imports, bin       | 2.81        |
-| A home-and-away-swapped game is not counted as already scheduled (2.166).                                                                                  | fixture import     | No step yet |
-| A venue going to the bin is held by nothing while its courts have games (by reading, 2.230).                                                               | `remove-venue.ts`  | No step yet |
-| The next publish can silently undo a postponement of a ticked game (2.237 review, by reading).                                                             | schedule publish   | No step yet |
+| A home-and-away-swapped game is not counted as already scheduled (2.166).                                                                                  | fixture import     | 2.326       |
+| A venue going to the bin is held by nothing while its courts have games (by reading, 2.230).                                                               | `remove-venue.ts`  | 2.326       |
+| The next publish can silently undo a postponement of a ticked game (2.237 review, by reading).                                                             | schedule publish   | 2.326       |
 | Two tabs used at the same moment can show one tab the other's answer in the bin (2.155 part 5).                                                            | bin notices        | No step yet |
 | The admin's home reads up to 100 full people rows to count walk-ups (2.129 part 2).                                                                        | admin home         | No step yet |
 
