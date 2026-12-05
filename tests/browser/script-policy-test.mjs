@@ -77,6 +77,15 @@ const pages = [
   // Step 2.235: Edit site's preview (its own style block) and the teams' logos.
   [owner, '/north-valley/admin/site'],
   [owner, '/north-valley/admin/teams'],
+  // The review of step 2.235: pages the walk did not open under default-src 'self' (sponsors'
+  // logos, the schedule import and its template, the export, people, a person's own page).
+  [null, '/north-valley/sponsors'],
+  [null, '/north-valley/about'],
+  [owner, '/north-valley/my'],
+  [owner, '/north-valley/admin/schedule/import'],
+  [owner, '/north-valley/admin/settings/export'],
+  [owner, '/north-valley/admin/people'],
+  [owner, '/north-valley/admin/games/scorekeepers'],
   [keeper, `/north-valley/score/${liveGame}`],
 ];
 
