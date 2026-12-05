@@ -425,6 +425,12 @@ export async function BoxScorePage({
           )}
         </div>
       )}
+      {calledOff && readOnly ? (
+        // The sub line names the league's state there, so the game's own is said here (2.327).
+        <p className="staff-panel" data-no-box-score={game.status}>
+          {t(`admin.boxScore.locked.${game.status}`)}
+        </p>
+      ) : null}
       {calledOffPanel !== null ? (
         // Its own page puts it back too (step 2.158, S-51, S-75), so a game called off
         // outside this week's list is never stuck: a cancelled one to what it was, a

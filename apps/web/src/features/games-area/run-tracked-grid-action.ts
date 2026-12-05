@@ -16,6 +16,9 @@ import {
   readTrackedGrid,
   trackedGridColumns,
   trackedGridField,
+  winnerChangeOf,
+  winnerChangeToken,
+  type GridScore,
   type TrackedGridCount,
 } from './tracked-grid.ts';
 
@@ -26,6 +29,13 @@ export type TrackedGridResult =
       /** A key's last part under `admin.boxScore.tracked.refused.` (trackedGridProblemKey). */
       readonly code: string;
       readonly wrong?: readonly string[];
+      /** `winner-changes`: the result now and the one this save gives (S-354). */
+      readonly change?: {
+        readonly before: GridScore;
+        readonly after: GridScore;
+        readonly homeTeamId: string;
+        readonly awayTeamId: string;
+      };
     };
 
 const sequenceOf = (text: string | undefined): number | undefined =>
@@ -58,6 +68,21 @@ export async function runTrackedGridAction(
       code: typed.code === 'invalid-input' ? 'cell' : typed.code,
       wrong: typed.wrong,
     };
+  }
+  // A save that changes who won asks first, naming both results; "Save it anyway" sends
+  // back the token of that very change (step 2.327, S-354).
+  const { game } = sheet.value;
+  const change =
+    game.homeScore === null || game.awayScore === null
+      ? undefined
+      : winnerChangeOf(
+          { homeTeamId: game.homeTeamId, homeScore: game.homeScore, awayScore: game.awayScore },
+          read.value,
+          typed.lines,
+        );
+  if (change !== undefined && fields['winnerChange'] !== winnerChangeToken(change)) {
+    const teams = { homeTeamId: game.homeTeamId, awayTeamId: game.awayTeamId };
+    return { ok: false, code: 'winner-changes', change: { ...change, ...teams } };
   }
   const saved = await correctTrackedBoxScore(
     context,

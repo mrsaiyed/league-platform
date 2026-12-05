@@ -146,3 +146,40 @@ export function playSentences(marks: readonly string[]): readonly {
       : [];
   });
 }
+
+export type GridScore = { readonly home: number; readonly away: number };
+
+const pointsOf = (counts: { readonly fg1: number; readonly fg2: number; readonly fg3: number }) =>
+  counts.fg1 + 2 * counts.fg2 + 3 * counts.fg3;
+
+const winnerOf = (score: GridScore) => Math.sign(score.home - score.away);
+
+/**
+ * A save that changes who won the reopened game (step 2.327, S-354): the score as the game
+ * stands now and the score the typed baskets give, when the winner (or a tie) differs; else
+ * undefined. The game's own score is the start, so points the lines do not hold still count.
+ */
+export function winnerChangeOf(
+  game: { readonly homeTeamId: string; readonly homeScore: number; readonly awayScore: number },
+  read: Pick<TrackedBoxScore, 'lines'>,
+  wanted: readonly WantedLine[],
+): { readonly before: GridScore; readonly after: GridScore } | undefined {
+  const before = { home: game.homeScore, away: game.awayScore };
+  const after = { ...before };
+  for (const line of wanted) {
+    const row = read.lines.find((r) => r.personId === line.personId);
+    if (row === undefined) continue;
+    const typed = { fg1: line.fg1 ?? row.fg1, fg2: line.fg2 ?? row.fg2, fg3: line.fg3 ?? row.fg3 };
+    const side = row.teamId === game.homeTeamId ? 'home' : 'away';
+    after[side] += pointsOf(typed) - pointsOf(row);
+  }
+  return winnerOf(before) === winnerOf(after) ? undefined : { before, after };
+}
+
+/** What "Save it anyway" sends back: the very change it was asked about, and no other. */
+export function winnerChangeToken(change: {
+  readonly before: GridScore;
+  readonly after: GridScore;
+}): string {
+  return [change.before.home, change.before.away, change.after.home, change.after.away].join('-');
+}
