@@ -80,7 +80,7 @@ export async function ScorekeepersPage({
     listed.ok ? listed.value.games.map((g) => g.gameId) : [],
   );
   const times: LeagueTimes = { locale, timeZone: clock.timeZone };
-  const notice = takeNotice(context, 'scorekeepers');
+  const notice = await takeNotice(context, 'scorekeepers');
   const hidden = (more: Readonly<Record<string, string>>) => ({
     league: addressee.slug,
     seasonSlug: asked ?? '',

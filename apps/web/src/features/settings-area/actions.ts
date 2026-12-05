@@ -117,7 +117,7 @@ export async function saveSettingAction(_state: FormState, form: FormData): Prom
   const notice = { screen: 'settings', thing: key, said: result.said } as const;
   const at = sectionAddress(view.context.league, sectionOf(key));
   // Back to the section, scripts on or off (T-822, S-242): its row says "Saved" once.
-  return answerSavedAt(context, notice, `${at}#${settingPlace(key)}`);
+  return await answerSavedAt(context, notice, `${at}#${settingPlace(key)}`);
 }
 
 /**
@@ -197,12 +197,12 @@ async function answerProfileForm(
     // A new short name is a new address: the browser goes there, scripts on or off.
     const league = { ...view.context.league, slug: result.slug };
     const at = sectionAddress(league, 'league');
-    return answerSavedAt(context, notice, `${at}#${profilePlace}`);
+    return await answerSavedAt(context, notice, `${at}#${profilePlace}`);
   }
   const at = sectionAddress(view.context.league, 'league');
   const place = formName === 'words' ? wordsPlace : formName === 'site' ? sitePlace : profilePlace;
   // Back to the section, scripts on or off (T-822, S-242): its row says "Saved" once.
-  return answerSavedAt(context, notice, `${at}#${place}`);
+  return await answerSavedAt(context, notice, `${at}#${place}`);
 }
 
 /** The name the league shows (setLeagueName). */

@@ -78,7 +78,7 @@ export async function PersonPage({
   if (!read.ok) return notFound();
   const person = read.person;
   const holder = noticeHolderOf(context);
-  const taken = holder === undefined ? undefined : savedNoticesHere().take(holder, 'person');
+  const taken = holder === undefined ? undefined : await savedNoticesHere().take(holder, 'person');
   // S-109: a save that recorded the adult league's first child says so as well.
   const firstChild = taken?.said.endsWith('.firstChild') === true && taken.thing === person.id;
   const notice =

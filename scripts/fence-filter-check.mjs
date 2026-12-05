@@ -204,6 +204,10 @@ const excused = new Map([
     "the clash check after the insert: its insert's id is checked first as worked out from the scope's league (T-921), so no other league's row can clash; and the fence hides one",
   ],
   [
+    'claim-form-answer.ts#1',
+    "the read after its insert: the insert writes the scope's league id and is keyed by (league_id, kind, holder), so the row it found taken is the scope's league's; and the fence hides another's (step 2.251)",
+  ],
+  [
     'insert-sponsor.ts#1',
     "the sort over the sponsor's own season: its insert writes the scope's league id and sponsors_season refuses a season of another league (step 2.283)",
   ],
@@ -307,6 +311,7 @@ const excused = new Map([
     'insert-scoring-session.ts',
     'insert-season.ts',
     'insert-site-release.ts',
+    'leave-form-notice.ts',
     'insert-source-transfer-record.ts',
     'insert-standings-adjustment.ts',
     'insert-standings-coin-flip.ts',
@@ -439,7 +444,7 @@ const excused = new Map([
 // update: 148. Step 2.282 added insert-award-type's and insert-award's clash checks (T-921):
 // 150. Step 2.282 fix 2 excused list-season-awards' two roster-place filters (each the
 // other's twin through the join): 152. Step 2.289 added count-leagues-started-today.ts (0052,
-// T-923): 153. Step 2.283 excused its sponsor inserts: 156. Step 2.284 added
+// T-923): 153. Step 2.283 excused its sponsor inserts: 156. Step 2.251 excused its form answers' upsert and the read after its claim's insert. Step 2.284 added
 // insert-old-site-plays.ts (a plain insert; old_site_plays_game refuses another league's
 // game, T-936): 157. Step 2.288 added insert-source-transfer-record.ts (a plain insert of
 // the scope's own league id, T-941): 158. Step 2.302 excused seven (the playoff stage's reads
@@ -450,7 +455,7 @@ const excused = new Map([
 // only through given-award-select.ts, whose filter is caught): 171 after the merge. Step
 // 2.323 added put-sponsor-logo.ts (an insert as put-logo.ts; its delete goes through
 // remove-sponsor-logo.ts, whose filter is caught): 172.
-const mostExcused = 172;
+const mostExcused = 174;
 
 /** Whole-file excuses: each file name with the one reason. */
 function wholeFiles(reason, ...files) {
@@ -498,6 +503,7 @@ const reviewedFiles = new Map(
     ['move-games-to-stage.ts', 3, '#2:8dccb6a3 #3:edf4eadd'],
     ['insert-award-type.ts', 1, '#1:7e157198'],
     ['insert-award.ts', 1, '#1:181a1de5'],
+    ['claim-form-answer.ts', 1, '#1:877f81ae'],
     ['insert-sponsor.ts', 1, '#1:7195bd28'],
     ['insert-transferred-sponsor.ts', 1, '#1:821b705e'],
     ['insert-roster-entry.ts', 1, '#1:d7152751'],

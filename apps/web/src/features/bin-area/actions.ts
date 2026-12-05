@@ -158,7 +158,7 @@ export async function bringBackAction(form: FormData): Promise<void> {
   if (outcome.said === '') return redirect(bin);
   const holder = noticeHolderOf(context);
   if (holder !== undefined) {
-    savedNoticesHere().leave(holder, {
+    await savedNoticesHere().leave(holder, {
       screen: 'bin',
       thing: id,
       said: outcome.said,

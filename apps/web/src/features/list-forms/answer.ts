@@ -49,7 +49,7 @@ export async function answerSaved(
   to: string,
 ): Promise<FormState> {
   const holder = noticeHolderOf(context);
-  if (holder !== undefined) savedNoticesHere().leave(holder, notice);
+  if (holder !== undefined) await savedNoticesHere().leave(holder, notice);
   // Next.js's own header on a post its scripts send; a form sent by the browser has none.
   if ((await headers()).has('next-action')) {
     refresh();
@@ -63,9 +63,13 @@ export async function answerSaved(
  * thing just made has a page of its own, and its "Saved" is said there, at the top, beside
  * its name. As answerSaved, nothing of it rides in the address; a reload says nothing old.
  */
-export function answerSavedAt(context: CommandContext, notice: SavedNotice, to: string): never {
+export async function answerSavedAt(
+  context: CommandContext,
+  notice: SavedNotice,
+  to: string,
+): Promise<never> {
   const holder = noticeHolderOf(context);
-  if (holder !== undefined) savedNoticesHere().leave(holder, notice);
+  if (holder !== undefined) await savedNoticesHere().leave(holder, notice);
   return redirect(to);
 }
 
@@ -73,7 +77,7 @@ export function answerSavedAt(context: CommandContext, notice: SavedNotice, to: 
  * The notice left for this person on this screen, taken: a reload says nothing old. Given
  * `place`, only the notice said there (saved-notice.ts): another's waits for its own page.
  */
-export function takeNotice(context: CommandContext, screen: NoticeScreen, place?: string) {
+export async function takeNotice(context: CommandContext, screen: NoticeScreen, place?: string) {
   const holder = noticeHolderOf(context);
-  return holder === undefined ? undefined : savedNoticesHere().take(holder, screen, place);
+  return holder === undefined ? undefined : await savedNoticesHere().take(holder, screen, place);
 }

@@ -109,7 +109,11 @@ export async function runTeamsAction(
   });
   const holder = noticeHolderOf(context);
   if (holder !== undefined) {
-    savedNoticesHere().leave(holder, { screen: 'teams', thing: teamId ?? teamsListThing, said });
+    await savedNoticesHere().leave(holder, {
+      screen: 'teams',
+      thing: teamId ?? teamsListThing,
+      said,
+    });
   }
   const asked = await headers();
   // A post from the page's own scripts (Next.js's header) back to the page it came from:

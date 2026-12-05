@@ -106,7 +106,8 @@ export async function TrackedGridPage({
   }
   // What the last save here added, taken once (a reload does not say it again).
   const holder = noticeHolderOf(context);
-  const notice = holder === undefined ? undefined : savedNoticesHere().take(holder, 'tracked-grid');
+  const notice =
+    holder === undefined ? undefined : await savedNoticesHere().take(holder, 'tracked-grid');
   const mine = notice?.thing === game.id ? notice : undefined;
   const playerOf = new Map(sheet.players.map((player) => [player.personId, player]));
   const rowOf = new Map(grid.lines.map((row) => [row.personId, row]));

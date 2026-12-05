@@ -67,7 +67,7 @@ export async function AdminsPage({ league }: { readonly league: string }) {
     you: context.accountId,
   });
   const holder = noticeHolderOf(context);
-  const notice = holder === undefined ? undefined : savedNoticesHere().take(holder, 'admins');
+  const notice = holder === undefined ? undefined : await savedNoticesHere().take(holder, 'admins');
   const page = leagueUrl(here, 'admin-area', { area: 'settings', subpath: ['admins'] });
   const times = { locale, timeZone: clock.timeZone };
   const hidden = (more: Record<string, string> = {}) => ({

@@ -152,6 +152,19 @@ export interface ExportsTable {
   updated_at: ColumnType<Date, Date | string | undefined, Date | string>;
 }
 
+export interface FormAnswersTable {
+  id: Generated<string>;
+  league_id: string;
+  kind: string;
+  holder: string;
+  claim: Generated<string>;
+  body: ColumnType<JsonValue | null, JsonObject | null, JsonObject | null>;
+  expires_at: ColumnType<Date, Date | string, Date | string>;
+  version: Generated<number>;
+  created_at: ColumnType<Date, Date | string | undefined, Date | string>;
+  updated_at: ColumnType<Date, Date | string | undefined, Date | string>;
+}
+
 export interface GameAssignmentsTable {
   id: Generated<string>;
   league_id: string;
@@ -727,6 +740,7 @@ export interface Database {
   divisions: DivisionsTable;
   email_deliveries: EmailDeliveriesTable;
   exports: ExportsTable;
+  form_answers: FormAnswersTable;
   game_assignments: GameAssignmentsTable;
   game_corrections: GameCorrectionsTable;
   game_events: GameEventsTable;

@@ -72,7 +72,7 @@ export async function BinPage({
   // The answer to "Bring it back", taken once (bin-answer.ts, T-426): never from the address.
   const holder = noticeHolderOf(context);
   const answer = binAnswerOf(
-    holder === undefined ? undefined : savedNoticesHere().take(holder, 'bin'),
+    holder === undefined ? undefined : await savedNoticesHere().take(holder, 'bin'),
   );
   const refusedId = answer?.kind === 'refused' ? answer.id : undefined;
   const why = answer?.kind === 'refused' ? answer.why : '';

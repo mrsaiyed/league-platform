@@ -88,8 +88,10 @@ const run = (...args) => execFileSync(process.execPath, [script, ...args], { enc
  * awards_season) and the two files that read only through given-award-select.ts, whose filter
  * its own cases catch (171). Step 2.323 put-sponsor-logo.ts, an insert as put-logo.ts whose
  * delete goes through remove-sponsor-logo.ts, whose filter is caught (172).
+ * Step 2.251 two form-answer queries keyed by the league and the holder together, whose
+ * isolation cases catch a dropped filter (174; reviewed in the step's Opus review).
  */
-const reviewedExcused = 172;
+const reviewedExcused = 174;
 
 /** The audit's confirmed gaps, by name, each with the start of the filter it takes out. */
 const gaps = [

@@ -721,6 +721,30 @@ export async function seededLeague(
      values ($1, $2, ${logoPng}, 16, 16)`,
     [leagueId, sponsorId, `${m}-sponsor-logo`],
   );
+  // A form's one-time answer (0066): a notice left for its owner, as the web app keeps it.
+  await pglite.query(
+    `insert into form_answers (league_id, kind, holder, body, expires_at)
+     values ($1, 'notice', $2, $3::jsonb, now() + interval '1 minute')`,
+    [
+      leagueId,
+      'seed-notice-holder',
+      JSON.stringify({ version: 1, value: { screen: 'teams', thing: teamId, said: 'saved' } }),
+    ],
+  );
+  // And a doubled post's kept answer (0066), under a claim the isolation cases name.
+  await pglite.query(
+    `insert into form_answers (league_id, kind, holder, claim, body, expires_at)
+     values ($1, 'request', 'seed-request', '01900000-0000-4000-8000-000000000251',
+       '{"version": 1, "value": {"said": "saved"}}'::jsonb, now() + interval '10 minutes')`,
+    [leagueId],
+  );
+  // And a notice past its time, which the next save in the league removes (0066).
+  await pglite.query(
+    `insert into form_answers (league_id, kind, holder, body, expires_at)
+     values ($1, 'notice', 'seed-expired', '{"version": 1, "value": {"said": "old"}}'::jsonb,
+       now() - interval '1 minute')`,
+    [leagueId],
+  );
   // Its season's bracket (0063): one slot, its team against the first seed, on its game.
   await pglite.query(
     `insert into bracket_slots (league_id, season_id, round, position, home_kind, home_team_id,

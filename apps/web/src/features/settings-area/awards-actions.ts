@@ -51,7 +51,7 @@ export async function renameAwardAction(_state: FormState, form: FormData): Prom
     return refusedWith(code, fields, code === 'invalid-input' ? ['name'] : [], why);
   }
   const at = sectionAddress(view.context.league, 'league');
-  return answerSavedAt(
+  return await answerSavedAt(
     context,
     { screen: 'awards', thing: input.awardTypeId, said: 'saved' },
     `${at}#${awardsPlace}`,
@@ -83,7 +83,7 @@ export async function clearAwardNoteAction(_state: FormState, form: FormData): P
     return refusedWith(code, fields, [], why);
   }
   const at = sectionAddress(view.context.league, 'league');
-  return answerSavedAt(
+  return await answerSavedAt(
     context,
     { screen: 'awards', thing: input.awardId, said: 'saved' },
     `${at}#${awardsPlace}`,
@@ -128,7 +128,7 @@ async function runAward(
           [settingQuery]: 'awards',
           awardSeason: season,
         });
-  return answerSavedAt(
+  return await answerSavedAt(
     context,
     { screen: 'awards', thing: thing(fields), said: 'saved' },
     `${at}#${awardsPlace}`,

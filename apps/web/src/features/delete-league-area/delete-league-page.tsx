@@ -30,7 +30,7 @@ export async function DeleteLeaguePage({
   const shown = await readDeleteLeague(view.context, (await webPorts()).adminSettings.deps);
   if (shown === undefined || !shown.mayDelete) return forbidden();
   const problem = deleteProblemOf(
-    takeNotice(commandContextOf(view.context), 'delete-league')?.said,
+    (await takeNotice(commandContextOf(view.context), 'delete-league'))?.said,
   );
   const hasPassword = view.context.account?.hasPassword === true;
   return (

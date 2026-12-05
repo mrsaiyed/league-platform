@@ -55,13 +55,13 @@ export async function PeoplePage({
     holder !== undefined && allows(holder, 'people.read_sensitive', leagueScope);
   const noticeHolder = noticeHolderOf(context);
   const notice =
-    noticeHolder === undefined ? undefined : savedNoticesHere().take(noticeHolder, 'people');
+    noticeHolder === undefined ? undefined : await savedNoticesHere().take(noticeHolder, 'people');
   const listUrl = leagueUrl(here, 'admin-area', { area });
   // An address that holds an email (typed in by hand) is sent on to the clean one, which
   // says why under the box; so is a search the action turned away.
   if (ask.emailRefused) {
     if (noticeHolder !== undefined) {
-      savedNoticesHere().leave(noticeHolder, {
+      await savedNoticesHere().leave(noticeHolder, {
         screen: 'people',
         thing: '',
         said: 'email-not-searched',

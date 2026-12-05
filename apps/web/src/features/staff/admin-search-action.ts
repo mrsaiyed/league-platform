@@ -19,7 +19,7 @@ export async function adminSearchAction(form: FormData): Promise<void> {
   // An admin page's season rides as `?season=`, as the season picker sends it.
   const home = season === '' ? admin : `${admin}?${new URLSearchParams({ season }).toString()}`;
   const words = (fields['q'] ?? '').trim().slice(0, searchMaxLength);
-  answerSavedAt(
+  await answerSavedAt(
     commandContextOf(view.context),
     { screen: 'search', thing: '', said: 'searched', name: words },
     home,

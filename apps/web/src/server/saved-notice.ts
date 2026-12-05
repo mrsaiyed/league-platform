@@ -5,12 +5,14 @@
 // ever put back into its own field. The screen takes it as it is drawn and says "Saved"
 // beside that thing; taking it clears it, so a reload shows nothing old.
 //
-// It is kept in this server's memory, not in a cookie or the address: with scripts on,
-// Next.js draws the screen the browser is sent to inside the answer to the post, and that
-// drawing does not see a cookie the post has just set. A notice nobody takes is gone after
-// a minute. This is the named exception to T-9 (T-444): the web app runs as one copy, and
-// before a second is run this store, and same-request.ts's, moves to one both share (step
-// 2.251); only savedNoticesHere's store changes.
+// It is kept on the server, not in a cookie or the address: with scripts on, Next.js draws
+// the screen the browser is sent to inside the answer to the post, and that drawing does
+// not see a cookie the post has just set. A notice nobody takes is gone after a minute.
+// Since step 2.251 (T-986, ending T-444's exception to T-9) it is kept in the database,
+// where every copy of the web app reads it, so a save posted to one copy is said by the
+// page another draws; the made-up stand-in keeps it in its own memory, behind the same
+// SavedNotices.
+import { sharedFormAnswers, type FormAnswerStore } from './form-answer-store.ts';
 
 /** The screens that say "Saved" from a notice. */
 export const noticeScreens = [
@@ -77,25 +79,55 @@ export type SavedNotice = {
   readonly place?: string;
 };
 
+/** Whose notices: one person in one league. `key` names the person and league. */
+export type NoticeHolder = { readonly leagueId: string; readonly key: string };
+
 export type SavedNotices = {
   /** Leaves the notice for this person in this league, in place of any before it. */
-  readonly leave: (holder: string, notice: SavedNotice) => void;
+  readonly leave: (holder: NoticeHolder, notice: SavedNotice) => Promise<void>;
   /**
    * The notice left for this person and screen, taken: it is not there a second time. Given
    * `place`, a notice for another place (its `place`, else its `thing`) is neither given nor
    * taken: it waits for its own page.
    */
-  readonly take: (holder: string, screen: NoticeScreen, place?: string) => SavedNotice | undefined;
+  readonly take: (
+    holder: NoticeHolder,
+    screen: NoticeScreen,
+    place?: string,
+  ) => Promise<SavedNotice | undefined>;
 };
 
 /** Whose notices: one person in one league. Undefined for a visitor, who saves nothing. */
 export function noticeHolderOf(context: {
   readonly leagueId: string;
   readonly accountId: string | null;
-}): string | undefined {
-  return context.accountId === null ? undefined : `${context.accountId}:${context.leagueId}`;
+}): NoticeHolder | undefined {
+  return context.accountId === null
+    ? undefined
+    : { leagueId: context.leagueId, key: `${context.accountId}:${context.leagueId}` };
 }
 
+/** A notice as it is given back: only its own fields, each of its own kind. */
+function noticeOf(found: Readonly<Record<string, unknown>>): SavedNotice | undefined {
+  const { screen, thing, said, about, name, place } = found;
+  if (!(noticeScreens as readonly unknown[]).includes(screen)) return undefined;
+  if (typeof thing !== 'string' || typeof said !== 'string') return undefined;
+  if (about !== undefined && !(Array.isArray(about) && about.every((a) => typeof a === 'string'))) {
+    return undefined;
+  }
+  if (name !== undefined && typeof name !== 'string') return undefined;
+  if (place !== undefined && typeof place !== 'string') return undefined;
+  return {
+    screen: screen as NoticeScreen,
+    thing,
+    said,
+    ...(about === undefined ? {} : { about: about as string[] }),
+    ...(name === undefined ? {} : { name }),
+    ...(place === undefined ? {} : { place }),
+  };
+}
+
+/** The notices in this server's memory: the made-up stand-in's, and the tests'. */
 export function savedNotices(options: {
   /** How long a notice waits to be taken (ms). */
   readonly keepMs: number;
@@ -106,41 +138,57 @@ export function savedNotices(options: {
   const now = options.now ?? Date.now;
   const left = new Map<string, SavedNotice & { readonly at: number }>();
   return {
-    leave: (holder, notice) => {
-      left.delete(holder);
-      for (const [key, entry] of left) {
-        if (entry.at < now() - options.keepMs || left.size >= options.most) left.delete(key);
+    leave: async ({ key }, notice) => {
+      left.delete(key);
+      for (const [held, entry] of left) {
+        if (entry.at < now() - options.keepMs || left.size >= options.most) left.delete(held);
         else break;
       }
-      left.set(holder, { ...notice, at: now() });
+      left.set(key, { ...notice, at: now() });
     },
-    take: (holder, screen, place) => {
-      const found = left.get(holder);
+    take: async ({ key }, screen, place) => {
+      const found = left.get(key);
       if (found === undefined || found.screen !== screen) return undefined;
       if (place !== undefined && (found.place ?? found.thing) !== place) return undefined;
-      left.delete(holder);
+      left.delete(key);
       if (found.at < now() - options.keepMs) return undefined;
-      return {
-        screen: found.screen,
-        thing: found.thing,
-        said: found.said,
-        ...(found.about === undefined ? {} : { about: found.about }),
-        ...(found.name === undefined ? {} : { name: found.name }),
-        ...(found.place === undefined ? {} : { place: found.place }),
-      };
+      return noticeOf(found);
+    },
+  };
+}
+
+/** The notices in the store every copy shares (form-answer-store.ts, step 2.251). */
+export function sharedSavedNotices(store: FormAnswerStore, keepMs: number): SavedNotices {
+  const keepSeconds = Math.ceil(keepMs / 1000);
+  return {
+    leave: (holder, notice) =>
+      store.leaveNotice(holder.leagueId, holder.key, noticeOf(notice), keepSeconds),
+    take: async (holder, screen, place) => {
+      const found = await store.takeNotice(holder.leagueId, holder.key, screen, place);
+      if (typeof found !== 'object' || found === null) return undefined;
+      const notice = noticeOf(found as Record<string, unknown>);
+      // Read again by its own rules: another screen's or place's is never given here.
+      if (notice?.screen !== screen) return undefined;
+      if (place !== undefined && (notice.place ?? notice.thing) !== place) return undefined;
+      return notice;
     },
   };
 }
 
 const key = '__srleaguesSavedNotices';
 type Holder = { [key]?: SavedNotices };
+const keepMs = 60_000;
 
 /**
- * This server's notices. Kept on globalThis, not in this module: Next.js may load a file
- * more than once in one process (container.ts), and the form and the screen must share it.
+ * This server's notices: in the store every copy shares when the app has one (the
+ * database, step 2.251), else in this server's memory (the made-up stand-in). Kept on
+ * globalThis, not in this module: Next.js may load a file more than once in one process
+ * (container.ts), and the form and the screen must share it.
  */
 export function savedNoticesHere(): SavedNotices {
+  const shared = sharedFormAnswers();
+  if (shared !== undefined) return sharedSavedNotices(shared, keepMs);
   const holder = globalThis as Holder;
-  holder[key] ??= savedNotices({ keepMs: 60_000, most: 5000 });
+  holder[key] ??= savedNotices({ keepMs, most: 5000 });
   return holder[key];
 }

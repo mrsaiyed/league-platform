@@ -623,7 +623,7 @@ export async function GamesPage({
   // takes the game to its earlier round), naming it from the game as it is now.
   const noticeHolder = noticeHolderOf(context);
   const notice =
-    noticeHolder === undefined ? undefined : savedNoticesHere().take(noticeHolder, 'games');
+    noticeHolder === undefined ? undefined : await savedNoticesHere().take(noticeHolder, 'games');
   const aboutRow = rowsOf(games.filter((g) => g.id === notice?.thing))[0];
   const offPage =
     notice === undefined || aboutRow !== undefined

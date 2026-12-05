@@ -88,7 +88,7 @@ export async function DivisionsPage({
     listDivisions(context, { seasonId: season.id }, deps),
     ports.adminTeams.teams(context, season.id),
   ]);
-  const notice = takeNotice(context, 'divisions');
+  const notice = await takeNotice(context, 'divisions');
   const page = divisionsAddress(addressee, season.slug);
   const base = {
     league: addressee.slug,

@@ -86,6 +86,7 @@ describe('every table', () => {
         'divisions',
         'email_deliveries',
         'exports',
+        'form_answers',
         'game_assignments',
         'game_corrections',
         'game_events',

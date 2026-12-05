@@ -166,7 +166,8 @@ export async function BoxScorePage({
   // was done: a reopen under the title, where its form was; a saved sheet beside the
   // scores, just above where its save button was, naming the game and its score.
   const holder = noticeHolderOf(context);
-  const notice = holder === undefined ? undefined : savedNoticesHere().take(holder, 'box-score');
+  const notice =
+    holder === undefined ? undefined : await savedNoticesHere().take(holder, 'box-score');
   const mine = notice?.thing === game.id ? notice : undefined;
   const reopened =
     mine?.said === 'reopen'

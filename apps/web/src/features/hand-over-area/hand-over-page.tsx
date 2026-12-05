@@ -52,7 +52,10 @@ export async function HandOverPage({
   const ports = await webPorts();
   const shown = await readHandOver(view.context, ports.adminAccess.ownership);
   if (shown === undefined) return forbidden();
-  const said = saidOf(handOverSaid, takeNotice(commandContextOf(view.context), 'hand-over')?.said);
+  const said = saidOf(
+    handOverSaid,
+    (await takeNotice(commandContextOf(view.context), 'hand-over'))?.said,
+  );
   // An admin told what came of their form (declined, or why nothing changed: a page left
   // open after the offer ended, T-714) sees only that, said in place, with the way back;
   // anyone else who is neither the owner nor named by an open offer is refused the page.

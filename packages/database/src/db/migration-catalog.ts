@@ -37,6 +37,7 @@ export const migrationCatalog: MigrationCatalog = {
     { name: 'public.divisions', kind: 'r', owner: 'postgres', definition: null },
     { name: 'public.email_deliveries', kind: 'r', owner: 'postgres', definition: null },
     { name: 'public.exports', kind: 'r', owner: 'postgres', definition: null },
+    { name: 'public.form_answers', kind: 'r', owner: 'postgres', definition: null },
     { name: 'public.game_assignments', kind: 'r', owner: 'postgres', definition: null },
     { name: 'public.game_corrections', kind: 'r', owner: 'postgres', definition: null },
     { name: 'public.game_events', kind: 'r', owner: 'postgres', definition: null },
@@ -98,6 +99,7 @@ export const migrationCatalog: MigrationCatalog = {
     { table: 'public.divisions', column: 'league_id', place: 2 },
     { table: 'public.email_deliveries', column: 'league_id', place: 2 },
     { table: 'public.exports', column: 'league_id', place: 2 },
+    { table: 'public.form_answers', column: 'league_id', place: 2 },
     { table: 'public.game_assignments', column: 'league_id', place: 2 },
     { table: 'public.game_corrections', column: 'league_id', place: 2 },
     { table: 'public.game_events', column: 'league_id', place: 2 },
@@ -210,6 +212,15 @@ export const migrationCatalog: MigrationCatalog = {
     {
       table: 'public.exports',
       name: 'exports_league_fence',
+      permissive: true,
+      command: 'all',
+      roles: 'public',
+      using: '(league_id = ( SELECT public.current_league_id() AS current_league_id))',
+      check: '(league_id = ( SELECT public.current_league_id() AS current_league_id))',
+    },
+    {
+      table: 'public.form_answers',
+      name: 'form_answers_league_fence',
       permissive: true,
       command: 'all',
       roles: 'public',
@@ -1041,7 +1052,7 @@ export const migrationCatalog: MigrationCatalog = {
     },
     {
       signature: 'public.league_removal_problems(wanted uuid)',
-      body: 'e03545c47cd0140957cf2a5ae9f5343dfbbf41b9da9108feaf41e2836bcbbb05',
+      body: 'd9b8905c16a0d8b070c28c22f095c1186d751338dd760649aaa5342fd4907ce0',
       settings: ['search_path=pg_catalog, pg_temp'],
       owner: 'postgres',
       language: 'plpgsql',
@@ -1050,7 +1061,7 @@ export const migrationCatalog: MigrationCatalog = {
     },
     {
       signature: 'public.league_rows(wanted uuid)',
-      body: 'cfcede0c6f3bd11124df11bca4f5efbd454443ad3777270af36f2797c57be9de',
+      body: '6e45432af58134b3e8c5fa888eec61e189bfcf867a0ecfe417763e5b06e35bad',
       settings: ['search_path=pg_catalog, pg_temp'],
       owner: 'postgres',
       language: 'plpgsql',
@@ -1140,7 +1151,7 @@ export const migrationCatalog: MigrationCatalog = {
     },
     {
       signature: 'public.purge_deleted_league(cutoff timestamp with time zone)',
-      body: '68ae47512122f45af7ae45775436540589133136dadef44f6130bf580fe2aae5',
+      body: '6c1b7c6ed4c595982c8b467ceec05457b5c4e012c801741ff6a876ea6a67ec14',
       settings: ['search_path=pg_catalog, pg_temp'],
       owner: 'postgres',
       language: 'plpgsql',
@@ -1186,7 +1197,7 @@ export const migrationCatalog: MigrationCatalog = {
     {
       signature:
         'public.remove_draft_league(removed_league uuid, typed_slug text, staff_account uuid, shown_version integer, shown_created_at timestamp with time zone, typed_owner_email text)',
-      body: '5671a9c1a07f0a452204af7d7c4310c018fce09ba928e6a2287f4da2b27c1a51',
+      body: '1b85417902d8b7ebe0ab2064b2b4646fc5676aa07d28dd71b9301cefffcd3b2f',
       settings: ['search_path=pg_catalog, pg_temp'],
       owner: 'postgres',
       language: 'plpgsql',
@@ -1407,6 +1418,12 @@ export const migrationCatalog: MigrationCatalog = {
       table: 'public.exports',
       name: 'exports_on_update',
       definition: '8d19c62b5160814fd8c74454d9aa0aebc38c6e8962d3d8bb2574d0dfd8d768e4',
+      enabled: 'O',
+    },
+    {
+      table: 'public.form_answers',
+      name: 'form_answers_on_update',
+      definition: 'b2c86101e0d5428f7a7bc7ccb2426e1c537e52d8ff9bd4b0851617e067e8cce2',
       enabled: 'O',
     },
     {

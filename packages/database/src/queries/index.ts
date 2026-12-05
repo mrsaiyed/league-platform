@@ -377,3 +377,9 @@ export { removeSponsor } from './remove-sponsor.ts';
 export { seasonHoldsDivisions } from './season-holds-divisions.ts';
 export { setSponsorOrder } from './set-sponsor-order.ts';
 export { updateSponsor } from './update-sponsor.ts';
+// A form's one-time answers, shared by every copy of the web app (step 2.251, T-986).
+export { claimFormAnswer, type FormAnswerClaim } from './claim-form-answer.ts';
+export { dropFormAnswer } from './drop-form-answer.ts';
+export { finishFormAnswer } from './finish-form-answer.ts';
+export { leaveFormNotice } from './leave-form-notice.ts';
+export { takeFormNotice } from './take-form-notice.ts';

@@ -68,6 +68,8 @@ import { databasePublicSchedule, type PublicScheduleQueries } from './database-p
 import { databasePublicStats, type PublicStatsQueries } from './database-public-stats.ts';
 import { databaseLogos, type LogosQueries } from './database-logos.ts';
 import { databaseAwards, type AwardsQueries } from './database-awards.ts';
+import { databaseFormAnswers, type FormAnswerQueries } from './database-form-answers.ts';
+import { shareFormAnswers } from './form-answer-store.ts';
 import { databaseSponsors, type SponsorsQueries } from './database-sponsors.ts';
 import { databasePublicTeams, type PublicTeamsQueries } from './database-public-teams.ts';
 import { databaseScheduleAdmin, type ScheduleAdminQueries } from './database-schedule-admin.ts';
@@ -82,41 +84,42 @@ import { answersOnlyHere } from './this-computer.ts';
 export { NotOnTheDatabaseYet } from './not-on-the-database-yet.ts';
 
 /** What these ports use of packages/database. */
-export type DatabaseQueries = Pick<
-  typeof DatabaseModule,
-  | 'withTransaction'
-  | 'commandTransaction'
-  | 'emailDeliveriesStore'
-  | 'exportsStore'
-  | 'findLogoFile'
-  | 'listLogos'
-  | 'findLeagueByShortName'
-  | 'heldDeletedLeague'
-  | 'findCurrentLeague'
-  | 'databaseAnswers'
-  | 'workerHealthFigures'
-  | 'findAccountOfSignIn'
-  | 'createOwnProfile'
-  | 'readOwnName'
-  | 'renameOwnProfile'
-  | 'emailFreeForOwnAccount'
-  | 'ownAccountStore'
-  | 'changeOwnEmail'
-  | 'accountForSignIn'
-  | 'isSignInLinkConflict'
-  | 'isSignInAccountDeleted'
-  | 'isSignInRefusal'
-  | 'listMyLeagues'
-  | 'listPrograms'
-  | 'listProgramsSeenByAccount'
-  | 'accessStore'
-  | 'ownershipStore'
-  | 'onceMoreOnDeadlock'
-  | 'activityLogStore'
-  | 'jobsStore'
-  | 'binStore'
-  | 'nameSearchStore'
-> &
+export type DatabaseQueries = FormAnswerQueries &
+  Pick<
+    typeof DatabaseModule,
+    | 'withTransaction'
+    | 'commandTransaction'
+    | 'emailDeliveriesStore'
+    | 'exportsStore'
+    | 'findLogoFile'
+    | 'listLogos'
+    | 'findLeagueByShortName'
+    | 'heldDeletedLeague'
+    | 'findCurrentLeague'
+    | 'databaseAnswers'
+    | 'workerHealthFigures'
+    | 'findAccountOfSignIn'
+    | 'createOwnProfile'
+    | 'readOwnName'
+    | 'renameOwnProfile'
+    | 'emailFreeForOwnAccount'
+    | 'ownAccountStore'
+    | 'changeOwnEmail'
+    | 'accountForSignIn'
+    | 'isSignInLinkConflict'
+    | 'isSignInAccountDeleted'
+    | 'isSignInRefusal'
+    | 'listMyLeagues'
+    | 'listPrograms'
+    | 'listProgramsSeenByAccount'
+    | 'accessStore'
+    | 'ownershipStore'
+    | 'onceMoreOnDeadlock'
+    | 'activityLogStore'
+    | 'jobsStore'
+    | 'binStore'
+    | 'nameSearchStore'
+  > &
   AdminAccessQueries &
   AdminSettingsQueries &
   AdminTeamsQueries &
@@ -385,6 +388,8 @@ export function databasePorts(options: DatabasePortsOptions): WebPorts {
     now: () => performance.now(),
   };
   const adminTeams = databaseAdminTeams(database, db, options.log, accessOf);
+  // A form's one-time answers, where every copy of the app reads them (step 2.251, T-986).
+  shareFormAnswers(databaseFormAnswers(database, db));
 
   return {
     findLeague: (shortName) =>

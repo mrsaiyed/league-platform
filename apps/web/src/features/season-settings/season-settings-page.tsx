@@ -127,7 +127,7 @@ export async function SeasonSettingsPage({
   // refusal answers in the response to its post (step 2.245), so only "started" comes here.
   const noticeHolder = noticeHolderOf(context);
   const notice =
-    noticeHolder === undefined ? undefined : savedNoticesHere().take(noticeHolder, 'season');
+    noticeHolder === undefined ? undefined : await savedNoticesHere().take(noticeHolder, 'season');
   const answer = seasonAnswerOf(notice, season?.slug);
   // Which panel a refusal belongs to (step 2.130): the current-and-archived panel's, else
   // the visibility panel's.

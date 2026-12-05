@@ -41,7 +41,7 @@ export async function runSettingsAction(
   const answer = await work({ context, ports, fields });
   const holder = noticeHolderOf(context);
   if (holder !== undefined) {
-    savedNoticesHere().leave(holder, {
+    await savedNoticesHere().leave(holder, {
       screen: 'settings',
       thing: leagueStatusThing,
       said: answerQuery(answer),
