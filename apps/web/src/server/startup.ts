@@ -260,6 +260,7 @@ export async function startWebApp(config: Config, deps: StartupDeps): Promise<We
         ? {}
         : { undatedGame: config.LOCAL_UNDATED_GAME }),
       ...(config.LOCAL_WALK_UP === undefined ? {} : { walkUp: config.LOCAL_WALK_UP }),
+      ...(config.LOCAL_LIVE_SERVICE === 'on' ? { liveService: true } : {}),
       ...(config.LOCAL_NOT_SET_UP === undefined ? {} : { notSetUp: config.LOCAL_NOT_SET_UP }),
       ...(config.LOCAL_SCORING_NAMES === undefined
         ? {}

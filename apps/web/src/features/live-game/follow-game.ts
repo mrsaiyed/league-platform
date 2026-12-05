@@ -21,6 +21,9 @@
 // - every 5 seconds, as if the connection were not open, once a snapshot fetched while
 //   it is open shows plays no message brought: the connection says it is open but is
 //   not delivering. This lasts until a message arrives again.
+// While the page is out of sight (a tab in the background), no timed fetch is made, as on
+// the home and schedule pages (step 2.116, T-996); back in sight, the snapshot is fetched at
+// once and the timings above resume. Messages and a gap's fetch still come while hidden.
 // One fetch at a time. A final game is not listened to, but its snapshot is fetched
 // every 30 seconds for 10 minutes after the page first sees it final, so a game the
 // scorekeeper reopens shows; if it does, the page listens again.
@@ -79,6 +82,10 @@ export type FollowGameOptions = {
   readonly finalPollMs?: number;
   /** For how long after the page first sees the game final. Default 10 minutes. */
   readonly finalWatchMs?: number;
+  /** Whether the page is out of sight: then no timed fetch. Default: the page's own state. */
+  readonly hidden?: () => boolean;
+  /** Calls `run` each time the page comes back into sight; returns the way to stop. */
+  readonly onVisible?: (run: () => void) => () => void;
 };
 
 export type FollowedGameHandle = {
@@ -92,6 +99,17 @@ const deviceTimers: FollowTimers = {
   now: () => Date.now(),
 };
 
+const pageHidden = () => typeof document !== 'undefined' && document.visibilityState === 'hidden';
+
+const whenPageVisible = (run: () => void): (() => void) => {
+  if (typeof document === 'undefined') return () => {};
+  const seen = () => {
+    if (!pageHidden()) run();
+  };
+  document.addEventListener('visibilitychange', seen);
+  return () => document.removeEventListener('visibilitychange', seen);
+};
+
 export function followGame(options: FollowGameOptions): FollowedGameHandle {
   const timers = options.timers ?? deviceTimers;
   const pollMs = options.pollMs ?? 5_000;
@@ -101,6 +119,7 @@ export function followGame(options: FollowGameOptions): FollowedGameHandle {
   const quietMs = options.quietMs ?? 30_000;
   const finalPollMs = options.finalPollMs ?? 30_000;
   const finalWatchMs = options.finalWatchMs ?? 600_000;
+  const hidden = options.hidden ?? pageHidden;
 
   let state: ViewerState = applySnapshot(startViewing(options.gameId), options.initial).state;
   let connection: LiveConnection = 'connecting';
@@ -184,7 +203,7 @@ export function followGame(options: FollowGameOptions): FollowedGameHandle {
     listenWhileNotFinal();
     clearTimer();
     const wait = nextWait();
-    if (wait === undefined || fetching) return;
+    if (wait === undefined || fetching || hidden()) return;
     timer = timers.setTimeout(
       () => {
         timerSet = false;
@@ -275,10 +294,15 @@ export function followGame(options: FollowGameOptions): FollowedGameHandle {
   }
 
   plan();
+  // Back in sight: what was not fetched while hidden is fetched now.
+  const stopWatchingSight = (options.onVisible ?? whenPageVisible)(() => {
+    if (!stopped && !fetching && nextWait() !== undefined) void fetchNow();
+  });
 
   return {
     close: () => {
       stopped = true;
+      stopWatchingSight();
       clearTimer();
       subscription?.close();
       subscription = undefined;

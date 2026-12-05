@@ -245,9 +245,20 @@ function ownershipTx(leagueId: string): OwnershipTx {
   };
 }
 
+/**
+ * LOCAL_LIVE_SERVICE=on (step 2.116, T-996): a made-up real service for live updates, on a
+ * name that can never be reached (.test). Only a browser test answers it, in the browser.
+ */
+export const madeUpLiveService = {
+  url: 'https://live-service.example.test',
+  publishableKey: 'sb_publishable_madeUpStandInPublicKey',
+} as const;
+
 export type StandInOptions = {
   /** APP_ENV: the stand-in refuses to be made for anything but local or test. */
   readonly appEnv: string;
+  /** LOCAL_LIVE_SERVICE=on: pages carry madeUpLiveService's mark (step 2.116). */
+  readonly liveService?: boolean;
   /** PUBLIC_BASE_URL: the stand-in refuses any host but this computer's or a test name. */
   readonly publicBaseUrl: string;
   /** Where the access module's T-196 lines go. */
@@ -681,8 +692,9 @@ export function standInPorts(options: StandInOptions): StandInPorts {
       warn: (message, fields) => options.warn?.(message, { kind: fields.reason }),
     }),
     liveFeed: (request) => hub.serve(request),
-    // Pages listen to the local hub above, never a service of their own.
-    liveListening: null,
+    // Pages listen to the local hub above; with LOCAL_LIVE_SERVICE=on they carry a made-up
+    // real service's mark instead, which only a browser test answers (step 2.116, T-996).
+    liveListening: options.liveService === true ? madeUpLiveService : null,
     emailStatus: null,
     madeUpWorld: true,
     // Local work and tests, never the test copy (step 2.205).

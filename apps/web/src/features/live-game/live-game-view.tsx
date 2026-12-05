@@ -3,7 +3,9 @@
 // clock, the team fouls, the latest play and both teams' players. It is drawn first from
 // the snapshot the page arrived with, then kept current by followGame: each live message,
 // a snapshot on a gap, and a snapshot every 5 seconds (60 for a game not live) where the
-// live connection cannot be made. The clock counts down on this device from the reference it was given (T-121).
+// live connection cannot be made, none while the page is out of sight. It listens on the
+// real service where the page carries its mark (step 2.116, T-996), else the local hub.
+// The clock counts down on this device from the reference it was given (T-121).
 // When the game starts or ends, the page is drawn again from the server, so a page opened
 // before tip-off gets its play-by-play and one kept open to the end its box scores
 // (record 051). Subscribing only; this page can never publish (T-120).
@@ -20,7 +22,7 @@ import {
   type ScoreboardLabels,
 } from '@srleagues/ui';
 import { useEffect, useRef, useState } from 'react';
-import { serverSentEventsSubscriber } from '../live-updates/index.ts';
+import { subscriberOnThisPage } from '../live-updates/index.ts';
 import { clockIsRunning, clockRemainingMs, playedTime, serverOffsetMs } from './clock.ts';
 import { followGame, type FollowedGame } from './follow-game.ts';
 import {
@@ -328,7 +330,8 @@ export function LiveGameView({
       gameId,
       initial,
       initialReceivedAt: arrivedAt,
-      subscriber: serverSentEventsSubscriber({ address: liveAddress }),
+      // The real service where the page carries its mark, else the local hub (step 2.116).
+      subscriber: subscriberOnThisPage(liveAddress),
       fetchSnapshot: () => fetchSnapshot(snapshotAddress),
       onChange: setFollowed,
       finalWatchMs: finalWatchMsOf(reopenMinutes),

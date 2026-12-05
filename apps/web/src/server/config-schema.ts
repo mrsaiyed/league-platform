@@ -90,6 +90,7 @@ export const fields = {
   LOCAL_NOT_SET_UP: { secret: false },
   LOCAL_SCORING_NAMES: { secret: false },
   LOCAL_UNRELEASED: { secret: false },
+  LOCAL_LIVE_SERVICE: { secret: false },
   SESSION_SECRET: { secret: true },
   START_A_LEAGUE: { secret: false },
   START_A_LEAGUE_PER_DAY: { secret: false },
@@ -287,6 +288,11 @@ const schema = z.object({
   // what a live league shows. Staging and production always hide them; only local and test
   // read it.
   LOCAL_UNRELEASED: z.enum(['shown', 'hidden']).default('shown'),
+  // 'on' gives the stand-in a made-up real service for live updates (step 2.116, T-996): its
+  // pages carry the mark and connect-src of a staging-shaped app, so a browser test can stand
+  // in for the service itself. Nothing is sent to that address; it is never a real one. Only
+  // the stand-in reads it; only local and test.
+  LOCAL_LIVE_SERVICE: z.enum(['on', 'off']).optional(),
   // The public player key's secret (T-465, player-key.ts): optional, because without it
   // the key's secret is derived from SUPABASE_SECRET_KEY, or made at random on made-up data.
   SESSION_SECRET: secretText(32).optional(),
@@ -378,6 +384,7 @@ const optional: readonly ConfigName[] = [
   'LOCAL_NOT_SET_UP',
   'LOCAL_SCORING_NAMES',
   'LOCAL_UNRELEASED',
+  'LOCAL_LIVE_SERVICE',
   'SESSION_SECRET',
   'START_A_LEAGUE',
   'START_A_LEAGUE_PER_DAY',
@@ -431,6 +438,7 @@ const onlyIn: Readonly<Partial<Record<ConfigName, readonly string[]>>> = {
   LOCAL_NOT_SET_UP: ['local', 'test'],
   LOCAL_SCORING_NAMES: ['local', 'test'],
   LOCAL_UNRELEASED: ['local', 'test'],
+  LOCAL_LIVE_SERVICE: ['local', 'test'],
 };
 
 /** The settings that name a database or a Supabase project of the platform's own. */

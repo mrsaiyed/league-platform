@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { GamePage, gamePreview } from '../../../../../features/live-game/index.ts';
+import { LiveServiceMark } from '../../../../../features/schedule-pages/index.ts';
 
 type GameRouteProps = {
   readonly params: Promise<{ readonly league: string; readonly game: string }>;
@@ -13,5 +14,11 @@ export async function generateMetadata({ params }: GameRouteProps): Promise<Meta
 
 export default async function Page({ params }: GameRouteProps) {
   const { league, game } = await params;
-  return <GamePage league={league} game={game} />;
+  // Where the app runs on the real service, the game is followed there (step 2.116, T-996).
+  return (
+    <>
+      <GamePage league={league} game={game} />
+      <LiveServiceMark />
+    </>
+  );
 }
