@@ -89,6 +89,8 @@ export function buildGameRows(
    * were read on.
    */
   liveFrom: string,
+  /** The league has switched live stats off (step 2.174, S-331): listMyGames' answer. */
+  liveStatsOff = false,
 ): readonly GameRowView[] {
   return games.map((game) => {
     const status = statusOf(game.status);
@@ -120,7 +122,7 @@ export function buildGameRows(
       hasPlays: game.hasPlays,
       playsRecorded: game.hasPlays && status === 'live',
       lineupsSet: game.hasPlays && status !== 'live',
-      trackerLink: scoringWays(game, liveFrom).live,
+      trackerLink: scoringWays({ ...game, liveStatsOff }, liveFrom).live,
       liveFirst: game.recording === 'live',
       canScore: game.scorable && open,
       // A decided game's sheet is linked to whoever may view it (T-519), so an archived

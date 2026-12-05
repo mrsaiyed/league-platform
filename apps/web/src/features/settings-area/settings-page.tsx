@@ -42,6 +42,7 @@ import { AwardsPanel, awardsViewOf } from './awards-panel.tsx';
 import { GivenAwardsPanel, givenAwardsOf } from './awards-given-panel.tsx';
 import { awardsPlace } from './awards-place.ts';
 import { SponsorsPanel, sponsorsBlocksOf } from './sponsors-panel.tsx';
+import { FeatureOffNote, featureOffRows, type FeatureOffPart } from './feature-off-note.tsx';
 import { archiveAsk, publishAsk, PublishPanel, publishPlace } from './publish-panel.tsx';
 import {
   areaOf,
@@ -65,6 +66,8 @@ import { sectionAddress, settingAddress, settingsListAddress } from './section-a
 import {
   leagueRowNamed,
   leagueRowPlaces,
+  featuresOn,
+  movedRowSection,
   rowKeyOf,
   rowsOf,
   sectionOf,
@@ -180,6 +183,11 @@ export async function SettingsPage({
   if (asked !== undefined && sectionHome(asked) === 'season') {
     redirect(sectionAddress(view.context.league, asked));
   }
+  // A row that moved to Features (step 2.174) still opens from its older address.
+  const moved = asked === undefined ? undefined : movedRowSection(asked, settingAsked);
+  if (moved !== undefined && settingAsked !== undefined) {
+    redirect(settingAddress(view.context.league, moved, settingAsked));
+  }
   const open = asked;
   const {
     adminAccess,
@@ -288,6 +296,17 @@ export async function SettingsPage({
   const contentOnly =
     shown === undefined && (awardsShown !== undefined || sponsorsBlocks !== undefined);
   const sponsorsNotice = takeNotice(context, 'sponsors');
+  // A part switched off in Features (step 2.174, S-331): its panel says so, read only on its page.
+  const { awards: awardsPorts, sponsors: sponsorsPorts } = await webPorts();
+  const sponsorsOn =
+    leagueRow !== 'site' || (await sponsorsPorts.sponsorsShown(view.context.league.id));
+  const awardsOn =
+    leagueRow !== 'awards' || (await awardsPorts.awardsShown(view.context.league.id));
+  // The switch's own page, for whoever may change settings; an editor is told only.
+  const featureHref = (part: FeatureOffPart) =>
+    shown === undefined
+      ? undefined
+      : settingAddress(view.context.league, 'features', featureOffRows[part]);
   const saved = profileSaved(notice?.said);
   const settingSaid = settingSaved(
     notice,
@@ -322,6 +341,14 @@ export async function SettingsPage({
   const values: SectionValues = {
     ...(shown === undefined ? {} : await seasonValues(view)),
     ...(shown?.league === undefined ? {} : privacyValue(shown.league.status, say)),
+    // Features' value (step 2.174): how many of its switches are on, "3 of 4 on".
+    ...(shown === undefined || rows.length === 0
+      ? {}
+      : {
+          features: say('adminSettings.section.value.featuresOn', {
+            ...featuresOn(rows, shown.profile?.audience),
+          }),
+        }),
     // League's value is the kind of league (2.269); until a league has one, its short name.
     ...(shown?.league === undefined ? {} : { league: shown.league.slug }),
   };
@@ -678,6 +705,9 @@ export async function SettingsPage({
                   mayChange={shown.mayEdit}
                 />
               )}
+              {leagueRow !== 'site' || sponsorsBlocks === undefined || sponsorsOn ? null : (
+                <FeatureOffNote part="sponsors" href={featureHref('sponsors')} />
+              )}
               {leagueRow !== 'site' || sponsorsBlocks === undefined ? null : (
                 <SponsorsPanel
                   league={view.context.league}
@@ -685,6 +715,9 @@ export async function SettingsPage({
                   mayChange={!locked}
                   said={sponsorsNotice !== undefined}
                 />
+              )}
+              {leagueRow !== 'awards' || awardsShown === undefined || awardsOn ? null : (
+                <FeatureOffNote part="awards" href={featureHref('awards')} />
               )}
               {leagueRow !== 'awards' || awardsShown === undefined ? null : (
                 <AwardsPanel

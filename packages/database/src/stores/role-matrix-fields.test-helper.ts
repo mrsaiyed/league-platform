@@ -346,6 +346,8 @@ export const readFields: Readonly<Record<string, ReadFields>> = {
       'games[].version',
       'games[].viewable',
       'liveFrom',
+      // Step 2.174 (S-331): whether the league switched live stats off.
+      'liveStatsOff',
       'today',
     ],
   },
@@ -381,6 +383,8 @@ export const readFields: Readonly<Record<string, ReadFields>> = {
       'games[].gameId',
       'games[].live',
       'games[].recording',
+      // Step 2.174 (S-331): whether the league switched live stats off.
+      'liveStatsOff',
     ],
   },
   'games.read_game_format': {

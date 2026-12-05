@@ -416,6 +416,8 @@ export const enTracker = {
   'tracker.lineup.pick': 'Pick the starting {size}: tap players below.',
   'tracker.lineup.picked': '{count} of {size} picked.',
   'tracker.lineup.startWith': 'Start with {count}',
+  'tracker.liveStatsOff':
+    'Live stats are switched off in this league, so this game is not scored live. Enter its result in Games instead. An admin can switch live stats on in League settings, under Features.',
   // The play log (step 2.37; checklist I4): every play, newest first, with its period
   // and game clock. A play the league does not have yet is dimmed and says so.
   'tracker.log.close': 'Close the play log',

@@ -10,6 +10,7 @@ import {
   finalGame,
   game,
   gameUuid,
+  liveStatsSwitch,
   memoryGames,
   otherSeasonId,
   ownerId,
@@ -64,7 +65,7 @@ describe('listScoringOffers', () => {
     db.state.seasons = db.state.seasons.map((x) => ({ ...x, status: 'completed' }));
     expect(await listScoringOffers(as(ownerId), { gameIds: every }, deps)).toEqual({
       ok: true,
-      value: { games: [] },
+      value: { games: [], liveStatsOff: false },
     });
   });
 
@@ -257,6 +258,46 @@ describe('listScoringOffers', () => {
         [lineups.id, true, false],
         [late.id, false, true],
         [ahead.id, true, true],
+      ]);
+    });
+
+    // Step 2.174 (S-331): live stats switched off, a game not yet under way offers only
+    // "Fill in stats"; one with line-ups set, or being played, is still finished live.
+    it('offers no game Live while live stats are off, but one already under way, and again once on', async () => {
+      const zone = 'America/Chicago';
+      const tonight = at(1, '2026-12-07T01:00:00.000Z');
+      const lineups = at(2, '2026-12-07T00:00:00.000Z');
+      const live = at(3, '2026-12-05T02:00:00.000Z', { status: 'live' });
+      const day = [tonight, lineups, live];
+      const ask = async (on: boolean) => {
+        const { deps, as } = memoryGames({
+          games: day,
+          grants,
+          tracked: [lineups.id],
+          timeZone: zone,
+          now: '2026-12-06T18:00:00.000Z',
+          settings: liveStatsSwitch(on),
+        });
+        const ids = day.map((g) => g.id);
+        const listed = await listScoringOffers(as(ownerId), { gameIds: ids }, deps);
+        if (!listed.ok) throw new Error('refused');
+        return [listed.value.liveStatsOff, listed.value.games.map((o) => [o.live, o.fill])];
+      };
+      expect(await ask(false)).toEqual([
+        true,
+        [
+          [false, true],
+          [true, false],
+          [true, false],
+        ],
+      ]);
+      expect(await ask(true)).toEqual([
+        false,
+        [
+          [true, true],
+          [true, false],
+          [true, false],
+        ],
       ]);
     });
 

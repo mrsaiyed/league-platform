@@ -2827,6 +2827,8 @@ const settingNeeds: Readonly<Record<string, Permission>> = {
   'site.playerPages': 'league.settings',
   'site.awards': 'league.settings',
   'site.sponsors': 'league.settings',
+  // Step 2.174 (S-331): the live stats switch, the league's owner and admins only.
+  'site.liveStats': 'league.settings',
   'statistics.leadersForFoulsAndTurnovers': 'league.settings',
   'statistics.minimumGamesToRank': 'league.settings',
   'teams.mayChooseStatsLevel': 'league.settings',

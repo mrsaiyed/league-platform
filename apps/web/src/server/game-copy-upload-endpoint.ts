@@ -175,6 +175,8 @@ async function takeTheGame(
     case 'game-postponed':
     // A sport with no tracker (step 2.291): no plays are ever taken for it.
     case 'final-score-only':
+    // Live stats switched off before this game began (step 2.174, S-331).
+    case 'live-stats-off':
       return { ok: false, code: 'game-not-live' };
     case 'season-archived':
       return { ok: false, code: 'season-archived' };

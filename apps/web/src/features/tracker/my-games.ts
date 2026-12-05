@@ -22,9 +22,11 @@ export function scoringWaysOf(
     'status' | 'scorable' | 'recording' | 'startsAt' | 'day' | 'hasPlays' | 'scoringOpened'
   >,
   liveFrom: string,
+  /** The league has switched live stats off (step 2.174, S-331): the list's own answer. */
+  liveStatsOff = false,
 ): { readonly live: boolean; readonly fill: boolean; readonly main: 'live' | 'fill' } | null {
   if (!game.scorable) return null;
-  const { live, fill } = scoringWays(game, liveFrom);
+  const { live, fill } = scoringWays({ ...game, liveStatsOff }, liveFrom);
   if (!live && !fill) return null;
   const main = live && (game.recording === 'live' || !fill) ? 'live' : 'fill';
   return { live, fill, main };

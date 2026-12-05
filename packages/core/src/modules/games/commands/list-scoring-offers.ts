@@ -18,6 +18,7 @@ import { accessOfAccount, type Scope } from '../../access/index.ts';
 import { archivedSeasonRefusesScoring } from '../archived-season.ts';
 import { recordingOf } from '../game-fields.ts';
 import { seasonFinalScoreOnly } from '../final-score-only.ts';
+import { liveStatsOff } from '../live-stats.ts';
 import { scoringWays } from '../scoring-ways.ts';
 import { leagueScores } from '../my-games-of.ts';
 import { mayReadGames } from '../policy.ts';
@@ -50,6 +51,11 @@ export type ScoringOffer = {
 export type ScoringOffers = {
   /** In the order asked. */
   readonly games: readonly ScoringOffer[];
+  /**
+   * The league has switched live stats off (step 2.174, S-331): only a game already under way
+   * is offered "Live", so the tracker's address can say why another is not.
+   */
+  readonly liveStatsOff: boolean;
 };
 
 /**
@@ -80,13 +86,14 @@ export const listScoringOffers = defineCommand({
   // Anyone who scores somewhere in the league; which games is decided game by game below.
   allowed: (context, _input, tx: GamesTx) => mayReadGames(context, tx, 'games.score'),
   run: async ({ context, input, tx }): Promise<Result<ScoringOffers, never>> => {
-    const none: ScoringOffers = { games: [] };
+    const none: ScoringOffers = { games: [], liveStatsOff: false };
     const accountId = context.accountId;
     const asked = [...new Set(input.gameIds)];
     if (accountId === null || asked.length === 0) return ok(none);
     const holder = await accessOfAccount(tx, accountId);
     if (holder === undefined || !(await leagueScores(tx))) return ok(none);
     const rule = await scoringRuleOf(tx);
+    const switchedOff = await liveStatsOff(tx);
     const found = await tx.games.listByIds(accountId, asked);
     const offered = new Map<string, ScoringOffer>();
     const finalScoreOnlyBySeason = new Map<string, boolean>();
@@ -111,10 +118,17 @@ export const listScoringOffers = defineCommand({
         finalScoreOnly = await seasonFinalScoreOnly(tx, seasonId);
         finalScoreOnlyBySeason.set(seasonId, finalScoreOnly);
       }
-      const ways = { ...entry.game, day: entry.day, hasPlays, scoringOpened, finalScoreOnly };
+      const ways = {
+        ...entry.game,
+        day: entry.day,
+        hasPlays,
+        scoringOpened,
+        finalScoreOnly,
+        liveStatsOff: switchedOff,
+      };
       const { live, fill } = scoringWays(ways, found.liveFrom);
       offered.set(id, { gameId: id, recording, finalScoreOnly, live, fill });
     }
-    return ok({ games: asked.flatMap((id) => offered.get(id) ?? []) });
+    return ok({ games: asked.flatMap((id) => offered.get(id) ?? []), liveStatsOff: switchedOff });
   },
 });

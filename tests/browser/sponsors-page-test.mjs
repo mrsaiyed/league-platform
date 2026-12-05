@@ -15,6 +15,12 @@
 //   the sponsors page;
 // - "Sponsors page" (site.sponsors) switched off: the home has no sponsors and the page is
 //   not found; switched on again, both are back.
+// - Step 2.174 (S-331): the switch is in League settings → Features, which lists its four
+//   switches and "4 of 4 on" (then "3 of 4 on"), fits 390 wide, and is reached from the old
+//   Privacy address too; switched off, Your site says sponsors are off and links to the
+//   switch. Switched off and on with scripts on, then again with scripts off. The league is a
+//   draft only its owner sees, so the pages are checked as its owner: the switch is read the
+//   same for every viewer.
 // Builds the app first unless given --no-build. Pictures go to `.local/` (never committed).
 import fs from 'node:fs';
 import path from 'node:path';
@@ -277,9 +283,11 @@ async function rename(page, from, to) {
   return sendAndSaved(page, form);
 }
 
-/** Sets "Sponsors page" to on (true) or off (false) as the owner. */
+const features = `${origin}/${slug}/admin/settings?section=features`;
+
+/** Sets "Sponsors page" to on (true) or off (false) as the owner, in Features (step 2.174). */
 async function setSwitch(page, on) {
-  await page.goto(`${origin}/${slug}/admin/settings?section=privacy&setting=sponsors-page`);
+  await page.goto(`${features}&setting=sponsors-page`);
   const section = page.locator(sponsorsSwitch);
   const asSelect = section.locator('select[name="value"]');
   if ((await asSelect.count()) > 0) await asSelect.selectOption(String(on));
@@ -548,35 +556,107 @@ if (browser && ownerState !== undefined) {
     }
   });
 
-  await step('"Sponsors page" off hides the list and the page; on brings both back', async () => {
-    const { context, page } = await owner();
-    try {
-      const off = await setSwitch(page, false);
-      note('the owner switches the sponsors page off', off.saved, off.text);
-      await page.goto(home);
-      note(
-        'off: the home lists no sponsors',
-        (await page.locator('[data-sponsors]').count()) === 0,
-      );
-      const gone = await page.goto(sponsorsPage);
-      note('off: the sponsors page is not found', gone?.status() === 404, String(gone?.status()));
-      const on = await setSwitch(page, true);
-      note('the owner switches it on again', on.saved, on.text);
-      await page.goto(home);
-      note(
-        'on again: the home lists sponsors',
-        (await page.locator('[data-sponsors="home"]').count()) === 1,
-      );
-      const back = await page.goto(sponsorsPage);
-      note(
-        'on again: the sponsors page answers 200',
-        back?.status() === 200,
-        String(back?.status()),
-      );
-    } finally {
-      await context.close();
-    }
-  });
+  await step(
+    'Features lists the four switches, fits 390 wide, and opens from the old address',
+    async () => {
+      const { context, page } = await owner();
+      try {
+        await page.goto(`${origin}/${slug}/admin/settings`);
+        const value = page.locator('.settings-sections li[data-section="features"]');
+        note(
+          'the settings list shows Features with "4 of 4 on"',
+          /Features[\s\S]*4 of 4 on/.test(await value.innerText()),
+          await value.innerText(),
+        );
+        await page.goto(features);
+        const rows = await page
+          .locator('.settings-section-page[data-section="features"] [data-row]')
+          .evaluateAll((all) => all.map((row) => row.getAttribute('data-row')));
+        note(
+          'Features holds player pages, live stats, awards and sponsors',
+          JSON.stringify(rows) ===
+            JSON.stringify(['player-pages', 'live-stats', 'awards-page', 'sponsors-page']),
+          JSON.stringify(rows),
+        );
+        const wide = await wideness(page);
+        note('Features fits 390 wide', wide <= phone.width, String(wide));
+        await page.goto(`${origin}/${slug}/admin/settings?section=privacy&setting=sponsors-page`);
+        note(
+          "the old Privacy address opens the switch's page in Features",
+          new URL(page.url()).search === '?section=features&setting=sponsors-page' &&
+            (await page.locator(sponsorsSwitch).count()) === 1,
+          page.url(),
+        );
+      } finally {
+        await context.close();
+      }
+    },
+  );
+
+  for (const scripts of [true, false]) {
+    const how = scripts ? 'scripts on' : 'scripts off';
+    await step(
+      `"Sponsors page" off hides the list and the page; on brings both back (${how})`,
+      async () => {
+        const { context, page } = await owner(scripts);
+        try {
+          const off = await setSwitch(page, false);
+          note('the owner switches the sponsors page off', off.saved, off.text);
+          await page.goto(home);
+          note(
+            'off: the home lists no sponsors',
+            (await page.locator('[data-sponsors]').count()) === 0,
+          );
+          const gone = await page.goto(sponsorsPage);
+          note(
+            'off: the sponsors page is not found',
+            gone?.status() === 404,
+            String(gone?.status()),
+          );
+          await page.goto(`${origin}/${slug}/admin/settings`);
+          const value = await page
+            .locator('.settings-sections li[data-section="features"]')
+            .innerText();
+          note(`off (${how}): the list shows "3 of 4 on"`, value.includes('3 of 4 on'), value);
+          await page.goto(settingsSite);
+          const said = page.locator('[data-feature-off="sponsors"]');
+          note(
+            `off (${how}): Your site says sponsors are off, kept, with the way to the switch`,
+            (await said.count()) === 1 &&
+              (await said.innerText()).includes('Sponsors are switched off') &&
+              (await said.locator('a').getAttribute('href')) ===
+                `/${slug}/admin/settings?section=features&setting=sponsors-page`,
+          );
+          note(
+            `off (${how}): the sponsors themselves are kept in Your site`,
+            (await currentBlock(page).locator('li[data-sponsor-row]').count()) > 0,
+          );
+          const siteWide = await wideness(page);
+          note(`off (${how}): Your site fits 390 wide`, siteWide <= phone.width, String(siteWide));
+          const on = await setSwitch(page, true);
+          note('the owner switches it on again', on.saved, on.text);
+          await page.goto(home);
+          note(
+            'on again: the home lists sponsors',
+            (await page.locator('[data-sponsors="home"]').count()) === 1,
+          );
+          const back = await page.goto(sponsorsPage);
+          note(
+            'on again: the sponsors page answers 200',
+            back?.status() === 200,
+            String(back?.status()),
+          );
+          await page.goto(settingsSite);
+          note(
+            `on again (${how}): Your site says nothing of the switch`,
+            (await page.locator('[data-feature-off]').count()) === 0,
+          );
+        } finally {
+          await context.close();
+        }
+      },
+    );
+  }
 }
 
 await browser?.close();

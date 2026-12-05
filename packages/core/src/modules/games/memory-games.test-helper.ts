@@ -176,6 +176,11 @@ export const scoringRule = (value: 'anyScorekeeper' | 'assignedOnly') => ({
   'games.whoMayScore': [{ level: 'league' as const, document: { version: 1, value } }],
 });
 
+/** The league's stored live stats switch (step 2.174, S-331), as setting_values keeps it. */
+export const liveStatsSwitch = (value: boolean) => ({
+  'site.liveStats': [{ level: 'league' as const, document: { version: 1, value } }],
+});
+
 /** A league with two seasons and nothing else, in draft. */
 export const emptyGames = (): MemoryGames => ({
   status: 'draft',

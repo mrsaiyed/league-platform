@@ -20,7 +20,9 @@
 //     full names (R-14, R-29: a setting of its own, no to start; giving it asks the
 //     admin to tick the confirmation, record 065), and whether an adult may ask to
 //     appear as initials (R-15: off to start; R-25: a child always may). The people
-//     module reads all three (readNamePolicy, T-81).
+//     module reads all three (readNamePolicy, T-81);
+//   - the feature switches (P4 §6, step 2.174, S-331): player pages, awards, sponsors and
+//     live stats, each naming its `feature`, all listed in League settings → Features.
 import { z } from 'zod';
 import { defineSetting, settingRegistry } from './define-setting.ts';
 
@@ -290,6 +292,7 @@ export const playerPages = defineSetting({
   levels: ['league'],
   permission: 'league.settings',
   label: 'setting.site.playerPages.label',
+  feature: 'playerPages',
   // From the most shown to the least: `byAudience` is `on` or `off`, never more than `on`.
   protectiveOrder: ['on', 'byAudience', 'off'],
 });
@@ -308,6 +311,7 @@ export const siteAwards = defineSetting({
   levels: ['league'],
   permission: 'league.settings',
   label: 'setting.site.awards.label',
+  feature: 'awards',
   protectiveOrder: [true, false],
 });
 
@@ -324,7 +328,26 @@ export const siteSponsors = defineSetting({
   levels: ['league'],
   permission: 'league.settings',
   label: 'setting.site.sponsors.label',
+  feature: 'sponsors',
   protectiveOrder: [true, false],
+});
+
+/**
+ * Whether the league's games are scored live at the table (step 2.174, S-331, decided for
+ * you): the `liveStats` feature switch (P4 §6, T6). On to start, as every league scores today.
+ * Off, a game not yet under way is not offered "Live" anywhere and its scoring session is
+ * refused (`live-stats-off`): its result is entered in Games, as a box score or a final
+ * score. A game already under way is finished live, so switching off strands no scorer, and
+ * every play already kept stays and counts (switching on again offers "Live" again).
+ */
+export const siteLiveStats = defineSetting({
+  key: 'site.liveStats',
+  type: z.boolean(),
+  default: true,
+  levels: ['league'],
+  permission: 'league.settings',
+  label: 'setting.site.liveStats.label',
+  feature: 'liveStats',
 });
 
 export const declaredSettings = settingRegistry([
@@ -346,4 +369,11 @@ export const declaredSettings = settingRegistry([
   playerPages,
   siteAwards,
   siteSponsors,
+  siteLiveStats,
 ]);
+
+/**
+ * The league's feature switches (P4 §6, step 2.174): every declared setting that names the
+ * optional part it switches, in the order declared. League settings → Features lists them.
+ */
+export const featureSwitches = declaredSettings.all().filter((s) => s.feature !== undefined);

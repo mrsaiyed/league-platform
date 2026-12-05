@@ -306,7 +306,7 @@ if (browser) {
     const admin = await browser.newContext({ javaScriptEnabled: false });
     await admin.addCookies([{ name: 'srl_session', value: 'local-owner-token', url: origin }]);
     const owner = await admin.newPage();
-    const settings = `${origin}/harbor-city/admin/settings?section=privacy&setting=player-pages`;
+    const settings = `${origin}/harbor-city/admin/settings?section=features&setting=player-pages`;
     const setPages = async (value, label) => {
       await owner.goto(settings, limit);
       await owner.locator(`${playerPages} input[type=radio][value="${value}"]`).check(limit);
