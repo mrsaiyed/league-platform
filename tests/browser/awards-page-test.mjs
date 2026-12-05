@@ -339,7 +339,7 @@ async function addAward(page, name) {
 
 /** Sets "Awards page" to on (true) or off (false) as the owner. */
 async function setSwitch(page, on) {
-  await page.goto(`${origin}/${slug}/admin/settings?section=privacy&setting=awards-page`);
+  await page.goto(`${origin}/${slug}/admin/settings?section=features&setting=awards-page`);
   const section = page.locator(awardsSwitch);
   const asSelect = section.locator('select[name="value"]');
   if ((await asSelect.count()) > 0) await asSelect.selectOption(String(on));

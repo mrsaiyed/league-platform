@@ -9,6 +9,7 @@ import { z } from 'zod';
 import { defineCommand, ok, type Result } from '../../../command/index.ts';
 import { myGamesDays } from '../game-fields.ts';
 import { myGamesOf, type MyGame } from '../my-games-of.ts';
+import { liveStatsOff } from '../live-stats.ts';
 import { mayReadGames } from '../policy.ts';
 import type { GamesTx } from '../ports.ts';
 
@@ -21,6 +22,8 @@ export type MyGames = {
   readonly liveFrom: string;
   /** Soonest first. */
   readonly games: readonly MyGame[];
+  /** The league has switched live stats off (step 2.174, S-331): see scoringWays. */
+  readonly liveStatsOff: boolean;
 };
 
 export const listMyGames = defineCommand({
@@ -31,11 +34,16 @@ export const listMyGames = defineCommand({
   allowed: (context, _input, tx: GamesTx) => mayReadGames(context, tx, 'games.score'),
   run: async ({ context, tx }): Promise<Result<MyGames, never>> => {
     const accountId = context.accountId;
-    const none: MyGames = { today: '', liveFrom: '', games: [] };
+    const none: MyGames = { today: '', liveFrom: '', games: [], liveStatsOff: false };
     if (accountId === null) return ok(none);
     const window = await tx.games.listWindow(accountId, myGamesDays);
     const games = await myGamesOf(tx, accountId, window.games, window.today);
     if (games === undefined) return ok(none);
-    return ok({ today: window.today, liveFrom: window.liveFrom, games });
+    return ok({
+      today: window.today,
+      liveFrom: window.liveFrom,
+      games,
+      liveStatsOff: await liveStatsOff(tx),
+    });
   },
 });

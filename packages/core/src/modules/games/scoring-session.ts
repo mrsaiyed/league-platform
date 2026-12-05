@@ -18,6 +18,7 @@
 //
 // Times are the server's clock (the transaction's `clock`), never the device's.
 import { seasonFinalScoreOnly } from './final-score-only.ts';
+import { liveStatsOff } from './live-stats.ts';
 import { sessionLeaseSeconds } from '@srleagues/contracts';
 import { z } from 'zod';
 import { fail, ok, type CommandContext, type Result } from '../../command/index.ts';
@@ -67,7 +68,12 @@ export type ScoringSessionReply =
 export type ScoringDevice = { readonly accountId: string; readonly deviceId: string };
 
 export type ScorableGameError = {
-  readonly code: 'game-not-found' | 'game-closed' | 'game-postponed' | 'final-score-only';
+  readonly code:
+    | 'game-not-found'
+    | 'game-closed'
+    | 'game-postponed'
+    | 'final-score-only'
+    | 'live-stats-off';
 };
 
 /** The signed-in account; the commands' policy has already refused anyone else. */
@@ -92,6 +98,15 @@ export async function scorableGame(
   if (game.status === 'postponed') return fail({ code: 'game-postponed' });
   // A sport with no tracker is never scored live (step 2.291): its final score only.
   if (await seasonFinalScoreOnly(tx, game.seasonId)) return fail({ code: 'final-score-only' });
+  // Live stats switched off (step 2.174, S-331): a game not yet under way (no plays, no
+  // session ever opened, T-851) is not opened; one under way is finished live.
+  if (
+    game.status === 'scheduled' &&
+    (await liveStatsOff(tx)) &&
+    !(await tx.games.scoringOpened(game.id))
+  ) {
+    return fail({ code: 'live-stats-off' });
+  }
   return ok({ id: game.id, underWay: game.status === 'live' });
 }
 

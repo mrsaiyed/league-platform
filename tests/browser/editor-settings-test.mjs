@@ -168,10 +168,13 @@ const leagueOwn = [
   '?section=privacy',
   '?section=privacy&setting=publish',
   '?section=privacy&setting=public-names',
-  '?section=privacy&setting=player-pages',
-  '?section=privacy&setting=awards-page',
-  '?section=privacy&setting=sponsors-page',
   '?section=privacy&setting=site-notice',
+  // Features (step 2.174).
+  '?section=features',
+  '?section=features&setting=player-pages',
+  '?section=features&setting=live-stats',
+  '?section=features&setting=awards-page',
+  '?section=features&setting=sponsors-page',
 ];
 const otherPages = ['/setup', '/admins', '/export', '/delete'];
 

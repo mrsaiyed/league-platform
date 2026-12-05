@@ -5,6 +5,7 @@ import {
   finalGame,
   game,
   gameUuid,
+  liveStatsSwitch,
   ownerId,
   schedulerGrant,
   schedulerId,
@@ -50,6 +51,27 @@ describe('openScoringSession (T6 §5, T-116)', () => {
         heldUntil: startOfTest + leaseMs,
       },
     ]);
+  });
+
+  // Step 2.174 (S-331): live stats switched off, a game not yet under way is not opened and
+  // nothing is written; one already being played is still opened, to be finished live.
+  it('opens no game not yet under way while live stats are off, but one being played', async () => {
+    const off = memoryScoring({ games: [game(1)], grants, settings: liveStatsSwitch(false) });
+    expect(await openScoringSession(off.as(scorekeeperId), tablet, off.deps)).toEqual({
+      ok: false,
+      error: { code: 'live-stats-off' },
+    });
+    expect(off.db.state.sessions).toEqual([]);
+    const playing = memoryScoring({
+      games: [game(1, { status: 'live' })],
+      grants,
+      settings: liveStatsSwitch(false),
+    });
+    const opened = await openScoringSession(playing.as(scorekeeperId), tablet, playing.deps);
+    expect(opened.ok && opened.value.status).toBe('held-by-you');
+    const on = memoryScoring({ games: [game(1)], grants, settings: liveStatsSwitch(true) });
+    const again = await openScoringSession(on.as(scorekeeperId), tablet, on.deps);
+    expect(again.ok && again.value.status).toBe('held-by-you');
   });
 
   it('tells a second scorekeeper who holds the game, and changes nothing', async () => {

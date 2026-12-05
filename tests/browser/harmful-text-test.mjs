@@ -1587,7 +1587,7 @@ const SETUP_PAGES = [
  * fields written down under the route and posted the attack by hand like any other page's.
  */
 const SETTING_PAGES = [
-  ...['league', 'scoring', 'privacy'].map((section) => `?section=${section}`),
+  ...['league', 'scoring', 'privacy', 'features'].map((section) => `?section=${section}`),
   ...[
     ['league', ['league-name', 'short-name', 'profile', 'who-plays', 'words', 'site']],
     ['scoring', ['minimum-games', 'who-may-score', 'reopen-minutes', 'change-format']],
@@ -1601,12 +1601,13 @@ const SETTING_PAGES = [
         'scorekeepers-names',
         'teams-choose-stats',
         'starting-stats',
-        'player-pages',
         'do-not-index',
         'site-notice',
         'start-page',
       ],
     ],
+    // Features (step 2.174, S-331): the feature switches.
+    ['features', ['player-pages', 'live-stats']],
   ].flatMap(([section, rows]) => rows.map((row) => `?section=${section}&setting=${row}`)),
 ]
   .map((query) => ['/[league]/admin/settings', `/north-valley/admin/settings${query}`])

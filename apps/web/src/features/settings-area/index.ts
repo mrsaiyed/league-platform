@@ -10,6 +10,7 @@ export {
   type SettingRow,
 } from './sections-nav.tsx';
 export { sectionAddress, settingAddress, settingsListAddress } from './section-address.ts';
+export { FeatureOffNote, featureOffRows } from './feature-off-note.tsx';
 export {
   sectionHome,
   sectionNamed,

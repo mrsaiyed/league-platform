@@ -181,6 +181,8 @@ export {
   playerPages,
   siteAwards,
   siteSponsors,
+  siteLiveStats,
+  featureSwitches,
   playerPagesChoices,
 } from './settings/declarations.ts';
 export {
@@ -197,6 +199,7 @@ export {
 export {
   defineSetting,
   hasLimits,
+  isFeatureOff,
   needsConfirming,
   settingLevels,
   settingRegistry,

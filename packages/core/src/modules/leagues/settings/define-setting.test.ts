@@ -6,6 +6,7 @@ import { declaredSettings } from './declarations.ts';
 import {
   defineSetting,
   hasLimits,
+  isFeatureOff,
   needsConfirming,
   settingRegistry,
   SettingDeclarationError,
@@ -147,6 +148,57 @@ describe('hasLimits', () => {
   });
 });
 
+// Step 2.174 (P4 §6): a feature switch names its part and can be switched off.
+describe('a feature switch', () => {
+  const toggle = {
+    key: 'site.someFeature',
+    type: z.boolean(),
+    default: true,
+    levels: ['league'] as const,
+    permission: 'league.settings' as const,
+    label: 'setting.site.someFeature.label',
+  };
+  it('names its part in one camelCase word, and keeps it', () => {
+    expect(defineSetting({ ...toggle, feature: 'someFeature' }).feature).toBe('someFeature');
+    expect(defineSetting(toggle).feature).toBeUndefined();
+    for (const feature of ['', 'Some', 'some-feature', 'some feature', 'a'.repeat(41)]) {
+      expect(() => defineSetting({ ...toggle, feature }), feature).toThrow(SettingDeclarationError);
+    }
+  });
+
+  it('refuses one that cannot be switched off (no false, no "off")', () => {
+    const choice = { ...toggle, type: z.enum(['on', 'off']), default: 'on' as const };
+    expect(defineSetting({ ...choice, feature: 'x' }).feature).toBe('x');
+    const neither = { ...toggle, type: z.enum(['some', 'all']), default: 'all' as const };
+    expect(() => defineSetting({ ...neither, feature: 'x' })).toThrow(SettingDeclarationError);
+    const count = { ...toggle, type: z.number().int().min(0).max(5), default: 1 };
+    expect(() => defineSetting({ ...count, feature: 'x' })).toThrow(SettingDeclarationError);
+  });
+
+  it('is one switch a part: two for the same part are refused', () => {
+    const one = defineSetting({ ...toggle, feature: 'x' });
+    const two = defineSetting({
+      ...toggle,
+      key: 'site.otherFeature',
+      label: 'setting.site.otherFeature.label',
+      feature: 'x',
+    });
+    expect(settingRegistry([one]).all()).toEqual([one]);
+    expect(() => settingRegistry([one, two])).toThrow(SettingDeclarationError);
+  });
+
+  it('is off at false or "off" only', () => {
+    expect([false, 'off', true, 'on', 'byAudience', 0].map(isFeatureOff)).toEqual([
+      true,
+      true,
+      false,
+      false,
+      false,
+      false,
+    ]);
+  });
+});
+
 describe('the settings stage 2 declares', () => {
   it('all have a default, levels, a permission and a label', () => {
     for (const setting of declaredSettings.all()) {
@@ -162,6 +214,21 @@ describe('the settings stage 2 declares', () => {
       // Someone can hold it, so the setting is not out of everyone's reach.
       expect(roles.some((role) => roleHasPermission(role, setting.permission))).toBe(true);
     }
+  });
+
+  // Step 2.174 (S-331): the league's feature switches, written out by hand, each on to begin
+  // with (player pages as A-15 has them), so nothing a league shows disappears.
+  it('switch player pages, live stats, awards and sponsors, each on to begin with', () => {
+    const switches = declaredSettings
+      .all()
+      .filter((setting) => setting.feature !== undefined)
+      .map((setting) => [setting.key, setting.feature, setting.default, setting.permission]);
+    expect(switches).toEqual([
+      ['site.playerPages', 'playerPages', 'byAudience', 'league.settings'],
+      ['site.awards', 'awards', true, 'league.settings'],
+      ['site.sponsors', 'sponsors', true, 'league.settings'],
+      ['site.liveStats', 'liveStats', true, 'league.settings'],
+    ]);
   });
 
   it('start members at the league home (P2 section 3)', () => {

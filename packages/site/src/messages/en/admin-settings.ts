@@ -79,6 +79,13 @@ export const enAdminSettings = {
     'The league is archived. Everything in it is kept as it was, and nothing can be changed until it is brought back.',
   'adminSettings.done.published': 'The league is published. Visitors can see it now.',
   'adminSettings.done.unarchived': 'The league is published again. It can be changed as before.',
+  'adminSettings.featureOff.awards':
+    'Awards are switched off, so visitors see no awards page. Everything here is kept and shows again when awards are switched on.',
+  'adminSettings.featureOff.liveStats':
+    'Live stats are switched off, so games not yet started are not scored live: enter their results here. A game already under way is finished live.',
+  'adminSettings.featureOff.sponsors':
+    'Sponsors are switched off, so visitors see no sponsors. Everything here is kept and shows again when sponsors are switched on.',
+  'adminSettings.featureOff.switchOn': 'Switch on in Features',
   'adminSettings.field.value': 'Value',
   // A refused Profile box (step 2.155 part 3): the box's label, then why.
   'adminSettings.fieldRefused': '{field}: {why}',
@@ -261,6 +268,8 @@ export const enAdminSettings = {
   'adminSettings.section.all': 'All settings',
   'adminSettings.section.alsoOn': 'More of {section}:',
   'adminSettings.section.backTo': 'Back to {section}',
+  'adminSettings.section.features': 'Features',
+  'adminSettings.section.features.hint': 'Player pages, live stats, sponsors',
   'adminSettings.section.game': 'Game rules',
   'adminSettings.section.game.hint': 'Clock, fouls, timeouts',
   'adminSettings.section.league': 'League',
@@ -275,6 +284,7 @@ export const enAdminSettings = {
   'adminSettings.section.standings.hint': 'Ranking, tiebreakers',
   'adminSettings.section.value.archived': 'Archived',
   'adminSettings.section.value.draft': 'Not published',
+  'adminSettings.section.value.featuresOn': '{on} of {all} on',
   'adminSettings.section.value.live': 'Published',
   'adminSettings.sections': 'Settings sections',
   'adminSettings.site.about': 'About',
@@ -834,6 +844,10 @@ export const enAdminSettings = {
     'Ask search engines not to show this league. A league with children in it is never shown by search engines, whatever this says.',
   'setting.site.doNotIndex.line': 'Never shown if children play',
   'setting.site.doNotIndex.name': 'Hide from search engines',
+  'setting.site.liveStats.label':
+    "Live stats: games are scored live at the scorer's table, play by play, and visitors follow them as they happen. Off, a game not yet started is not scored live: its result is entered in Games, as a box score or a final score. A game already under way is finished live, and every play already kept stays.",
+  'setting.site.liveStats.line': 'Off: results entered in Games',
+  'setting.site.liveStats.name': 'Live stats',
   'setting.site.notice.label':
     'A notice at the top of every public page, in your own words, for example "Unofficial demo". Leave it empty for none. At most 200 characters.',
   'setting.site.notice.name': 'The notice on public pages',

@@ -55,7 +55,7 @@ export async function MyGamesPage({ view }: { readonly view: LeagueView }) {
   // The two ways to score a game (S-222): "Live" and "Fill in stats", the main one first
   // (S-245); a game whose day has passed offers "Fill in stats" only.
   const waysOf = (game: MyGame) => {
-    const ways = scoringWaysOf(game, liveFrom);
+    const ways = scoringWaysOf(game, liveFrom, listed.ok && listed.value.liveStatsOff);
     if (ways === null) return null;
     const live = ways.live ? (
       <a

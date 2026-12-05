@@ -36,6 +36,11 @@ export type ScoringWaysGame = {
    * is the final score only. Left out, a sport with a tracker.
    */
   readonly finalScoreOnly?: boolean;
+  /**
+   * The league has switched live stats off (step 2.174, S-331): a game not yet under way is
+   * never "Live"; one under way is finished live. Left out, live stats are on.
+   */
+  readonly liveStatsOff?: boolean;
 };
 
 /** Which of the two ways a game offers now. */
@@ -49,6 +54,7 @@ export type ScoringWays = { readonly live: boolean; readonly fill: boolean };
  * its day passed or not; once the tracker holds plays it is ended there (S-46). A game over,
  * put off or called off offers neither. A sport with no tracker (step 2.291) never offers
  * "Live", and offers its final score while the game is still to play or live, plays or not.
+ * With live stats switched off (S-331) a game still to play is "Live" only once under way.
  * `liveFrom` is liveFromOf the league's clock now.
  */
 export function scoringWays(game: ScoringWaysGame, liveFrom: string): ScoringWays {
@@ -60,6 +66,7 @@ export function scoringWays(game: ScoringWaysGame, liveFrom: string): ScoringWay
   if (game.status !== 'scheduled') return { live: false, fill: false };
   const live =
     game.finalScoreOnly !== true &&
-    (game.scoringOpened || game.startsAt === null || game.day >= liveFrom);
+    (game.scoringOpened ||
+      (game.liveStatsOff !== true && (game.startsAt === null || game.day >= liveFrom)));
   return { live, fill: game.finalScoreOnly === true || !game.hasPlays };
 }

@@ -6,12 +6,14 @@
 // action-form.tsx); a save by the one-time notice, read here once, which names the game
 // and is said beside it.
 import {
+  allows,
   earlierRoundsLimit,
   gameAnchor,
   getBoxScoreSheet,
   leagueUrl,
   listEarlierGames,
   laterGamesLimit,
+  leagueScope,
   listGamesNeedingResult,
   listLaterGames,
   listMyGames,
@@ -38,6 +40,7 @@ import {
 } from '@srleagues/ui';
 import { webPorts } from '../../server/container.ts';
 import { scorekeepersAddress } from '../scorekeepers-area/index.ts';
+import { FeatureOffNote, featureOffRows, settingAddress } from '../settings-area/index.ts';
 import type { GameNames } from '../../server/games-area-ports.ts';
 import { commandContextOf } from '../../server/context.ts';
 import { gameWhenText, timesAreText, type LeagueTimes } from '../../server/game-when.ts';
@@ -608,7 +611,9 @@ export async function GamesPage({
   const namesOff = async (gameIds: readonly string[]) =>
     shownTeamNames(await ports.games.namesOf(addressee.id, gameIds));
   const names = keptNames(allNames, shownGames, alsoNamed);
-  const rowsOf = (of: readonly MyGame[]) => buildGameRows(of, names, holder, reopens, liveFrom);
+  const liveStatsOff = listed.ok && listed.value.liveStatsOff;
+  const rowsOf = (of: readonly MyGame[]) =>
+    buildGameRows(of, names, holder, reopens, liveFrom, liveStatsOff);
   // The ports' one clock (step 2.179): the made-up world's own on the stand-in, so a game's
   // time is never measured against another clock than the one it was read on.
   const clock = await ports.publicSchedule.clockOf(addressee.id);
@@ -698,6 +703,18 @@ export async function GamesPage({
           </a>
         ) : null}
       </PageHead>
+      {/* Live stats switched off (step 2.174, S-331): said here, with the way to the switch
+          for whoever may change the league's settings. */}
+      {liveStatsOff ? (
+        <FeatureOffNote
+          part="liveStats"
+          href={
+            holder !== undefined && allows(holder, 'league.settings', leagueScope)
+              ? settingAddress(addressee, 'features', featureOffRows.liveStats)
+              : undefined
+          }
+        />
+      ) : null}
       {/* Its times are the league's own: its zone, named once (step 2.165). */}
       <p className="staff-quiet" data-times-zone="">
         {timesAreText(times)}

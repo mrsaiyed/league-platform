@@ -37,3 +37,19 @@ describe("the tracker's address and the offers read (T-851, M2)", () => {
     });
   });
 });
+
+describe('live stats switched off (step 2.174, S-331)', () => {
+  it('says live stats are off, not that the day passed, and sends the game to Games', () => {
+    const offered = (live: boolean) => ({
+      ok: true as const,
+      value: { games: [{ gameId: game, live }], liveStatsOff: true },
+    });
+    expect(liveOfferStep(offered(false), game, tracker, fill)).toEqual({
+      open: false,
+      key: 'tracker.liveStatsOff',
+      way: { href: fill, label: 'admin.games.way.fill' },
+    });
+    // A game already under way is still offered "Live" and opens.
+    expect(liveOfferStep(offered(true), game, tracker, fill)).toEqual({ open: true });
+  });
+});
