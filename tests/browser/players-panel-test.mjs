@@ -45,6 +45,7 @@ import {
   startNext,
   waitFor,
   whatWentWrong,
+  openRosterLine,
 } from './web-browser-kit.mjs';
 
 process.setMaxListeners(32);
@@ -112,9 +113,8 @@ async function setUp(browser, origin, { unique }) {
     ]);
     const teamPage = page.url();
     for (const name of bears) {
-      const line = page
-        .locator('main ol > li', { hasText: name })
-        .filter({ has: page.getByRole('button', { name: 'Mark as left' }) });
+      // Each line's "Mark as left" is in its own form, opened by "Edit" (step 2.184).
+      const line = await openRosterLine(page, name);
       await line.locator('input[name=leftOn]').fill(yesterday);
       // The answer is a one-time notice on the same page (step 2.155 part 6): with scripts
       // on, the page is redrawn in place and fires no load, so wait for what it says.
@@ -122,10 +122,7 @@ async function setUp(browser, origin, { unique }) {
       await answered(page, `${name} was marked as having left`, 30_000);
       if (!page.url().startsWith(teamPage.split('?')[0])) throw new Error(`left for ${page.url()}`);
     }
-    const stillOn = await page
-      .locator('main ol > li')
-      .filter({ has: page.getByRole('button', { name: 'Mark as left' }) })
-      .count();
+    const stillOn = await page.locator('main .admin-roster > li').count();
     note(
       `the owner marked every visiting player as left (${unique ? 'off' : 'on'}line run)`,
       stillOn === 0,

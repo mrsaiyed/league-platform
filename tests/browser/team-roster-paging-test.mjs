@@ -23,6 +23,7 @@ import {
   waitFor,
   whatWentWrong,
   worldAtNoon,
+  openRosterLine,
 } from './web-browser-kit.mjs';
 
 const failures = [];
@@ -137,8 +138,8 @@ async function journey(browser, origin) {
     }
     note('the roster holds ten', (await roster.count()) === 10, String(await roster.count()));
     const numbers = await page
-      .locator('ol.admin-roster input[name=jerseyNumber]')
-      .evaluateAll((boxes) => boxes.map((box) => box.value));
+      .locator('ol.admin-roster [data-roster-number]')
+      .evaluateAll((spans) => spans.map((span) => (span.textContent ?? '').replace(/^#/, '')));
     note(
       'each of the ten wears their number',
       players.every((p) => numbers.includes(p.number)),
@@ -149,7 +150,12 @@ async function journey(browser, origin) {
 
     // One marked as having left: nine stay, the tenth is listed as left.
     const leaver = players[3];
-    const line = roster.filter({ hasText: `${leaver.first} ${leaver.last}` });
+    // "Edit" opens the line's own form (step 2.184): a link, so a load; the save after it
+    // is what must not reload the page.
+    const line = await openRosterLine(page, `${leaver.first} ${leaver.last}`);
+    await page.evaluate(() => {
+      window.sameDocument = 'yes';
+    });
     const leftOn = line.locator('input[name=leftOn]');
     const latest = await leftOn.getAttribute('max');
     await leftOn.fill(latest ?? new Date(Date.now() - 86_400_000).toISOString().slice(0, 10));

@@ -28,11 +28,17 @@ export function Notice({
   query,
   saidBeside = false,
   binHref,
+  peopleHref,
 }: {
   readonly query: Readonly<Record<string, string | string[] | undefined>>;
   readonly saidBeside?: boolean;
   /** The bin's screen: a removal's notice leads to it, "Bring it back" (step 2.77). */
   readonly binHref?: string;
+  /**
+   * People, where the league list is (step 2.184): a removal's notice leads there, to the
+   * people of the team's roster; none for someone People is not open to.
+   */
+  readonly peopleHref?: string | undefined;
 }) {
   const problem = problemKey(query);
   const good = doneKey(query);
@@ -60,6 +66,15 @@ export function Notice({
           <>
             {' '}
             <a href={binHref}>{t('admin.bin.back')}</a>
+          </>
+        ) : null}
+        {peopleHref !== undefined && removedKeys.has(good) ? (
+          <>
+            {' '}
+            {t('adminTeams.done.removedPeople')}{' '}
+            <a href={peopleHref} data-removed-people="">
+              {t('adminTeams.done.removedToPeople')}
+            </a>
           </>
         ) : null}
       </p>

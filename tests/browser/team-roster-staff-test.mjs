@@ -22,6 +22,7 @@ import {
   waitFor,
   whatWentWrong,
   worldAtNoon,
+  openTeamPart,
 } from './web-browser-kit.mjs';
 
 const failures = [];
@@ -79,6 +80,8 @@ async function setRoster(browser, origin, scripts, choice) {
     await page.goto(`${origin}/north-valley/admin/teams`);
     const link = page.locator('[data-team-row] .staff-row-link', { hasText: /^Falcons$/ });
     await Promise.all([page.waitForURL(/\/admin\/teams\/[0-9a-f-]{36}/), link.first().click()]);
+    // Who sees the roster is in "Who sees the numbers" (step 2.184).
+    await openTeamPart(page, 'numbers');
     const form = page.locator('form[data-form=team-roster-shown]');
     note(`${how}: the team's page offers "Roster on the public site"`, (await form.count()) === 1);
     const select = form.locator('select[name=rosterVisibility]');
@@ -110,14 +113,14 @@ async function setRoster(browser, origin, scripts, choice) {
       found.length === 0,
       String(found),
     );
-    const adminNames = await page.locator('.admin-roster .admin-roster-name').allInnerTexts();
     if (scripts) {
       mkdirSync(pictures, { recursive: true });
       await page
         .locator('form[data-form=team-roster-shown]')
         .screenshot({ path: new URL('admin-roster-setting.png', pictures).pathname });
     }
-    return adminNames;
+    await openTeamPart(page, 'roster');
+    return await page.locator('.admin-roster .admin-roster-name').allInnerTexts();
   } finally {
     await context.close();
   }

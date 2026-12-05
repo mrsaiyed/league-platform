@@ -27,6 +27,7 @@ import {
   waitFor,
   whatWentWrong,
   answered,
+  openTeamPart,
 } from './web-browser-kit.mjs';
 
 const failures = [];
@@ -112,6 +113,7 @@ if (built) {
         .waitFor({ timeout: 10_000 });
     };
     const removeTeamHere = async (p) => {
+      await openTeamPart(p, 'remove');
       const panel = p.locator('section', {
         has: p.getByRole('heading', { name: 'Remove this team' }),
       });

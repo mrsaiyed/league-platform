@@ -1654,6 +1654,12 @@ async function walkEveryRoute() {
         .map(({ route }) => [route, ROUTES[route]?.(at) ?? '']),
       ...SETTING_PAGES,
       ...SETUP_PAGES,
+      // A team's page in parts (step 2.184): each part has an address of its own, its fields
+      // (the details' name boxes, the tick of "Remove this team") read and posted to as well.
+      ...['details', 'numbers', 'remove'].map((part) => [
+        '/[league]/admin/teams/[team]',
+        teamAdmin === '' ? '' : `${teamAdmin}?part=${part}`,
+      ]),
     ];
     for (const [route, address] of visits) {
       note(`${route}: an address to open was found`, address !== '');

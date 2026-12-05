@@ -1101,6 +1101,18 @@ const cases = [
       'Lions',
       staffFrameAt('/north-valley/admin/teams'),
       oneHeading,
+      'data-team-part="roster"',
+      'data-team-part="details"',
+    ],
+    [adminPlaceholder, 'If this team leaves the league', 'Remove from the league list'],
+  ],
+  // Step 2.184: a team's page opens on its roster; the leaving panel is in its details.
+  [
+    'owner',
+    `/north-valley/admin/teams/${lionsTeam}?part=details`,
+    200,
+    [
+      'Lions',
       // S-87: what marking a team as having left does, its button, and its later games.
       'If this team leaves the league',
       'data-team-left-panel="playing"',
@@ -3058,24 +3070,33 @@ async function checkTeams(origin) {
     return problems;
   }
   const withPlayer = await pageOf('owner', page);
-  if (!withPlayer.includes('Casey Walker') || !withPlayer.includes('value="7"')) {
+  // Step 2.184: the line is one line, its number on it; "Edit" opens its own form.
+  if (!withPlayer.includes('Casey Walker') || !withPlayer.includes('>#7<')) {
     problems.push('the roster does not show the player added with a number');
   }
   if (!withPlayer.includes('Saved: Casey Walker was added to Blue Jays.')) {
     problems.push('the new line does not say the player was added');
   }
-  const entry = /name="entry" value="([^"]+)"/.exec(withPlayer)?.[1];
-  const version = /name="version" value="([^"]+)"[^>]*\/><p><label>Number/.exec(withPlayer)?.[1];
-  const forms = [...pageForms(withPlayer).matchAll(/name="(\$ACTION_ID_[^"]+)"/g)].length;
+  const entry = /data-roster-entry="([^"]+)"/.exec(withPlayer)?.[1];
+  const editPage = `${page}?edit=${entry}`;
+  const opened = await pageOf('owner', editPage);
+  const version = /name="version" value="([^"]+)"[^>]*\/><p><label>Number/.exec(opened)?.[1];
+  const forms = [...pageForms(opened).matchAll(/name="(\$ACTION_ID_[^"]+)"/g)].length;
   // The one player's "mark as left" form is the one with a day they left.
-  const gone = await post('owner', page, 'leftOn', {
-    league: 'harbor-city',
-    team,
-    entry,
-    version: version ?? '1',
-    // Twelve days before the world's today: a day that has passed, whatever day this runs.
-    leftOn: leagueDay(worldNow, -12),
-  });
+  const gone = await post(
+    'owner',
+    page,
+    'leftOn',
+    {
+      league: 'harbor-city',
+      team,
+      entry,
+      version: version ?? '1',
+      // Twelve days before the world's today: a day that has passed, whatever day this runs.
+      leftOn: leagueDay(worldNow, -12),
+    },
+    editPage,
+  );
   // The answer lands on the marked player's own line (step 2.161); since step 2.155 part 6
   // it is the server's one-time notice, so the address is the team's page and nothing more.
   if (gone === undefined || entry === undefined || gone.status !== 303 || to(gone) !== page) {
@@ -3106,12 +3127,19 @@ async function checkTeams(origin) {
   if (lions === undefined) {
     problems.push('the north valley list does not link its teams');
   } else {
-    const hijack = await post('owner', page, 0, {
-      league: 'harbor-city',
-      team: lions,
-      version: '1',
-      name: 'Hijacked',
-    });
+    // The details' form, the first of the details part (step 2.184).
+    const hijack = await post(
+      'owner',
+      page,
+      0,
+      {
+        league: 'harbor-city',
+        team: lions,
+        version: '1',
+        name: 'Hijacked',
+      },
+      `${page}?part=details`,
+    );
     // Step 2.155: refused in the answer to the post itself, the form drawn again.
     const hijackSaid = hijack === undefined ? '' : await hijack.text();
     if (

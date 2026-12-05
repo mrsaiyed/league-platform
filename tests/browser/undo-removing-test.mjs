@@ -25,6 +25,8 @@ import {
   startNext,
   waitFor,
   whatWentWrong,
+  openTeamPart,
+  openRosterLine,
 } from './web-browser-kit.mjs';
 
 const failures = [];
@@ -124,6 +126,8 @@ if (built) {
     const linesBefore = count(await publicText('/teams/falcons'), player);
     note('the player has game lines on the public team page', linesBefore >= 1, `${linesBefore}`);
     await openTeam('Falcons');
+    // The leaving date is in the player's own form, opened by "Edit" (step 2.184).
+    await openRosterLine(page, player);
     const line = page.locator('main ol > li', { hasText: player });
     note('the player is on the roster', (await line.count()) === 1);
 
@@ -258,6 +262,7 @@ if (built) {
         (await held.innerText()).includes(wrens.team),
     );
     await openTeam(wrens.team);
+    await openTeamPart(page, 'remove');
 
     at = 'the team is moved to the bin';
     const bin = page.locator('section', {
@@ -302,8 +307,15 @@ if (built) {
     );
     await accessible('the teams list after a team was removed');
 
-    at = 'one of its players is taken off the league list';
-    await toPerson(wrens.people[0]);
+    at = 'one of its players is found through the answer and taken off the league list';
+    // The removal's answer leads to People (step 2.184), where the team's people still are.
+    const toPeople = page.locator('main [role=status] a[data-removed-people]');
+    note('the removal answer leads to People', (await toPeople.count()) === 1);
+    await tap(toPeople, /\/admin\/people(\?|#|$)/);
+    await tap(
+      page.locator('main').getByRole('link', { name: wrens.people[0], exact: true }),
+      /\/admin\/people\/[0-9a-f-]{36}/,
+    );
     await page.locator('#remove').getByLabel('Yes, I am sure').check();
     await Promise.all([page.waitForURL(/\/admin\/people(\?|#|$)/), removeButton().click()]);
     const goneNotice = page.locator('[data-removed]');
@@ -420,10 +432,12 @@ if (built) {
     await page.goto(`${origin}/harbor-city`);
     await page.goto(`${origin}/harbor-city/admin`);
     await openTeam('Rockets');
-    const wearer = page.locator('main ol > li', { hasText: 'Jay Whitaker' });
+    const wearer = await openRosterLine(page, 'Jay Whitaker');
     await wearer.locator('input[name=jerseyNumber]').fill('1');
     await tap(wearer.getByRole('button', { name: 'Save number and role' }), /#entry-/);
-    await wearer
+    // Saved, the line closes to its one line, the answer on it (step 2.184).
+    await page
+      .locator('main .admin-roster > li', { hasText: 'Jay Whitaker' })
       .locator('[role=status]', { hasText: 'Saved: the number and role of Jay Whitaker.' })
       .waitFor({ timeout: 10_000 });
     const formerly = page.locator('[data-left-entry]', { hasText: 'Tess Moreno' });
@@ -446,8 +460,10 @@ if (built) {
       (await page.locator('main [role=status]').count()) === 1,
     );
     note(
-      'her number field is empty, ready for a new one',
-      (await tess.locator('input[name=jerseyNumber]').inputValue()) === '',
+      // Her line is one line (step 2.184): no number on it, and her "Edit" for a new one.
+      'her number is empty, her "Edit" ready for a new one',
+      (await tess.locator('[data-roster-number]').innerText()) === '' &&
+        (await tess.locator('[data-edit-entry]').count()) === 1,
     );
     note(
       'no "left" line remains for her',
