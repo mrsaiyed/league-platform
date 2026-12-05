@@ -4,6 +4,8 @@ Moved out of `STATUS.md` on 2026-11-22 so that the status stays short (USAGE.md,
 
 ## Entries
 
+- 2026-12-05 06:22 UTC — Step 2.251 landed (2026-12-05): a form's one-time saved/refused answer and a doubled post's kept answer live in the database (form_answers, migration 0066, fenced by league and holder, 1 and 10 minutes), so two copies of the app over one database answer alike (browser test two-copies-test). T-986.
+
 - 2026-12-05 05:46 UTC — Step 2.197 landed (2026-12-05): the game's box score has a minutes column (m:ss as saved, 'Did not play' for a player who never came on, each team's total) in a season that keeps minutes; the statistics page shows minutes per game and in total in the players' table; a player at the foul limit is marked with words a screen reader reads; a cell spanning columns is never hidden by the table's edge; a focused cell scrolls clear of the fixed column. S-334 decided for you.
 
 - 2026-12-05 05:43 UTC — Step 2.235 landed (2026-12-05): every page's policy now limits form posts to our own address (plus the sign-in service and Google's sign-in page only where Google is set up), and everything else (styles, pictures, fetches) to our own address; proved in a browser with six pieces of markup on the sign-in page; T-983-T-985.

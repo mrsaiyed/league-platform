@@ -423,3 +423,5 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 - 2.235: inline styles stay allowed (T-984: the design's style block; close by serving the design as a stylesheet); meter refresh cannot be stopped by a policy; no report address (T-985); Turnstile and the real Google round trip not tried on a host
 
 - 2.197: the live view has no foul-limit mark (its one mark slot is On the floor); the focus scroll of table-edge applies to every table (standings too), not reviewed beyond the browser tests
+
+- 2.251: old kept answers are swept only by the league's next save or its purge (a cross-league sweep needs a staff path); the two copies were tried without a proxy in front and not on a hosted database
