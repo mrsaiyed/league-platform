@@ -4,6 +4,8 @@ Moved out of `STATUS.md` on 2026-11-22 so that the status stays short (USAGE.md,
 
 ## Entries
 
+- 2026-12-05 00:32 UTC — 2.324 landed: Edit site's History lists published versions and restores one to the draft (C-3; T-972, S-329 decided for you); Phone, Tablet and Laptop preview links.
+
 - 2026-12-04 23:48 UTC — 2.322 landed: made-up soccer draws (S-327); an award-only undated round after the last dated round of a lower number and undated seasons newest first (T-970); the design contrast refusal in core's save and publish commands (T-970 supersedes T-961).
 
 - 2026-12-04 22:38 UTC — Step 2.321 landed (2026-12-04): the people-and-teams import reads a Division/District column; the preview names the divisions to create and where each team goes; apply creates them, undo bins them; a team with games is not moved (S-326 decided for you); T-969.
