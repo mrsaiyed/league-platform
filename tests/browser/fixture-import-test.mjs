@@ -391,6 +391,134 @@ if (browser) {
     });
   }
 
+  // Step 2.326 (S-351, T-1000), with scripts on and off at 390 wide: a game the schedule has
+  // with home and away swapped is named; the admin ticks it to leave it out, and only the
+  // other row is added.
+  for (const [scripts, label, offset] of [
+    [true, 'scripts on', 490],
+    [false, 'scripts off', 520],
+  ]) {
+    await step(`a swapped-sides row left out is not added (${label})`, async () => {
+      const day = (n) => leagueDay(worldNow, offset + n);
+      const firstName = `pair-${scripts ? 'on' : 'off'}.csv`;
+      const secondName = `swapped-${scripts ? 'on' : 'off'}.csv`;
+      const firstFile = [
+        'Date,Time,Home,Away,Venue,Court',
+        `${day(0)},18:00,Lions,Tigers,Central Gym,Court 1`,
+        `${day(0)},19:30,Hawks,Bears,Central Gym,Court 2`,
+      ].join('\n');
+      // Row 2 is the first file's first game with the sides swapped; row 3 is new.
+      const secondFile = [
+        'Date,Time,Home,Away,Venue,Court',
+        `${day(0)},20:00,Tigers,Lions,Central Gym,Court 1`,
+        `${day(7)},18:00,Lions,Hawks,Central Gym,Court 1`,
+      ].join('\n');
+      const context = await browser.newContext({
+        javaScriptEnabled: scripts,
+        viewport: { width: 390, height: 844 },
+      });
+      try {
+        await context.addCookies([
+          { name: 'srl_session', value: 'local-scheduler-token', url: origin },
+        ]);
+        const page = await context.newPage();
+        const upload = async (name, text) => {
+          await open(page, screen);
+          await page.getByLabel('Spreadsheet file (CSV)').setInputFiles({
+            name,
+            mimeType: 'text/csv',
+            buffer: Buffer.from(text),
+          });
+          await Promise.all([
+            page.waitForURL((url) => url.searchParams.has('import')),
+            page.getByRole('button', { name: 'Upload and check' }).click(),
+          ]);
+          await page.getByText('2 games can be added.').waitFor();
+        };
+        await upload(firstName, firstFile);
+        await page.getByRole('button', { name: 'Add 2 games to the schedule draft' }).click();
+        await page.getByText('The games were added to the schedule draft.').waitFor();
+        note(
+          `the first file adds two games (${label})`,
+          await shows(page, 'The schedule draft has 2 changes that are not published yet.'),
+        );
+
+        await upload(secondName, secondFile);
+        const likely = page.locator('.ui-notice[data-likely-repeats]');
+        note(
+          `the swapped game is named as a likely repeat (${label})`,
+          (await likely.count()) === 1 &&
+            (await likely.innerText()).startsWith(
+              '1 of these games is likely already in the schedule with home and away swapped (row 2).',
+            ),
+        );
+        note(
+          `only the swapped row is marked (${label})`,
+          (await page.locator('tbody tr[data-likely-repeat]').count()) === 1,
+        );
+        const fieldset = page.locator('fieldset[data-leave-out]');
+        note(
+          `the leave-out boxes offer row 2 only (${label})`,
+          (await fieldset.getByRole('checkbox').count()) === 2 &&
+            (await fieldset.getByLabel('Leave out row 2').count()) === 1 &&
+            (await fieldset.getByLabel('Leave out row 3').count()) === 0,
+        );
+        // Nothing of the fieldset is cut at 390 wide: it fits the screen and no label overflows.
+        const cut = await fieldset.evaluate((box) => {
+          const out = [];
+          const edge = document.documentElement.clientWidth;
+          for (const el of [box, ...box.querySelectorAll('legend, label')]) {
+            const r = el.getBoundingClientRect();
+            if (r.left < 0 || r.right > edge || el.scrollWidth > el.clientWidth + 1) {
+              out.push(`${el.tagName} "${el.textContent.trim()}" ${r.left}-${r.right}`);
+            }
+          }
+          return out;
+        });
+        note(
+          `the leave-out boxes are not cut at 390 wide (${label})`,
+          cut.length === 0,
+          cut.join('; '),
+        );
+        await accessible(page, `the leave-out boxes (${label})`);
+        await noSidewaysScroll(page, `the leave-out boxes (${label})`);
+
+        await fieldset.getByLabel('Leave out row 2').check();
+        await page.getByRole('button', { name: 'Add 2 games to the schedule draft' }).click();
+        await page.getByText('The games were added to the schedule draft.').waitFor();
+        note(
+          `the row left out is not added and the other is (${label})`,
+          await shows(page, 'The schedule draft has 3 changes that are not published yet.'),
+        );
+
+        // Put the draft back. Once the second import is undone the draft is a new version, so
+        // the first can no longer be undone (S-332): the draft is discarded instead.
+        await open(page, screen);
+        await page
+          .locator('[data-past-imports] li')
+          .filter({ hasText: secondName })
+          .getByRole('button', { name: 'Undo this import' })
+          .click();
+        await page.getByText('The import was undone.', { exact: false }).first().waitFor();
+        note(
+          `undoing the second import takes out its one game (${label})`,
+          await shows(page, 'The schedule draft has 2 changes that are not published yet.'),
+        );
+        await open(page, '/north-valley/admin/schedule');
+        await page.getByText('Discard the draft', { exact: true }).click();
+        await page.getByRole('button', { name: 'Discard all draft changes' }).click();
+        await page.getByText('The draft was discarded.').first().waitFor();
+        await open(page, screen);
+        note(
+          `the draft is empty again (${label})`,
+          await shows(page, 'The schedule draft is empty'),
+        );
+      } finally {
+        await context.close();
+      }
+    });
+  }
+
   await step('a file just over the import limit gets our own notice', async () => {
     // About 850 KB: over the import's limit (800 KB), under the 2 MB a server action may
     // read (next.config.ts), so it must reach our check and not the framework's error.
