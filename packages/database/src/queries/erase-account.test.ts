@@ -456,6 +456,39 @@ describe('eraseAccount (record 052)', () => {
     ).rejects.toThrow('email cannot be changed');
   });
 
+  it('leaves alone the address a Unicode lower() folds its own into (0067, step 2.218)', async () => {
+    // U+212A, the Kelvin sign: this database's own lower() folds it into k.
+    const kelvin = String.fromCharCode(0x212a);
+    const plain = 'keep-erase@example.test';
+    const lookAlike = plain.replace('k', kelvin);
+    expect(
+      await one(pglite, 'select lower($1::text) = lower($2::text) as same', [lookAlike, plain]),
+    ).toEqual({ same: true });
+    const account = await newAccount(pglite, lookAlike.toUpperCase());
+    const othersPending = await invitation(b, plain);
+    await pglite.query(
+      `insert into sign_in.codes (email, verify_type, expires_at, attempts_left)
+       values ($1, 'recovery', now() + interval '10 minutes', 5)`,
+      [plain],
+    );
+    await pglite.query(
+      `insert into sign_in.code_requests (id, scope, subject, asked_at)
+       values ($1, 'email', $2, now())`,
+      [crypto.randomUUID(), plain],
+    );
+    await expect(erase(account)).resolves.toBe('erased');
+    // The other mailbox's invitation, code and count stay as they were.
+    expect(
+      await one(
+        pglite,
+        'select email, cancelled_at is null as open from invitations where id = $1',
+        [othersPending],
+      ),
+    ).toEqual({ email: plain, open: true });
+    expect(await count('select 1 from sign_in.codes where email = $1', [plain])).toBe(1);
+    expect(await count('select 1 from sign_in.code_requests where subject = $1', [plain])).toBe(1);
+  });
+
   it('needs the account set for the transaction', async () => {
     await expect(
       withTransaction(db, { leagueId: a.leagueId }, (scope) => eraseAccount(scope)),

@@ -237,30 +237,62 @@ describe('databasePorts (record 055)', () => {
     );
   });
 
-  it('links a pre-made account only to the same plain ASCII address (record 055)', async () => {
+  it('gives an address lower() folds into a plain one an account of its own (step 2.218)', async () => {
     const { leagueId } = lakeside();
     const holds = async (accountId: string) =>
       (await ports.accessOf({ leagueId, accountId, requestId: randomUUID() }))?.grants.length ?? 0;
     // The seed's scorekeeper, made before they signed in: scorer@lakeside.example.test.
     // U+212A, the Kelvin sign, which lower() and toLowerCase() fold into k: a mailbox at
-    // that address is another mailbox, and is never handed the scorekeeper's account.
+    // that address is another mailbox, and gets an account of its own, never the
+    // scorekeeper's, with no role anywhere.
     const kelvin = String.fromCharCode(0x212a);
-    const refused = fail({ code: 'account-problem', problem: 'address-refused' });
+    const lookAlikeEmail = `scorer@la${kelvin}eside.example.test`;
+    expect(lookAlikeEmail.toLowerCase()).toBe('scorer@lakeside.example.test');
+    const lookAlikeUser = randomUUID();
     warnings.length = 0;
-    const lookAlike = randomUUID();
-    expect(
-      await ports.identify(signedIn(`scorer@la${kelvin}eside.example.test`, lookAlike)),
-    ).toEqual(refused);
-    expect(warnings).toEqual([
-      { message: expect.any(String), fields: { signInUserId: lookAlike } },
-    ]);
-    // Nor is an account made for any other address that is not plain ASCII.
-    const accented = `zo${String.fromCharCode(0xeb)}-${randomUUID()}@example.test`;
-    expect(await ports.identify(signedIn(accented))).toEqual(refused);
+    const lookAlike = await accountOf(signedIn(lookAlikeEmail, lookAlikeUser));
+    expect(await holds(lookAlike)).toBe(0);
+    expect(warnings).toEqual([]);
     // The scorekeeper's account was not linked: their own address, in any capitals,
-    // still gets it, with their role in the league.
-    const scorer = await accountOf(signedIn('SCORER@Lakeside.example.test'));
+    // still gets it, with their role in the league, and it is not the look-alike's.
+    const scorerUser = randomUUID();
+    const scorer = await accountOf(signedIn('SCORER@Lakeside.example.test', scorerUser));
+    expect(scorer).not.toBe(lookAlike);
     expect(await holds(scorer)).toBeGreaterThan(0);
+    // Neither signs in as the other, whichever address the service later gives.
+    expect(await accountOf(signedIn('scorer@lakeside.example.test', lookAlikeUser))).toBe(
+      lookAlike,
+    );
+    expect(await accountOf(signedIn(lookAlikeEmail, scorerUser))).toBe(scorer);
+    // A third sign-in user at the look-alike address is a conflict, never either account.
+    expect(await ports.identify(signedIn(lookAlikeEmail.toUpperCase()))).toEqual(
+      fail({ code: 'account-problem', problem: 'sign-in-link-conflict' }),
+    );
+    // Any other address that is not plain ASCII is given its own account, once.
+    const accented = `zo${String.fromCharCode(0xeb)}-${randomUUID()}@example.test`;
+    const zoeUser = randomUUID();
+    const zoe = await accountOf(signedIn(accented, zoeUser));
+    expect(await accountOf(signedIn(accented.toUpperCase(), zoeUser))).toBe(zoe);
+    expect(await ports.identify(signedIn(accented))).toEqual(
+      fail({ code: 'account-problem', problem: 'sign-in-link-conflict' }),
+    );
+  });
+
+  it('still refuses an address with a space, a control or an unseen character (T-987)', async () => {
+    const refused = fail({ code: 'account-problem', problem: 'address-refused' });
+    const characters = [
+      0x20, 0x09, 0x7f, 0xa0, 0x200b, 0x202e, 0x2028, 0xe000, 0x034f, 0x3164, 0xfe0f, 0xffa0,
+    ];
+    for (const code of characters) {
+      const email = `odd${String.fromCharCode(code)}-${randomUUID()}@example.test`;
+      const signInId = randomUUID();
+      warnings.length = 0;
+      expect(await ports.identify(signedIn(email, signInId))).toEqual(refused);
+      expect(warnings).toEqual([
+        { message: expect.any(String), fields: { signInUserId: signInId } },
+      ]);
+      expect(warnings[0]?.message).not.toContain(email);
+    }
   });
 
   it('makes one account, not two, for two first sign-ins at once of one address', async () => {

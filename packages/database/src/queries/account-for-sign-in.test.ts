@@ -110,3 +110,63 @@ describe('accountForSignIn (record 052)', () => {
     ).resolves.toBe(account);
   });
 });
+
+describe('an address that is not plain ASCII (step 2.218, 0067)', () => {
+  // U+212A, the Kelvin sign, which this database's own lower() folds into k.
+  const kelvin = String.fromCharCode(0x212a);
+  const folds = async (a: string, b: string) =>
+    (
+      await one<{ same: boolean }>(pglite, 'select lower($1::text) = lower($2::text) as same', [
+        a,
+        b,
+      ])
+    ).same;
+
+  it('gives two addresses lower() folds into one two accounts, and neither signs in as the other', async () => {
+    const name = unique('kept');
+    const plain = `${name}@example.test`;
+    const lookAlike = `${name.replace('k', kelvin)}@example.test`;
+    expect(lookAlike).not.toBe(plain);
+    expect(await folds(lookAlike, plain)).toBe(true);
+    // Either first: the plain one made before its owner signed in, the look-alike signs in.
+    const premade = await newAccount(pglite, plain);
+    const lookAlikeUser = crypto.randomUUID();
+    const lookAlikeAccount = await forSignIn(lookAlikeUser, lookAlike);
+    expect(lookAlikeAccount).not.toBe(premade);
+    // The plain mailbox's owner then signs in and is linked to their own account.
+    const plainUser = crypto.randomUUID();
+    expect(await forSignIn(plainUser, plain.toUpperCase())).toBe(premade);
+    // Each again, either address: always their own account, never the other's.
+    expect(await forSignIn(lookAlikeUser, plain)).toBe(lookAlikeAccount);
+    expect(await forSignIn(plainUser, lookAlike)).toBe(premade);
+    expect(await ofSignIn(lookAlikeUser)).toBe(lookAlikeAccount);
+    expect(await ofSignIn(plainUser)).toBe(premade);
+    // A third sign-in user at either address is a conflict, never one of the two accounts.
+    for (const email of [plain, lookAlike]) {
+      const again: unknown = await forSignIn(crypto.randomUUID(), email).catch(
+        (error: unknown) => error,
+      );
+      expect(isSignInLinkConflict(again)).toBe(true);
+    }
+  });
+
+  it('the other way round: the look-alike made first is never handed to the plain address', async () => {
+    const name = unique('kin');
+    const plain = `${name}@example.test`;
+    const lookAlike = `${name.replace('k', kelvin)}@example.test`;
+    const premade = await newAccount(pglite, lookAlike);
+    const plainAccount = await forSignIn(crypto.randomUUID(), plain);
+    expect(plainAccount).not.toBe(premade);
+    // Its own owner, with other A to Z capitals, still gets the look-alike account.
+    expect(await forSignIn(crypto.randomUUID(), lookAlike.toUpperCase())).toBe(premade);
+  });
+
+  it('still keeps one account per address whatever its A to Z capitals', async () => {
+    const lookAlike = `${unique('kase').replace('k', kelvin)}@Example.test`;
+    await newAccount(pglite, lookAlike);
+    await expect(newAccount(pglite, lookAlike.toUpperCase())).rejects.toMatchObject({
+      code: '23505',
+      constraint: 'accounts_email_key',
+    });
+  });
+});
