@@ -36,7 +36,13 @@ import {
   type TrackerInput,
 } from './live-game.ts';
 import { finishTrackedGame, liveResultOf } from './finish-tracked-game.ts';
-import type { GameRecord, NewGameEvent, RefusedAdd, SavedGameState } from './ports.ts';
+import type {
+  GameRecord,
+  NewGameEvent,
+  RecordedThrough,
+  RefusedAdd,
+  SavedGameState,
+} from './ports.ts';
 import { effectiveRulesOf, seasonRulesOf } from './season-rules-of.ts';
 import { keptForScoring, tapNotKept } from './statistic-of-tap.ts';
 import { applyTablePlayer, tableRefusal, type TableRefusal } from './table-players.ts';
@@ -97,6 +103,12 @@ export type PlaysToApply = Pick<FinishArgs, 'context' | 'tx' | 'emit'> & {
    * screen can tell a correction's play from its own. Left out for the tracker's taps.
    */
   readonly source?: PlaySource;
+  /**
+   * Set only when the copy upload endpoint sent the batch (T-990, step 2.244): kept on
+   * every event it records, so "Send these plays" can tell a copy's play from one
+   * another account recorded itself. Left out otherwise.
+   */
+  readonly recordedThrough?: RecordedThrough;
 };
 
 /** Each command's answer, the game's last event number after them, and the plays refused for a statistic not kept. */
@@ -110,6 +122,7 @@ export async function applyPlays(p: PlaysToApply): Promise<PlaysApplied> {
   const { context, tx, emit, game, gameId, saved, batch, ids, taken, refusedBefore, refusedById } =
     p;
   const { version, accountId, playedWithout } = p;
+  const through = p.recordedThrough === undefined ? {} : { recordedThrough: p.recordedThrough };
   let seq = p.seq;
   const now = tx.clock.now();
   const before = saved === undefined ? undefined : readState(saved.state);
@@ -242,6 +255,7 @@ export async function applyPlays(p: PlaysToApply): Promise<PlaysApplied> {
             payload: { side: command.input.side, playerId, problem: outcome.refused.problem },
             tappedAt: at,
             accountId,
+            ...through,
           });
           taken.add(commandId);
         }
@@ -261,6 +275,7 @@ export async function applyPlays(p: PlaysToApply): Promise<PlaysApplied> {
         payload,
         tappedAt: at,
         accountId,
+        ...through,
       });
       taken.add(commandId);
       if (command.input.type === 'add-player') notAdded.delete(playerId);
@@ -334,7 +349,7 @@ export async function applyPlays(p: PlaysToApply): Promise<PlaysApplied> {
     const payload =
       p.source === undefined ? engineFields : { ...engineFields, [playSourceKey]: p.source };
     seq += 1;
-    events.push({ gameId, seq, commandId, type, payload, tappedAt: at, accountId });
+    events.push({ gameId, seq, commandId, type, payload, tappedAt: at, accountId, ...through });
     taken.add(commandId);
     return { commandId: command.commandId, status: 'accepted' };
   };

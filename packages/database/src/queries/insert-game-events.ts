@@ -22,6 +22,8 @@ export async function insertGameEvents(
         payload: event.payload as JsonObject,
         tapped_at: new Date(event.tappedAt),
         account_id: event.accountId,
+        // The server's own mark (T-990): only the copy upload endpoint's batch carries it.
+        recorded_through: event.recordedThrough ?? null,
       })),
     )
     .execute();

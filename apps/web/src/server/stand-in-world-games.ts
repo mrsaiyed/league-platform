@@ -729,6 +729,7 @@ export function worldLiveGames(s: LeagueWorld, now: () => Date): LiveGamesStore 
           ...(e.payload[playSourceKey] === correctionPlaySource
             ? { source: correctionPlaySource }
             : {}),
+          ...(e.recordedThrough === undefined ? {} : { recordedThrough: e.recordedThrough }),
         })),
   };
 }

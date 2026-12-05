@@ -54,6 +54,11 @@ export async function sendTrackerCommands(
   body: unknown,
   ports: Pick<TrackerPorts, 'deps'>,
   publish: PublishPlays,
+  /**
+   * The copy upload endpoint's alone (step 2.244, T-990): its batches' events are marked
+   * as come in through a copy upload. Never read from the body, which may not name it.
+   */
+  through: { readonly copyUpload: true } | null = null,
 ): Promise<CommandsOutcome> {
   if (context.account === null) return refuse({ error: 'signed-out' });
   if (!isGameIdFormat(game)) return refuse({ error: 'unknown-game' });
@@ -61,14 +66,19 @@ export async function sendTrackerCommands(
     return refuse({ error: 'invalid-input', issues: [] });
   }
   // Not a tracker's to say: only the transfer plays a game without those rules (record 062)
-  // or brings a side in as a team (T-770).
-  if (Object.hasOwn(body, 'withoutMercyOrLastMinutes') || Object.hasOwn(body, 'sideAsTeam')) {
+  // or brings a side in as a team (T-770), and only the server marks a copy upload's
+  // plays, from the address they came in by (T-990): a body naming any is turned away.
+  if (
+    Object.hasOwn(body, 'withoutMercyOrLastMinutes') ||
+    Object.hasOwn(body, 'sideAsTeam') ||
+    Object.hasOwn(body, 'throughCopyUpload')
+  ) {
     return refuse({ error: 'invalid-input', issues: [] });
   }
   // The address names the game: anything the body says about it is put aside.
   const result = await applyTrackerCommands(
     commandContextOf(context),
-    { ...body, gameId: game },
+    { ...body, gameId: game, ...(through === null ? {} : { throughCopyUpload: true as const }) },
     ports.deps,
   );
   if (!result.ok) {

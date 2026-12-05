@@ -277,44 +277,65 @@ describe('send these plays (S-43, T-335)', () => {
   });
 
   // T-370 (step 2.70, fix round): a copy uploaded by another account (the owner) records
-  // the tablet's own commands under the owner's account. An event whose command id is one
-  // of the batch's is the device's own, whoever recorded it.
-  it('looks past the tablet’s own plays recorded by another account (a copy uploaded), and takes the rest once', async () => {
+  // the tablet's own commands under the owner's account. Since step 2.244 (T-990) the
+  // upload endpoint marks those events as come in through a copy upload, and an event
+  // whose command id is one of the batch's is the device's own only if the sender
+  // recorded it or it carries that mark.
+  it('looks past the tablet’s own plays recorded by another account through a copy upload, and takes the rest once', async () => {
     const { t, since, plays, phoneSession } = await takenOver();
     const copied = plays.slice(0, 10);
     const upload = await applyTrackerCommands(
       t.as(otherScorekeeperId),
-      { gameId, protocolVersion: 2, sessionId: phoneSession, commands: copied },
+      {
+        gameId,
+        protocolVersion: 2,
+        sessionId: phoneSession,
+        commands: copied,
+        throughCopyUpload: true,
+      },
       t.deps,
     );
     expect(statuses(upload)).toEqual(copied.map(() => 'accepted'));
+    const marked = t.db.state.events.filter((e) => e.seq > since);
+    expect(marked.map((e) => [e.accountId, e.recordedThrough])).toEqual(
+      copied.map(() => [otherScorekeeperId, 'copy-upload']),
+    );
     expect(statuses(await send(t, plays, since))).toEqual([
       ...copied.map(() => 'duplicate'),
       ...plays.slice(10).map(() => 'accepted'),
     ]);
     const after = t.db.state.events.filter((e) => e.seq > since);
     expect(after.map((e) => e.commandId)).toEqual(plays.map((c) => c.commandId));
+    // The tablet's own sends carry no mark: only the upload's batch is marked.
+    expect(after.slice(10).every((e) => e.recordedThrough === undefined)).toBe(true);
   });
 
-  // The attacker (T-370): a device allowed to score names another's play as its own. It
-  // stays once, as it was recorded; the claimed copy answers duplicate and adds nothing.
-  it('a device claiming another’s play as its own counts nothing twice and drops nothing of theirs', async () => {
+  // The attack (step 2.244, T-990): B, another account allowed to score that once held
+  // the game (here the tablet, whose session was taken), names the plays A (the phone,
+  // holding the game now) recorded on its own scoring screen as B's own. Nothing of B's
+  // new plays is taken: A's plays end the run, so they are refused `game-moved`; the
+  // named play answers duplicate and stays once, as A recorded it.
+  it('refuses game-moved the new plays of a device naming as its own plays another account recorded itself', async () => {
     const { t, since, plays, phoneSession } = await takenOver();
     const theirs = plays[0]?.commandId ?? '';
     expect(statuses(await phonePlay(t, phoneSession, theirs))).toEqual(['accepted']);
     const recorded = t.db.state.events.find((e) => e.commandId === theirs);
+    expect(recorded?.accountId).toBe(otherScorekeeperId);
+    expect(recorded?.recordedThrough).toBeUndefined();
+    const lastBefore = t.db.state.events.length;
     expect(statuses(await send(t, plays, since))).toEqual([
       'duplicate',
-      ...plays.slice(1).map(() => 'accepted'),
+      ...plays.slice(1).map(() => 'game-moved'),
     ]);
-    const after = t.db.state.events.filter((e) => e.seq > since);
-    expect(after).toHaveLength(20);
-    expect(after.filter((e) => e.commandId === theirs)).toEqual([recorded]);
-    expect(recorded?.accountId).toBe(otherScorekeeperId);
-    // A play of theirs the batch does not name still means the game moved.
-    expect(statuses(await phonePlay(t, phoneSession, playUuid(98)))).toEqual(['accepted']);
-    const more = [...plays, { ...(plays[1] as TrackerCommand), commandId: playUuid(97) }];
-    expect(statuses(await send(t, more, since)).at(-1)).toBe('game-moved');
+    // Nothing added, nothing of A's dropped or changed.
+    expect(t.db.state.events).toHaveLength(lastBefore);
+    expect(t.db.state.events.filter((e) => e.commandId === theirs)).toEqual([recorded]);
+    // Sent again in smaller batches, still refused: `sent` never moved past A's play.
+    expect(statuses(await send(t, plays.slice(0, 2), since))).toEqual(['duplicate', 'game-moved']);
+    expect(statuses(await send(t, plays.slice(1), since))).toEqual(
+      plays.slice(1).map(() => 'game-moved'),
+    );
+    expect(t.db.state.events).toHaveLength(lastBefore);
   });
 
   it('takes a long list in several batches, one answer lost and the batch sent again, each play once', async () => {
@@ -354,12 +375,20 @@ describe('send these plays (S-43, T-335)', () => {
       answers.push(await each(commands.slice(i, i + 50)));
     return answers;
   };
+  // The owner's upload of the tablet's copy, as the copy upload endpoint sends it: marked
+  // as come in through a copy upload (T-990).
   const upload = (t: Tracker, phoneSession: string, commands: TrackerCommand[]) =>
     inBatches(commands, async (batch) =>
       statuses(
         await applyTrackerCommands(
           t.as(otherScorekeeperId),
-          { gameId, protocolVersion: 2, sessionId: phoneSession, commands: batch },
+          {
+            gameId,
+            protocolVersion: 2,
+            sessionId: phoneSession,
+            commands: batch,
+            throughCopyUpload: true,
+          },
           t.deps,
         ),
       ),

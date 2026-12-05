@@ -229,6 +229,7 @@ function tablePlayersOf(
           ...(e.payload[playSourceKey] === correctionPlaySource
             ? { source: correctionPlaySource }
             : {}),
+          ...(e.recordedThrough === undefined ? {} : { recordedThrough: e.recordedThrough }),
         })),
   };
 }

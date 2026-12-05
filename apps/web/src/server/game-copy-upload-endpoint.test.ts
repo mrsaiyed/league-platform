@@ -5,11 +5,12 @@ import {
   maxGameCopyLength,
   writeGameCopy,
 } from '@srleagues/contracts';
-import { readTrackerState, type CommandLogLine } from '@srleagues/core';
+import { readTrackerState, type CommandLogLine, type NewGameEvent } from '@srleagues/core';
 import { describe, expect, it } from 'vitest';
 import { commandContextOf } from './context.ts';
 import { uploadGameCopy } from './game-copy-upload-endpoint.ts';
 import { scoringSessionRequest } from './scoring-session-endpoint.ts';
+import { standInPeople } from './stand-in-cast.ts';
 import { sendTrackerCommands } from './tracker-commands-endpoint.ts';
 import {
   bears,
@@ -97,6 +98,165 @@ const copyOf = (commands: readonly ReturnType<typeof tap>[], game: string = game
       command: BatchCommand.parse(command),
     })),
   });
+
+/** A world whose recorded events are kept as the store was given them, to read their marks. */
+function worldKeepingEvents() {
+  const recorded: NewGameEvent[] = [];
+  const world = trackerWorld({
+    deps: (deps) => ({
+      ...deps,
+      transaction: (context, work) =>
+        deps.transaction(context, (tx) =>
+          work({
+            ...tx,
+            liveGames: {
+              ...tx.liveGames,
+              addEvents: async (events) => {
+                await tx.liveGames.addEvents(events);
+                recorded.push(...events);
+              },
+            },
+          }),
+        ),
+    }),
+  });
+  return { world, recorded };
+}
+
+/** The tablet sends its list of plays not saved (S-43, T-335), whoever holds the game now. */
+async function tabletSendsItsList(
+  world: World,
+  sessionId: string,
+  notSavedSince: number,
+  commands: readonly unknown[],
+) {
+  const game = games.hawksBears;
+  const context = await world.contextAs('scorekeeper', 'live', ['games', game, 'commands']);
+  const outcome = await sendTrackerCommands(
+    context,
+    game,
+    { protocolVersion: 2, sessionId, notSavedSince, commands },
+    world.tracker,
+    world.publishPlays,
+  );
+  return CommandReply.parse(outcome.answer.body).results.map((r) =>
+    r.status === 'refused' ? r.reason.code : r.status,
+  );
+}
+
+describe('a play that came in through a copy upload is marked by the server (step 2.244, T-990)', () => {
+  it("the owner uploads the scorekeeper's copy: its plays are marked, and the tablet's late plays are taken once", async () => {
+    const { world, recorded } = worldKeepingEvents();
+    const session = await tabletOpens(world);
+    const opening = theGame().slice(0, 3);
+    const sentLive = await tabletSends(world, session, opening);
+    expect(sentLive.results.map((r) => r.status)).toEqual(['accepted', 'accepted', 'accepted']);
+    const since = await sequenceOf(world);
+    // Offline: four baskets, then the copy is saved, then one more basket.
+    const baskets = [0, 1, 2, 3, 4].map((i) =>
+      tap({ type: 'score', side: 'home', playerId: hawks[i % 5], points: 2 }),
+    );
+    const copied = [...opening, ...baskets.slice(0, 4)];
+    const sent = await upload(world, { copy: copyOf(copied) }, { as: 'owner' });
+    const told = GameCopyUploadReply.parse(sent.reply);
+    if (told.status !== 'held-by-other') throw new Error(`not asked: ${told.status}`);
+    const taken = await upload(
+      world,
+      { copy: copyOf(copied), takeOver: { expectedHolderSince: told.holder.since } },
+      { as: 'owner' },
+    );
+    expect(taken.reply).toEqual({ status: 'uploaded', added: 4, alreadyThere: 3, notTaken: 0 });
+    // The tablet's own sends carry no mark; the upload's four are the owner's, marked.
+    expect(recorded.map((e) => e.recordedThrough ?? null)).toEqual([
+      null,
+      null,
+      null,
+      'copy-upload',
+      'copy-upload',
+      'copy-upload',
+      'copy-upload',
+    ]);
+    expect(recorded.map((e) => e.accountId)).toEqual([
+      ...opening.map(() => standInPeople.scorekeeper.accountId),
+      ...baskets.slice(0, 4).map(() => standInPeople.owner.accountId),
+    ]);
+    // The tablet lost the game: its five baskets go as "Send these plays".
+    expect(await tabletSendsItsList(world, session, since, baskets)).toEqual([
+      'duplicate',
+      'duplicate',
+      'duplicate',
+      'duplicate',
+      'accepted',
+    ]);
+    expect(await sequenceOf(world)).toBe(since + 5);
+    expect(await tabletSendsItsList(world, session, since, baskets)).toEqual(
+      baskets.map(() => 'duplicate'),
+    );
+    expect(await sequenceOf(world)).toBe(since + 5);
+    expect(recorded.at(-1)?.recordedThrough).toBeUndefined();
+  });
+
+  it("the same plays recorded by the owner's own scoring screen are not the tablet's: its late play is refused game-moved", async () => {
+    const { world, recorded } = worldKeepingEvents();
+    const session = await tabletOpens(world);
+    const opening = theGame().slice(0, 3);
+    await tabletSends(world, session, opening);
+    const since = await sequenceOf(world);
+    const baskets = [0, 1, 2].map((i) =>
+      tap({ type: 'score', side: 'home', playerId: hawks[i], points: 2 }),
+    );
+    // The owner takes the game on their own device and records, under the tablet's IDs,
+    // two plays: not through a copy upload, so not marked.
+    const ownerContext = await world.contextAs('owner', 'live', [
+      'games',
+      games.hawksBears,
+      'session',
+    ]);
+    const opened = await scoringSessionRequest(
+      ownerContext,
+      games.hawksBears,
+      { type: 'open', deviceId: 'owner-phone' },
+      world.tracker,
+    );
+    const asked = opened.body as { status: string; holder?: { since: number } };
+    const took = await scoringSessionRequest(
+      ownerContext,
+      games.hawksBears,
+      {
+        type: 'take-over',
+        deviceId: 'owner-phone',
+        confirmed: true,
+        expectedHolderSince: asked.holder?.since ?? 0,
+      },
+      world.tracker,
+    );
+    const ownerSession = (took.body as { sessionId?: string }).sessionId ?? '';
+    const commandsContext = await world.contextAs('owner', 'live', [
+      'games',
+      games.hawksBears,
+      'commands',
+    ]);
+    const direct = await sendTrackerCommands(
+      commandsContext,
+      games.hawksBears,
+      { protocolVersion: 2, sessionId: ownerSession, commands: baskets.slice(0, 2) },
+      world.tracker,
+      world.publishPlays,
+    );
+    expect(CommandReply.parse(direct.answer.body).results.map((r) => r.status)).toEqual([
+      'accepted',
+      'accepted',
+    ]);
+    const before = recorded.length;
+    expect(await tabletSendsItsList(world, session, since, baskets)).toEqual([
+      'duplicate',
+      'duplicate',
+      'game-moved',
+    ]);
+    expect(recorded).toHaveLength(before);
+    expect(await sequenceOf(world)).toBe(since + 2);
+  });
+});
 
 describe('POST …/games/{game}/copy: a copy uploaded from another device (step 2.70)', () => {
   it('the copy first, the tablet late: one result, the late taps answered duplicate', async () => {

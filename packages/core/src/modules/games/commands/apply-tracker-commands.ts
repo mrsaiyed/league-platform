@@ -132,6 +132,14 @@ export const applyTrackerCommands = defineCommand({
      * whoever may also correct the game.
      */
     sideAsTeam: z.enum(['home', 'away']).optional(),
+    /**
+     * Not a tracker's either (the endpoint refuses it): the copy upload endpoint sends the
+     * batch (step 2.70), so every event it records is marked as come in through a copy
+     * upload (T-990, step 2.244). Set by the server from the address the batch came in by,
+     * never from the uploaded file. Anyone who may score the game may upload a copy, so it
+     * needs no other permission.
+     */
+    throughCopyUpload: z.literal(true).optional(),
   }),
   allowed: async (context, input, tx: TrackerTx) =>
     (await mayScoreGame(context, tx, input.gameId)) &&
@@ -149,7 +157,13 @@ export const applyTrackerCommands = defineCommand({
       const refusal = buildVersionRefusal();
       return fail({ code: 'unsupported-protocol-version', accepted: refusal.accepted });
     }
-    const { gameId, withoutMercyOrLastMinutes: playedWithout, sideAsTeam, ...body } = input;
+    const {
+      gameId,
+      withoutMercyOrLastMinutes: playedWithout,
+      sideAsTeam,
+      throughCopyUpload,
+      ...body
+    } = input;
     const parsed = reader.safeParse(body);
     if (!parsed.success) {
       const issues = parsed.error.issues.map((issue) => ({
@@ -264,7 +278,8 @@ export const applyTrackerCommands = defineCommand({
             });
       if (explained !== seq) {
         // T-372: a list longer than a batch (a whole game's copy uploaded) is explained
-        // batch by batch. How far this batch explains the events, in order, is written as
+        // batch by batch, by its own plays the sender recorded or a copy upload brought
+        // in (T-990). How far this batch explains the events, in order, is written as
         // sent, so the next batch looks past it; its plays already there answer
         // duplicate (they add nothing), and any other is refused, to enter again.
         if (lost !== undefined && explained !== null && explained > (lost.sentSeq ?? since)) {
@@ -294,7 +309,6 @@ export const applyTrackerCommands = defineCommand({
       };
     }
     /** Every answer from here on: written down first, in this same transaction. */
-    /** Every answer from here on: written down first, in this same transaction. */
     const answer = async (results: CommandResult[], notKept: Readonly<Record<string, string>>) => {
       await noteAnswer?.();
       return ok(reply(seq, results, notKept));
@@ -317,6 +331,7 @@ export const applyTrackerCommands = defineCommand({
       playedWithout: playedWithout === true,
       ...(sessionSince === undefined ? {} : { sessionSince }),
       ...(sideAsTeam === undefined ? {} : { sideAsTeam }),
+      ...(throughCopyUpload === true ? { recordedThrough: 'copy-upload' as const } : {}),
     });
     seq = applied.seq;
     return answer(applied.results, applied.notKept);
