@@ -4,6 +4,8 @@ Moved out of `STATUS.md` on 2026-11-22 so that the status stays short (USAGE.md,
 
 ## Entries
 
+- 2026-12-05 02:04 UTC — 2.174 landed: League settings has a Features section (player pages, live stats, awards page, sponsors page), every switch on as before; a part switched off is not found and its data kept; live stats off offers no new game for live scoring (S-331, T-974, S-234 change).
+
 - 2026-12-05 01:37 UTC — 2.184 part 1 landed: a team's page opens on its roster with Roster, Details, Who sees the numbers and Remove as parts; each roster line opens its own form and a save returns to it (S-330, T-973).
 
 - 2026-12-05 00:56 UTC — 2.323 landed: an admin adds, replaces and removes a sponsor's logo in League settings; the home, sponsors page and tier block show it (migration 0065; T-971, S-328 decided for you); a refused list form no longer fills its neighbours with scripts off.
