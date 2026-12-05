@@ -65,7 +65,26 @@ function clock() {
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-function world(initial = snapshot(0)) {
+/** Whether the page is in sight, moved by hand (step 2.116). */
+function sight() {
+  let out = false;
+  const back: (() => void)[] = [];
+  return {
+    hidden: () => out,
+    onVisible: (run: () => void) => {
+      back.push(run);
+      return () => void back.splice(back.indexOf(run), 1);
+    },
+    hide: () => void (out = true),
+    show: () => {
+      out = false;
+      for (const run of [...back]) run();
+    },
+    watchers: () => back.length,
+  };
+}
+
+function world(initial = snapshot(0), page = sight()) {
   let handlers: LiveHandlers<LiveMessage> | undefined;
   let closed = false;
   const subscriber: LiveSubscriber = {
@@ -92,9 +111,12 @@ function world(initial = snapshot(0)) {
     },
     onChange: (f) => void seen.push(f),
     timers: time.timers,
+    hidden: page.hidden,
+    onVisible: page.onVisible,
   });
   return {
     handle,
+    page,
     fetches,
     seen,
     advance: time.advance,
@@ -129,6 +151,38 @@ describe('a snapshot that cannot be had while the connection says it is open (T-
     // Not live, or a refused connection whose snapshots come: nothing said.
     expect(cutOff(false, { connection: 'open', fetchFailed: true })).toBe(false);
     expect(cutOff(true, { connection: 'unavailable' })).toBe(false);
+  });
+});
+
+describe('a page out of sight (step 2.116, T-996)', () => {
+  it('asks nothing while hidden, asks at once back in sight, then every 5 seconds again', async () => {
+    const w = world();
+    w.connect('unavailable');
+    await w.advance(5_000);
+    expect(w.fetches).toEqual([5_000]);
+    w.page.hide();
+    await w.advance(60_000);
+    expect(w.fetches).toEqual([5_000, 10_000]); // the one already planned, then none
+    w.page.show();
+    await settle();
+    expect(w.fetches).toEqual([5_000, 10_000, 65_000]);
+    await w.advance(5_000);
+    expect(w.fetches).toEqual([5_000, 10_000, 65_000, 70_000]);
+  });
+
+  it('still applies messages while hidden, and stops watching sight once closed', async () => {
+    const w = world();
+    w.connect('open');
+    await settle();
+    w.page.hide();
+    w.send(message(1));
+    expect(w.last()?.game.sequence).toBe(1);
+    expect(w.page.watchers()).toBe(1);
+    w.handle.close();
+    expect(w.page.watchers()).toBe(0);
+    w.page.show();
+    await settle();
+    expect(w.fetches).toEqual([0]); // the catch-up on opening only
   });
 });
 

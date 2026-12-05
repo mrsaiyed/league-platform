@@ -20,3 +20,11 @@ export {
   type SupabaseRealtimeSubscriberOptions,
   type WebSocketLike,
 } from './supabase-realtime-subscriber.ts';
+export {
+  liveServiceMarkId,
+  liveServiceOnPage,
+  readLiveService,
+  subscriberFor,
+  subscriberOnThisPage,
+  type LiveServiceOnPage,
+} from './live-service-on-page.ts';
