@@ -4,6 +4,8 @@ Moved out of `STATUS.md` on 2026-11-22 so that the status stays short (USAGE.md,
 
 ## Entries
 
+- 2026-12-05 23:03 UTC — Step 2.100 landed: T1, T2, T4, T8 and P2 corrected to the code; record 109 for logging and error reports; T8 §12 gains four failure rows; eight business answers labelled Decided for you; S-357 decided for you (an old domain keeps forwarding); T-1007 to T-1009.
+
 - 2026-12-05 21:42 UTC — part 2: the refusal, titles, the signed-out notice and the team page's my-team form are the same for every visitor (T-995, S-348 decided for you); reviewed: one High fixed (admin pages that refuse by their own rule told an admin to sign in)
 
 - 2026-12-05 21:40 UTC — T10 places every row of the 2.105 audit's section 4 in its stage or after stage 6; stage 4 holds the agreement record and per-league email counts before the first outside league; help articles written with each feature (T-994); each league's email allowance is written in its agreement record (S-347, decided for you); a second reader found ten of ten
