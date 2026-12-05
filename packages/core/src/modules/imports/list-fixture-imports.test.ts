@@ -150,4 +150,80 @@ describe('an import that keeps its promises (step 2.166)', () => {
     expect(again.status).toBe('ready');
     expect(JSON.stringify(world.db.state.draft)).toBe(changesBefore);
   });
+
+  it('names a game with home and away swapped as a likely repeat, and the admin keeps or leaves it out (step 2.326)', async () => {
+    const world = memoryImports();
+    const first = await uploaded(world, weeksCsv);
+    await applyFixtureImport(
+      world.as(ownerId),
+      { importId: first.id, version: first.version },
+      world.deps,
+    );
+    // Row 2 is a game the schedule has, row 3 is new, row 4 is row 2's game the other way round.
+    const again = await uploaded(
+      world,
+      [
+        'Date,Time,Home,Away,Round',
+        '2027-01-02,18:00,Team 1,Team 2,Week 1',
+        '2027-01-16,18:00,Team 1,Team 3,Week 3',
+        '2027-01-02,20:00,Team 2,Team 1,Week 1',
+      ].join('\n'),
+    );
+    expect(again.alreadyScheduled).toEqual([2]);
+    expect(again.likelyRepeats).toEqual([4]);
+    const gamesOf = () =>
+      (parseDraftDocument(world.db.state.draft?.changes)?.changes ?? []).flatMap((c) =>
+        c.kind === 'add-game' ? [c.game] : [],
+      );
+    const before = gamesOf().length;
+    // The admin leaves out the game already there and the likely repeat.
+    const applied = await applyFixtureImport(
+      world.as(ownerId),
+      { importId: again.id, version: again.version, leaveOut: [2, 4] },
+      world.deps,
+    );
+    expect(applied).toMatchObject({ ok: true, value: { gamesAdded: 1 } });
+    const added = gamesOf().slice(before);
+    expect(added.map((g) => [g.date, g.awayTeamId === g.homeTeamId])).toEqual([
+      ['2027-01-16', false],
+    ]);
+    // The undo takes out only the one game added.
+    expect(
+      await undoFixtureImport(
+        world.as(ownerId),
+        { importId: again.id, version: again.version + 1 },
+        world.deps,
+      ),
+    ).toEqual({ ok: true, value: { gamesRemoved: 1 } });
+    expect(gamesOf()).toHaveLength(before);
+  });
+
+  it('keeps a likely repeat when the admin does not leave it out, and refuses leaving out every row', async () => {
+    const world = memoryImports();
+    const first = await uploaded(world, weeksCsv);
+    await applyFixtureImport(
+      world.as(ownerId),
+      { importId: first.id, version: first.version },
+      world.deps,
+    );
+    const again = await uploaded(
+      world,
+      ['Date,Time,Home,Away', '2027-01-02,20:00,Team 2,Team 1'].join('\n'),
+    );
+    expect(again.likelyRepeats).toEqual([2]);
+    expect(
+      await applyFixtureImport(
+        world.as(ownerId),
+        { importId: again.id, version: again.version, leaveOut: [2] },
+        world.deps,
+      ),
+    ).toEqual({ ok: false, error: { code: 'all-left-out' } });
+    expect(
+      await applyFixtureImport(
+        world.as(ownerId),
+        { importId: again.id, version: again.version },
+        world.deps,
+      ),
+    ).toMatchObject({ ok: true, value: { gamesAdded: 1 } });
+  });
 });

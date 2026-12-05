@@ -50,6 +50,12 @@ export type FixtureImportView = {
    * teams and not cancelled, said before anything is added (step 2.166).
    */
   readonly alreadyScheduled: readonly number[];
+  /**
+   * While ready: the rows whose game the schedule or its draft has on the same day with the
+   * home and away teams the other way round, not cancelled: a likely repeat the admin keeps
+   * or leaves out (step 2.326, S-351). A row already scheduled is not listed here too.
+   */
+  readonly likelyRepeats: readonly number[];
 };
 
 export const getFixtureImport = defineCommand({
@@ -95,7 +101,8 @@ export const getFixtureImport = defineCommand({
       scoresRecorded: created?.scores.filter((s) => s.recorded).length ?? 0,
       scoresWaiting: created?.scores.filter((s) => !s.recorded).length ?? 0,
       roundsToAdd: state === undefined ? [] : newRounds(state, fixtures),
-      alreadyScheduled: state === undefined ? [] : alreadyScheduled(state, fixtures),
+      alreadyScheduled: state === undefined ? [] : alreadyScheduled(state, fixtures, false),
+      likelyRepeats: state === undefined ? [] : likelyRepeats(state, fixtures),
     });
   },
 });
@@ -115,10 +122,14 @@ function newRounds(state: ScheduleState, fixtures: readonly DraftFixture[]): rea
   return importRounds(state.rounds, fixtures).added.map((r) => r.label);
 }
 
-/** The rows whose game the schedule has already: same day, same home and away teams. */
+/**
+ * The rows whose game the schedule has already: same day, same home and away teams; with
+ * `swapped`, the same day with the sides the other way round.
+ */
 function alreadyScheduled(
   state: ScheduleState,
   fixtures: readonly DraftFixture[],
+  swapped: boolean,
 ): readonly number[] {
   const key = (date: string, home: string, away: string) => `${date} ${home} ${away}`;
   const there = new Set(
@@ -127,6 +138,16 @@ function alreadyScheduled(
       .map((g) => key(g.date, g.homeTeamId, g.awayTeamId)),
   );
   return fixtures
-    .filter((f) => there.has(key(f.date, f.homeTeamId, f.awayTeamId)))
+    .filter((f) =>
+      there.has(
+        swapped ? key(f.date, f.awayTeamId, f.homeTeamId) : key(f.date, f.homeTeamId, f.awayTeamId),
+      ),
+    )
     .map((f) => f.rowNumber);
+}
+
+/** The rows whose game the schedule has with the sides swapped, and not as they are. */
+function likelyRepeats(state: ScheduleState, fixtures: readonly DraftFixture[]): readonly number[] {
+  const same = new Set(alreadyScheduled(state, fixtures, false));
+  return alreadyScheduled(state, fixtures, true).filter((row) => !same.has(row));
 }

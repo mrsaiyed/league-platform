@@ -2,7 +2,7 @@ import { getFixtureImport, type AccessReader, type Grant } from '@srleagues/core
 import { describe, expect, it } from 'vitest';
 import { standInFixtureImport } from '../../server/stand-in-fixture-import.ts';
 import { testWorld } from '../../server/stand-in-world.test-helper.ts';
-import { runImportAction } from './run-import-action.ts';
+import { leftOutRowsOf, runImportAction } from './run-import-action.ts';
 
 const leagueId = '01900000-0000-7000-8000-000000000001';
 const otherLeagueId = '01900000-0000-7000-8000-000000000002';
@@ -221,5 +221,15 @@ describe('the two discards', () => {
       code: 'import-not-found',
       importId: fixturesId,
     });
+  });
+});
+
+describe('the rows left out of a fixtures import (step 2.326)', () => {
+  it('sends each ticked row the preview named, or all of them, and nothing else', () => {
+    const flagged = '2,4,7';
+    expect(leftOutRowsOf({ flagged })).toEqual([]);
+    expect(leftOutRowsOf({ flagged, 'leaveOut-4': 'yes', 'leaveOut-9': 'yes' })).toEqual([4]);
+    expect(leftOutRowsOf({ flagged, leaveOutAll: 'yes' })).toEqual([2, 4, 7]);
+    expect(leftOutRowsOf({ flagged: '2,x,99999999', leaveOutAll: 'yes' })).toEqual([2]);
   });
 });

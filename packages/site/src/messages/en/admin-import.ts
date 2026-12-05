@@ -7,9 +7,9 @@ export const enAdminImport = {
   // Games of the file the schedule has already, said before anything is added (step 2.166).
   'admin.import.alreadyRow': 'already in the schedule',
   'admin.import.alreadyScheduled_one':
-    '{count} of these games is already in the schedule (row {rows}). Adding it puts it in twice: take that row out of the file unless you mean to.',
+    '{count} of these games is already in the schedule (row {rows}). Adding it puts it in twice: tick it below to leave it out, unless you mean to add it again.',
   'admin.import.alreadyScheduled_other':
-    '{count} of these games are already in the schedule (rows {rows}). Adding them puts them in twice: take those rows out of the file unless you mean to.',
+    '{count} of these games are already in the schedule (rows {rows}). Adding them puts them in twice: tick them below to leave them out, unless you mean to add them again.',
   'admin.import.apply_one': 'Add {count} game to the schedule draft',
   'admin.import.apply_other': 'Add {count} games to the schedule draft',
   'admin.import.backToSchedule': 'Back to the schedule',
@@ -45,6 +45,8 @@ export const enAdminImport = {
   'admin.import.error.ages-unconfirmed':
     'Some birth dates make a person very young or very old. Tick the box to keep them, or fix the file and upload it again.',
   // Which row a refusal is about (step 2.75 fix 1), said after it.
+  'admin.import.error.all-left-out':
+    'Every row of the file is left out, so there is nothing to add. Untick a row to add it, or upload another file.',
   'admin.import.error.atRow': 'Row {row}.',
   'admin.import.error.birth-date-in-future':
     'A birth date in the file is after today. Fix it and upload the file again.',
@@ -116,6 +118,15 @@ export const enAdminImport = {
     'Save the spreadsheet as CSV (UTF-8). Give it one row per game with columns for the date, home team and away team, and if you have them the time, venue, court, {word:round}, game number and final scores. Team and venue names must match the ones in this season. A score decided in overtime can carry the mark after it, such as “61-60 OT” or “61 2OT”.',
   'admin.import.intro':
     'Add many games at once from a spreadsheet. The games go into the schedule draft, so nothing reaches the public until you publish the schedule.',
+  // A row the admin keeps or leaves out before adding (step 2.326, S-351).
+  'admin.import.leaveOut': 'Leave out row {row}',
+  'admin.import.leaveOutAll': 'Leave out every row named above',
+  'admin.import.leaveOutTitle': 'Rows to leave out (a row not ticked is added)',
+  'admin.import.likelyRepeatRow': 'likely a repeat, home and away swapped',
+  'admin.import.likelyRepeats_one':
+    '{count} of these games is likely already in the schedule with home and away swapped (row {rows}). Tick it below to leave it out, or leave it to add it as well.',
+  'admin.import.likelyRepeats_other':
+    '{count} of these games are likely already in the schedule with home and away swapped (rows {rows}). Tick them below to leave them out, or leave them to add them as well.',
   'admin.import.moreGames_one': 'And {count} more game not shown here.',
   'admin.import.moreGames_other': 'And {count} more games not shown here.',
   'admin.import.moreProblems_one': 'And {count} more row with a problem.',

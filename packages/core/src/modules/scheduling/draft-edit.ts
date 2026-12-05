@@ -156,6 +156,7 @@ export async function editDraft<CheckError extends { readonly code: string } = n
   } else {
     changes = isChangeList(args.change) ? args.change : [args.change];
   }
+  changes = withSeen(sofar, changes);
   const [first] = changes;
   let clashes: readonly Clash[];
   if (changes.length === 1) {
@@ -212,4 +213,29 @@ export async function editDraft<CheckError extends { readonly code: string } = n
       changes.length === 1 ? { change: first.kind } : { change: first.kind, count: changes.length },
   });
   return ok({ draftId, version, basedOnRevision: latest, clashes });
+}
+
+/**
+ * Each move and swap keeps the status its games have as it is made (step 2.326), so a game
+ * postponed or called off afterwards is not moved by it when the draft is published.
+ */
+function withSeen(state: ScheduleState, changes: DraftChanges): DraftChanges {
+  const statusOf = (id: string) => state.games.find((g) => g.id === id)?.status;
+  const [head, ...rest] = changes.map((change): DraftChange => {
+    if (change.kind === 'move-game') {
+      const seen = statusOf(change.gameId);
+      return seen === undefined ? change : { ...change, seen };
+    }
+    if (change.kind === 'swap-games') {
+      const seen = statusOf(change.gameId);
+      const otherSeen = statusOf(change.otherGameId);
+      return {
+        ...change,
+        ...(seen === undefined ? {} : { seen }),
+        ...(otherSeen === undefined ? {} : { otherSeen }),
+      };
+    }
+    return change;
+  });
+  return head === undefined ? changes : [head, ...rest];
 }

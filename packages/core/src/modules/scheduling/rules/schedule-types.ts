@@ -78,7 +78,11 @@ export type ScheduleState = {
 
 export type DraftChange =
   | { kind: 'add-game'; game: ScheduleGame }
-  | { kind: 'move-game'; gameId: string; to: ScheduleSlot }
+  /**
+   * `seen` is the game's status when the change was made (step 2.326): a game postponed or
+   * called off after it is not moved by the change (a draft saved before then has none).
+   */
+  | { kind: 'move-game'; gameId: string; to: ScheduleSlot; seen?: ScheduleGame['status'] }
   /**
    * Takes back the draft's new date of a game (step 2.53): the game goes back to the slot
    * and status it has in the published schedule, which the command copies in.
@@ -89,7 +93,13 @@ export type DraftChange =
       to: ScheduleSlot;
       status: 'scheduled' | 'postponed';
     }
-  | { kind: 'swap-games'; gameId: string; otherGameId: string }
+  | {
+      kind: 'swap-games';
+      gameId: string;
+      otherGameId: string;
+      seen?: ScheduleGame['status'];
+      otherSeen?: ScheduleGame['status'];
+    }
   | { kind: 'remove-game'; gameId: string }
   /**
    * Drops the draft's removal of a game (step 2.185): the game comes back as the draft last
@@ -125,7 +135,12 @@ export type ChangeError =
   | { code: 'invalid-date'; value: string }
   /** A round's date the database would refuse (rounds_date_plausible: 1900 to 2999). */
   | { code: 'date-out-of-range'; value: string }
-  | { code: 'invalid-time'; value: string };
+  | { code: 'invalid-time'; value: string }
+  /**
+   * The game was postponed or called off after the change was made (step 2.326): the
+   * change is left out, so publishing keeps what was done to the game.
+   */
+  | { code: 'game-status-changed'; gameId: string };
 
 export type Clash =
   | {

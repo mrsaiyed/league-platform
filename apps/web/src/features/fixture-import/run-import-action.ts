@@ -77,6 +77,19 @@ export type PeopleChoices = {
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
+ * The rows the admin ticked to leave out of a fixtures import (step 2.326): each named row,
+ * or every row the preview named when "leave out every row" is ticked.
+ */
+export function leftOutRowsOf(text: ImportFields['text']): readonly number[] {
+  const flagged = (text['flagged'] ?? '')
+    .split(',')
+    .filter((n) => /^\d{1,5}$/.test(n))
+    .map(Number);
+  if (text['leaveOutAll'] === 'yes') return flagged;
+  return flagged.filter((row) => text[`leaveOut-${row}`] === 'yes');
+}
+
+/**
  * The people preview's form (fix 1): `shown` lists the rows shown as possible duplicates,
  * and `dup-<row>` holds each one's choice, a person's id or `new`. A row with no choice
  * sends none: the apply refuses it, never picks for the admin (S-281). `same-<row>` holds a
@@ -158,7 +171,11 @@ export async function runImportAction(
     case 'apply': {
       const applied = await applyFixtureImport(
         context,
-        { importId, version: versionOf(fields.text['version']) },
+        {
+          importId,
+          version: versionOf(fields.text['version']),
+          leaveOut: leftOutRowsOf(fields.text),
+        },
         deps,
       );
       return applied.ok

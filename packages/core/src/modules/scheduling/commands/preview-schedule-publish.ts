@@ -25,6 +25,8 @@ export type SchedulePublishPreview = {
   readonly peopleCount: number;
   readonly clashes: readonly Clash[];
   readonly blockers: readonly PublishBlocker[];
+  /** The games whose postponement or calling off publishing keeps, leaving out the draft's move of them (step 2.326). */
+  readonly keptGames: readonly string[];
   readonly canPublish: boolean;
 };
 
@@ -58,6 +60,7 @@ export const previewSchedulePublish = defineCommand({
       peopleCount: plan.peopleAffected,
       clashes: plan.clashes,
       blockers: plan.blockers,
+      keptGames: plan.keptGames,
       canPublish: plan.blockers.length === 0,
     });
   },

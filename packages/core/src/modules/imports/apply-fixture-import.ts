@@ -30,6 +30,9 @@ import { importRounds, roundKey, roundLabel } from './import-rounds.ts';
 import { mayImportInto } from './policy.ts';
 import type { ImportsTx } from './ports.ts';
 
+/** At most as many rows as a fixtures file may have games. */
+const maxLeftOut = 10_000;
+
 export type ApplyFixtureImportError =
   | {
       readonly code:
@@ -43,7 +46,9 @@ export type ApplyFixtureImportError =
         | 'draft-too-large'
         | 'draft-changed'
         | 'teams-changed'
-        | 'venues-changed';
+        | 'venues-changed'
+        /** Every row of the file was left out (step 2.326): there is nothing to add. */
+        | 'all-left-out';
     }
   /** A row names a team that has left the league since (S-87): no new game for it. */
   | { readonly code: 'team-left'; readonly teamIds: readonly string[] }
@@ -61,7 +66,15 @@ export const applyFixtureImport = defineCommand({
   name: 'imports.apply_fixture_import',
   permission: 'schedule.import',
   refusedInArchivedSeason: importInArchivedSeason,
-  input: z.object({ importId: z.uuid(), version: z.number().int().positive() }),
+  input: z.object({
+    importId: z.uuid(),
+    version: z.number().int().positive(),
+    /**
+     * The file's rows the admin leaves out (step 2.326, S-351): a game the preview named as
+     * already in the schedule or a likely repeat. Every other row is added.
+     */
+    leaveOut: z.array(z.number().int().positive()).max(maxLeftOut).optional(),
+  }),
   allowed: async (context, input, tx: ImportsTx) => {
     const found = await tx.imports.find(input.importId);
     return mayImportInto(context, tx, 'schedule.import', found?.seasonId ?? null);
@@ -77,8 +90,13 @@ export const applyFixtureImport = defineCommand({
     }
     if (found.version !== input.version) return fail({ code: 'changed-since-read' });
     if (found.status !== 'ready') return fail({ code: 'not-ready' });
-    const report = parseFixtureReport(found.report);
-    if (report === undefined) return fail({ code: 'report-unreadable' });
+    const read = parseFixtureReport(found.report);
+    if (read === undefined) return fail({ code: 'report-unreadable' });
+    const leftOut = new Set(input.leaveOut ?? []);
+    const report = { ...read, fixtures: read.fixtures.filter((f) => !leftOut.has(f.rowNumber)) };
+    if (report.fixtures.length === 0 && read.fixtures.length > 0) {
+      return fail({ code: 'all-left-out' });
+    }
     const seasonId = found.seasonId;
     const store = tx.scheduling;
     if ((await store.findSeason(seasonId)) === undefined) return fail({ code: 'season-not-found' });
@@ -206,7 +224,12 @@ export const applyFixtureImport = defineCommand({
     await recordActivity(tx, context, {
       action: 'imports.apply_fixture_import',
       target: { type: 'import', id: found.id },
-      details: { games: gameIds.length },
+      details: {
+        games: gameIds.length,
+        ...(read.fixtures.length > gameIds.length
+          ? { leftOut: read.fixtures.length - gameIds.length }
+          : {}),
+      },
     });
     return ok({ gamesAdded: gameIds.length, scoresWaiting: scores.length, clashCount });
   },
