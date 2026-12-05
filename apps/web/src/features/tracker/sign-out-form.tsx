@@ -14,7 +14,7 @@
 import { useEffect, useRef, type FormEvent, type MouseEvent, type ReactNode } from 'react';
 import { clearDeviceAccount, markSignedInHere } from './device-account.ts';
 import { forgetOpenedGamesOnDevice } from './indexeddb-opened-game-storage.ts';
-import { forgetAllDrafts } from './players-form.ts';
+import { forgetAllDrafts } from './players-drafts.ts';
 import { forgetTrackerPagesOnDevice } from './tracker-worker-registration.ts';
 import {
   beforeSignOut,
