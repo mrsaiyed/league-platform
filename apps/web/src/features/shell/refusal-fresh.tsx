@@ -9,10 +9,10 @@
 // asks the server for the page again, once, and draws the refusal only when the fresh one
 // has come, for whoever is signed in now: on a slow connection the person sees the page go
 // blank for a moment, never another account's name. A refusal that came with its own whole
-// page is already fresh, and is drawn at once. With scripts off this does nothing, and
-// neither the refusal nor "Page not found" is drawn at all: Next.js 16.4 sends a refused
-// page as an empty shell that only its script fills in (record 020). Drawing them without
-// scripts is step 2.217. It holds no words.
+// page is already fresh, and is drawn at once. With scripts off this does nothing: since
+// step 2.217 a gate's refusal on a whole page is drawn by the server by the league layouts
+// in place of the page (record 108); a page's own "Page not found" is still an empty shell that only
+// Next.js's script fills in. It holds no words.
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, useTransition, type ReactNode } from 'react';
 
