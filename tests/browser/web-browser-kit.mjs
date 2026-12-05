@@ -245,9 +245,37 @@ export async function axeProblems(page) {
     .waitForFunction(() => document.title.trim() !== '', null, { timeout: 5000 })
     .catch(() => {});
   axeSource ??= readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
-  // A page evaluation, not a script tag: a page's own content rules cannot refuse it.
-  await page.evaluate(axeSource);
-  return page.evaluate(async () => {
+  // A page opened with scripts off cannot run the engine (its timers never fire, so the
+  // run never ends). Its HTML, as drawn, is then read in a window of its own with scripts
+  // on: the scripts taken out of it, its address as the base so its styles load (step 2.81).
+  const answers = await Promise.race([
+    page.evaluate(() => new Promise((done) => setTimeout(() => done(true), 0))).catch(() => false),
+    new Promise((resolve) => setTimeout(() => resolve(false), 2000)),
+  ]);
+  let target = page;
+  let window;
+  if (!answers) {
+    const html = (await page.content()).replace(/<script\b[\s\S]*?<\/script>/gi, '');
+    window = await page.context().browser().newContext({ viewport: page.viewportSize() });
+    target = await window.newPage();
+    await target.setContent(
+      html.replace(/<head\b[^>]*>/i, (m) => `${m}<base href="${page.url()}">`),
+      {
+        waitUntil: 'load',
+      },
+    );
+  }
+  try {
+    // A page evaluation, not a script tag: a page's own content rules cannot refuse it.
+    await target.evaluate(axeSource);
+    return await runAxe(target);
+  } finally {
+    await window?.close();
+  }
+}
+
+function runAxe(target) {
+  return target.evaluate(async () => {
     const result = await window.axe.run(document, { resultTypes: ['violations'] });
     return result.violations
       .filter((v) => v.impact === 'serious' || v.impact === 'critical')

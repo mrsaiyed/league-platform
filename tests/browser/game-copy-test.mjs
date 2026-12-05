@@ -37,6 +37,8 @@ import {
   trackerPath,
 } from './tracker-driver.mjs';
 import {
+  accessibilityProblems,
+  axeProblems,
   buildNext,
   freePort,
   launch,
@@ -234,6 +236,8 @@ async function copyRun(browser, uploader) {
 
     await step(`${at}: the copy is uploaded from another computer`, async () => {
       await u.page.goto(`${origin}${uploadPath}`);
+      const problems = [...(await accessibilityProblems(u.page)), ...(await axeProblems(u.page))];
+      note(`${at}: accessibility: the upload page`, problems.length === 0, problems.join('; '));
       const held = await upload(u.page, copyFile);
       const said = (await held.innerText()).trim();
       note(

@@ -26,6 +26,7 @@
 //   the raw HTML of the answer to the post (step 2.175).
 import {
   accessibilityProblems,
+  axeProblems,
   buildNext,
   freePort,
   launch,
@@ -148,7 +149,7 @@ const seenWhole = (locator) =>
   });
 
 async function accessible(page, label) {
-  const problems = await accessibilityProblems(page);
+  const problems = [...(await accessibilityProblems(page)), ...(await axeProblems(page))];
   note(`accessibility: ${label}`, problems.length === 0, problems.join('; '));
   const [width, inner] = await page.evaluate(() => [
     document.documentElement.scrollWidth,

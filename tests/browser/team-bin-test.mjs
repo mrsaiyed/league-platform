@@ -24,6 +24,7 @@ import fs from 'node:fs';
 import {
   answered,
   accessibilityProblems,
+  axeProblems,
   buildNext,
   freePort,
   launch,
@@ -96,7 +97,7 @@ if (built) {
       return publicPage.locator('main').innerText();
     };
     const accessible = async (label) => {
-      const problems = await accessibilityProblems(page);
+      const problems = [...(await accessibilityProblems(page)), ...(await axeProblems(page))];
       note(`accessibility: ${label}`, problems.length === 0, problems.join('; '));
       const wide = await page.evaluate(
         () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
