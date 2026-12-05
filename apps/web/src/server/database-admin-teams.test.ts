@@ -892,7 +892,8 @@ describe("core's event handlers on the teams area's commands (T-24)", () => {
       );
       return standings.tables.flatMap((t) => t.lines.map((line) => line.team.id)).sort();
     };
-    // A team added has no line yet: no result has moved the table since.
+    // A team added is in the standings at once (step 2.190: the read fills in a team no
+    // result has saved yet), so this checks that the handler's rebuild keeps every team.
     must(
       'team',
       await createTeam(
@@ -904,7 +905,7 @@ describe("core's event handlers on the teams area's commands (T-24)", () => {
     const listed = (await ports.adminTeams.teams(ownerOf(leagueId), season?.id ?? '')).map(
       (t) => t.id,
     );
-    expect(await teamsIn()).not.toEqual([...listed].sort());
+    expect(await teamsIn()).toEqual([...listed].sort());
     const event = { type: gameFinalized, leagueId, gameId: randomUUID(), seasonId: season?.id };
     await ports.adminTeams.deps.transaction(ownerOf(leagueId), (tx) => handler.handle(event, tx));
     // Worked out again in the teams area's transaction: every team of the season is in it.
