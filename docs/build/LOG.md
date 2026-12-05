@@ -4,6 +4,8 @@ Moved out of `STATUS.md` on 2026-11-22 so that the status stays short (USAGE.md,
 
 ## Entries
 
+- 2026-12-05 10:33 UTC — part 1: the account button and the refusal's signed-in line read after the page by one private read (T-989; reviewed: two Highs and two Mediums fixed; one GitHub fix round: a prop name, 70 KB of core in the browser, the sign-out test)
+
 - 2026-12-05 09:19 UTC — part 2: a missing game, the tracker's 403 and words of ours with no route draw with scripts off (T-988; reviewed: a live game's refresh no longer reads the game twice, fixed); left: a missing team or player, a hidden season, a missing page, /admin/<no area>
 
 - 2026-12-05 08:21 UTC — an email address with a letter outside plain ASCII gets an account of its own and is never joined to another mailbox's (migration 0067, T-987; reviewed: erase_account compared with the wider lower(), fixed)

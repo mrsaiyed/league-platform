@@ -425,3 +425,5 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 - 2.197: the live view has no foul-limit mark (its one mark slot is On the floor); the focus scroll of table-edge applies to every table (standings too), not reviewed beyond the browser tests
 
 - 2.251: old kept answers are swept only by the league's next save or its purge (a cross-league sweep needs a staff path); the two copies were tried without a proxy in front and not on a hosted database
+
+- with scripts off a coach needs three taps to reach their team and /account has no My team (2.176 part 1); the game page's size budget is parked at 205 KB until 2027-03-01
