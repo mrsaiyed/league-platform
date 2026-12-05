@@ -19,10 +19,11 @@ const words = {
 const coach: MyTeamReply = {
   teams: ['rockets'],
   startsOn: 'rockets',
+  opensOn: '/harbor-city/teams/rockets',
   marked: [{ slug: 'rockets', name: 'Rockets', color: null, href: '/harbor-city/teams/rockets' }],
   words,
 };
-const nothing: MyTeamReply = { teams: [], startsOn: null, marked: [] };
+const nothing: MyTeamReply = { teams: [], startsOn: null, opensOn: null, marked: [] };
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe('sharedMyTeam', () => {
@@ -126,6 +127,8 @@ describe('what a team page says', () => {
     for (const href of ['https://elsewhere.example/x', '//elsewhere.example/x', 'javascript:x']) {
       const marked = [{ ...coach.marked[0], href }];
       expect(myTeamReply.safeParse({ ...coach, marked }).success, href).toBe(false);
+      // Where the league home sends someone (step 2.176 part 3): this site only.
+      expect(myTeamReply.safeParse({ ...coach, opensOn: href }).success, href).toBe(false);
     }
   });
 });

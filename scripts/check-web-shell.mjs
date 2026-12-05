@@ -524,21 +524,23 @@ const cases = [
   ['owner', '/north-valley/admin/teams', 200, ['Add a team'], ['id="site-season"']],
   // The start page for members (step 2.44, U-5, R-10). North Valley keeps the league home;
   // Harbor City starts members on their team: a member with a roster place, or the team a
-  // device remembers. The league home is always one tap away (start=league).
-  ['visitor', '/north-valley', 200, ['Recent results', 'start=league']],
+  // device remembers. The league home is always one tap away (start=league). Since step
+  // 2.176 part 3 (T-997) the home is the same page for all and the page's my-team read
+  // sends them on (coach-finds-team-test); with scripts off "My team" is in it (S-350).
+  ['visitor', '/north-valley', 200, ['Recent results', 'start=league', 'href="/north-valley/my"']],
   ['coach', '/north-valley', 200, ['Recent results']],
-  ['visitor', '/harbor-city', 200, ['Recent results']],
+  ['visitor', '/harbor-city', 200, ['Recent results', 'href="/harbor-city/my"']],
   ['stranger', '/harbor-city', 200, ['Recent results']],
-  ['coach', '/harbor-city', 307, [], [], '/harbor-city/teams/rockets'],
+  ['coach', '/harbor-city', 200, ['Recent results', 'href="/harbor-city/my"']],
   ['coach', '/harbor-city?start=league', 200, ['Recent results']],
   ['coach', '/harbor-city?season=winter', 200, ['Recent results']],
   [
     'visitor',
     '/harbor-city',
-    307,
+    200,
+    ['Recent results'],
     [],
-    [],
-    '/harbor-city/teams/comets',
+    undefined,
     `srl_my_team_${harborCity}=comets`,
   ],
   [
@@ -621,14 +623,19 @@ const cases = [
     'coach',
     `/api/v1/leagues/${harborCity}/my-team`,
     200,
-    ['"teams":["rockets"]', '"startsOn":"rockets"', '"href":"/harbor-city/teams/rockets"'],
+    [
+      '"teams":["rockets"]',
+      '"startsOn":"rockets"',
+      '"opensOn":"/harbor-city/teams/rockets"',
+      '"href":"/harbor-city/teams/rockets"',
+    ],
     ['herons'],
   ],
   [
     'visitor',
     `/api/v1/leagues/${harborCity}/my-team`,
     200,
-    ['{"teams":[],"startsOn":null,"marked":[]}'],
+    ['{"teams":[],"startsOn":null,"opensOn":null,"marked":[]}'],
     ['Your team'],
   ],
   [
@@ -644,7 +651,7 @@ const cases = [
     'visitor',
     `/api/v1/leagues/${harborCity}/my-team`,
     200,
-    ['{"teams":[],"startsOn":null,"marked":[]}'],
+    ['{"teams":[],"startsOn":null,"opensOn":null,"marked":[]}'],
     [],
     undefined,
     `srl_my_team_${harborCity}=herons`,

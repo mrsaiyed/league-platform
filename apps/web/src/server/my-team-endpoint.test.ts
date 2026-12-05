@@ -62,6 +62,8 @@ describe('the "your team" read of a public page', () => {
       body: {
         teams: ['rockets'],
         startsOn: 'rockets',
+        // The league home sends the coach there, after the page (step 2.176 part 3).
+        opensOn: '/harbor-city/teams/rockets',
         marked: [
           {
             slug: 'rockets',
@@ -76,7 +78,7 @@ describe('the "your team" read of a public page', () => {
     });
     // North Valley opens on its home for everyone: the team, and no "opens here".
     const live = await ask('coach', 'live');
-    expect(live.body).toMatchObject({ teams: ['herons'], startsOn: null, words });
+    expect(live.body).toMatchObject({ teams: ['herons'], startsOn: null, opensOn: null, words });
     expect(live.headers).toEqual(privately);
   });
 
@@ -107,6 +109,8 @@ describe('the "your team" read of a public page', () => {
     expect((await ask('visitor', 'other', 'comets')).body).toEqual({
       teams: [],
       startsOn: null,
+      // The league home sends the device to the team it chose (step 2.176 part 3).
+      opensOn: '/harbor-city/teams/comets',
       marked: [
         {
           slug: 'comets',

@@ -15,10 +15,11 @@ const words = {
 const coach: MyTeamReply = {
   teams: ['rockets'],
   startsOn: 'rockets',
+  opensOn: '/harbor-city/teams/rockets',
   marked: [{ slug: 'rockets', name: 'Rockets', color: null, href: '/harbor-city/teams/rockets' }],
   words,
 };
-const signedOut: MyTeamReply = { teams: [], startsOn: null, marked: [] };
+const signedOut: MyTeamReply = { teams: [], startsOn: null, opensOn: null, marked: [] };
 const parent: MyTeamReply = { ...signedOut, marked: coach.marked, words };
 
 describe('TeamMine', () => {

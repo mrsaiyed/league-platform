@@ -223,13 +223,17 @@ if (browser) {
       const { context, page } = await fresh();
       try {
         await page.goto(`${origin}/signin?next=%2Fharbor-city`);
-        const read = markRead(page);
         await signIn(page, people.coach);
-        note(
-          'the league opens on their team',
-          pathOf(page) === '/harbor-city/teams/rockets',
-          page.url(),
-        );
+        // Since step 2.176 part 3 the home is everyone's page; its my-team read sends the
+        // coach on (location.replace), so the team page's own read is the one waited for.
+        const read = markRead(page);
+        const arrived = await page
+          .waitForURL((url) => url.pathname === '/harbor-city/teams/rockets', { timeout: 15_000 })
+          .then(
+            () => true,
+            () => false,
+          );
+        note('the league opens on their team', arrived, page.url());
         await read;
         await page.getByText(opensHere, { exact: true }).waitFor();
         note(
@@ -310,10 +314,13 @@ if (browser) {
         await pageSteps(page, "the Teams list, a visitor's team marked", 'main [data-your-team]');
         // The home: the league home's own link, as the start page now opens on the team.
         await page.goto(`${origin}/harbor-city`);
-        note(
-          'the league now opens on the chosen team',
-          pathOf(page) === '/harbor-city/teams/comets',
-        );
+        const onChosen = await page
+          .waitForURL((url) => url.pathname === '/harbor-city/teams/comets', { timeout: 15_000 })
+          .then(
+            () => true,
+            () => false,
+          );
+        note('the league now opens on the chosen team', onChosen, page.url());
         const homeRead = markRead(page);
         await link(page, 'League home').tap();
         await homeRead;
@@ -389,11 +396,22 @@ if (browser) {
       await page.goto(`${origin}/signin?next=%2Fnorth-valley`);
       await signIn(page, people.coach);
       await openMenu(page);
+      const menu = page.locator('.site-header');
       note(
         'with scripts off the menu holds the plain sign-in link, not the account entries',
         (await link(page, 'Sign in or create an account').count()) >= 1 &&
-          (await link(page, 'My team').count()) === 0,
+          (await menu.getByRole('link', { name: 'My team', exact: true }).count()) === 0,
       );
+      // Step 2.176 part 3 (S-350): the league home holds "My team" for everyone with scripts
+      // off, one tap to a member's own team (`/{league}/my`). The menu is closed first.
+      await openMenu(page);
+      await Promise.all([
+        page.waitForURL((url) => url.pathname === '/north-valley/teams/herons'),
+        page.locator('main [data-my-team-way] a').tap(),
+      ]);
+      note('with scripts off the home\'s "My team" leads to their team in one tap', true);
+      await page.goto(`${origin}/north-valley`);
+      await openMenu(page);
       await Promise.all([
         page.waitForURL((url) => url.pathname === '/north-valley/teams'),
         link(page, 'Teams').tap(),

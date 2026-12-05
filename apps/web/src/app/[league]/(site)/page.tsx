@@ -1,9 +1,10 @@
-import { leagueApiUrl } from '@srleagues/core';
-import { redirect } from 'next/navigation';
+import { leagueApiUrl, leagueUrl } from '@srleagues/core';
+import { t } from '../../../server/messages.ts';
 import { HomePage, LiveServiceMark } from '../../../features/schedule-pages/index.ts';
 import { HomeBlocks } from '../../../features/site-blocks/index.ts';
 import type { LeagueRouteProps } from '../../../features/shell/index.ts';
-import { startPageRedirect, YourTeamLine } from '../../../features/team-pages/index.ts';
+import { firstValue } from '../../../features/stats-pages/index.ts';
+import { stayAtHome, YourTeamLine } from '../../../features/team-pages/index.ts';
 import { unreleasedScreen } from '../../../features/unreleased/index.ts';
 import { loadLeaguePage } from '../../../server/load-league-page.ts';
 
@@ -23,17 +24,29 @@ export default async function Page({
   const unreleased = await unreleasedScreen([league]);
   if (unreleased !== null) return unreleased;
   const search = await searchParams;
-  // The league's start page for members (U-5): its own team's page, when it has chosen that.
   const view = await loadLeaguePage(league, 'site');
-  const to = await startPageRedirect(view, search);
-  if (to !== undefined) return redirect(to);
   // "Your team" and the way to it, read after the page for this person or device alone
   // (step 2.168), so the home page is the same for everyone. A team is of the current
-  // season, so a past season's home has none.
+  // season, so a past season's home has none. The league's start page for members (U-5),
+  // their own team's page where the league has chosen that, follows the same read after
+  // the page (step 2.176 part 3, T-997); with scripts off "My team" (`/{league}/my`) is one
+  // tap away for a member (S-350).
   const asked = search['season'];
   const yourTeam =
     asked === undefined || asked === '' ? (
-      <YourTeamLine address={leagueApiUrl(view.context.league, ['my-team'])} />
+      <>
+        <YourTeamLine
+          address={leagueApiUrl(view.context.league, ['my-team'])}
+          follow={firstValue(search['start']) !== stayAtHome}
+        />
+        <noscript>
+          <p className="team-mine" data-my-team-way="">
+            <a className="team-mine-way" href={leagueUrl(view.context.league, 'my')}>
+              {t('nav.my')}
+            </a>
+          </p>
+        </noscript>
+      </>
     ) : null;
   // The page's data is the home page's to read and its blocks are site-blocks' to draw:
   // they meet here, so neither imports the other (step 2.307).
