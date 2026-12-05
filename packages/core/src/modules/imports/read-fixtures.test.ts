@@ -87,6 +87,30 @@ describe('fixture spreadsheet reader (step 2.10)', () => {
     expect(report.problems[1]?.message).toContain('venue "Moon Base" is not a venue');
   });
 
+  it("names an unknown team's row once and lists the season's teams (step 2.166)", () => {
+    const report = readFixtureSheet(
+      [header, '2026-11-02,7:30 PM,Lions,Comets,Main Gym,,,,,,'].join('\n'),
+      season,
+    );
+    expect(report.problems).toEqual([
+      {
+        rowNumber: 2,
+        message:
+          'Row 2: The away team "Comets" is not a team in this season. ' +
+          "This season's teams: Lions, Hawks, St. Mary, East, Cubs.",
+      },
+    ]);
+    const many: SeasonNames = {
+      teams: Array.from({ length: 33 }, (_, n) => ({ id: `t-${n}`, name: `Team ${n + 1}` })),
+      venues: [],
+    };
+    const long = readFixtureSheet('Date,Home,Away\n2026-11-02,Team 1,Nobody', many);
+    expect(long.problems[0]?.message).toContain('Team 29, Team 30 and 3 more.');
+    expect(long.problems[0]?.message).not.toContain('Team 31');
+    const none = readFixtureSheet('Date,Home,Away\n2026-11-02,A,B', { teams: [], venues: [] });
+    expect(none.problems[0]?.message).toContain('This season has no teams yet: add them first.');
+  });
+
   it('reports bad dates, times, numbers, scores and same-team games', () => {
     const csv = [
       header,

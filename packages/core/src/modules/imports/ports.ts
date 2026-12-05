@@ -49,6 +49,15 @@ export type ImportChange = {
   readonly created?: { readonly version: 1 } & Record<string, unknown>;
 };
 
+/** An applied or undone fixtures import as the list of past imports reads it (step 2.166). */
+export type PastImportRecord = Pick<
+  ImportRecord,
+  'id' | 'status' | 'fileName' | 'created' | 'appliedAt' | 'undoneAt' | 'version'
+>;
+
+/** How many past fixtures imports the import page lists, newest first (step 2.166). */
+export const pastImportLimit = 20;
+
 export type ImportsStore = {
   /** The program a season belongs to, or undefined if the season is not in this league. */
   readonly findSeason: (seasonId: string) => Promise<{ readonly programId: string } | undefined>;
@@ -63,6 +72,11 @@ export type ImportsStore = {
   /** Keeps a source transfer's record (step 2.288): its id. */
   readonly insertSourceTransferRecord: (value: NewSourceTransferRecord) => Promise<string>;
   readonly find: (importId: string) => Promise<ImportRecord | undefined>;
+  /**
+   * The season's fixtures imports that were applied (undone or not), newest applied first,
+   * at most `pastImportLimit` (step 2.166).
+   */
+  readonly listPastFixtureImports: (seasonId: string) => Promise<readonly PastImportRecord[]>;
   /** Saves a change if the import is still at `version` (T-46): the new version, or undefined. */
   readonly save: (
     importId: string,

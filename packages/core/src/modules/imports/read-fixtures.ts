@@ -301,6 +301,7 @@ export function readFixtureSheet(csvText: string, season: SeasonNames): FixtureR
     ...(t.shortName ? [t.shortName] : []),
   ]);
   const venueIndex = indexNames(season.venues, (v) => [v.name]);
+  const teamsText = seasonTeamsText(season.teams);
   const venuesById = new Map<string, SeasonVenue>(season.venues.map((v) => [v.id, v]));
 
   const fixtures: DraftFixture[] = [];
@@ -372,7 +373,7 @@ export function readFixtureSheet(csvText: string, season: SeasonNames): FixtureR
         if (side === 'home') homeId = found.id;
         else awayId = found.id;
       } else if (found.problem === 'none') {
-        issues.push(`The ${side} team "${echo(raw)}" is not a team in this season.`);
+        issues.push(`The ${side} team "${echo(raw)}" is not a team in this season. ${teamsText}`);
       } else {
         issues.push(`The ${side} team "${echo(raw)}" matches more than one team in this season.`);
       }
@@ -541,4 +542,20 @@ export function readFixtureSheet(csvText: string, season: SeasonNames): FixtureR
     rowsRead,
     columnsFound: [...columns.keys()].map((f) => FIELD_LABELS[f]),
   };
+}
+
+/** How many of the season's team names an unknown team's problem lists (step 2.166). */
+export const listedTeamLimit = 30;
+
+/**
+ * The season's teams, said after an unknown team's problem (step 2.166) so the admin can
+ * see which spelling the season uses: in the season's order, at most `listedTeamLimit`.
+ */
+function seasonTeamsText(teams: readonly SeasonTeam[]): string {
+  if (teams.length === 0) return 'This season has no teams yet: add them first.';
+  const names = teams.slice(0, listedTeamLimit).map((t) => t.name);
+  const more = teams.length - names.length;
+  return more > 0
+    ? `This season's teams: ${names.join(', ')} and ${more} more.`
+    : `This season's teams: ${names.join(', ')}.`;
 }

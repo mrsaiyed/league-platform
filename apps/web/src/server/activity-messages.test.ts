@@ -54,6 +54,8 @@ const reads = new Set([
   'imports.get_fixture_import',
   // The people-and-teams import's preview and result (step 2.75): a read.
   'imports.get_people_import',
+  // The season's past fixtures imports with their undo (step 2.166): a read.
+  'imports.list_fixture_imports',
   'scheduling.preview_schedule_publish',
   'teams.list_roster',
   'teams.list_table_players',

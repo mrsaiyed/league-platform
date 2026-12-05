@@ -308,6 +308,7 @@ export { lockSeasonStandings } from './lock-season-standings.ts';
 export { replaceStandingsRows } from './replace-standings-rows.ts';
 export { replaceSeasonPlayerTotals } from './replace-season-player-totals.ts';
 export { findImport } from './find-import.ts';
+export { listPastFixtureImports } from './list-past-fixture-imports.ts';
 export { insertImport } from './insert-import.ts';
 export { insertSourceTransferRecord } from './insert-source-transfer-record.ts';
 export { removeImportedPeople } from './remove-imported-people.ts';

@@ -551,6 +551,7 @@ export const readFields: Readonly<Record<string, ReadFields>> = {
   },
   'imports.get_fixture_import': {
     all: [
+      'alreadyScheduled[]',
       'appliedAt',
       'columnsFound[]',
       'fileName',
@@ -616,6 +617,18 @@ export const readFields: Readonly<Record<string, ReadFields>> = {
     ],
   },
 
+  // The season's past fixtures imports with their undo (step 2.166): those who may import.
+  'imports.list_fixture_imports': {
+    all: [
+      '[].appliedAt',
+      '[].fileName',
+      '[].gamesAdded',
+      '[].id',
+      '[].undo',
+      '[].undoneAt',
+      '[].version',
+    ],
+  },
   'leagues.get_season': {
     all: [
       'endsOn',

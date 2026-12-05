@@ -4,6 +4,12 @@
 // A comment above a key is about that key or, from before the split, about the keys
 // that followed it in the one file there was.
 export const enAdminImport = {
+  // Games of the file the schedule has already, said before anything is added (step 2.166).
+  'admin.import.alreadyRow': 'already in the schedule',
+  'admin.import.alreadyScheduled_one':
+    '{count} of these games is already in the schedule (row {rows}). Adding it puts it in twice: take that row out of the file unless you mean to.',
+  'admin.import.alreadyScheduled_other':
+    '{count} of these games are already in the schedule (rows {rows}). Adding them puts them in twice: take those rows out of the file unless you mean to.',
   'admin.import.apply_one': 'Add {count} game to the schedule draft',
   'admin.import.apply_other': 'Add {count} games to the schedule draft',
   'admin.import.backToSchedule': 'Back to the schedule',
@@ -121,6 +127,21 @@ export const enAdminImport = {
   // A preview's count of the scores the file marked as overtime ("61-60 OT", step 2.144).
   'admin.import.overtimeScores_one': '{count} of those scores is marked as decided in overtime.',
   'admin.import.overtimeScores_other': '{count} of those scores are marked as decided in overtime.',
+  // The season's past fixtures imports with their undo (step 2.166).
+  'admin.import.past.applied': 'Added {when}',
+  'admin.import.past.games_one': '{count} game',
+  'admin.import.past.games_other': '{count} games',
+  'admin.import.past.help':
+    'Each file added to this season’s schedule draft. Its undo works while the draft is as the import left it.',
+  'admin.import.past.see': 'See its report',
+  'admin.import.past.title': 'Past imports',
+  'admin.import.past.why.draft-edited':
+    'It can no longer be undone: the draft was changed after this import. Remove its games by hand in the schedule.',
+  'admin.import.past.why.draft-gone':
+    'It can no longer be undone: the draft it went into was published or thrown away. Remove its games by hand in the schedule.',
+  'admin.import.past.why.record-unreadable':
+    'It can no longer be undone: its record could not be read. Remove its games by hand in the schedule.',
+  'admin.import.past.why.undone': 'Undone {when}: its games were taken out of the draft.',
   'admin.import.people.ageRow': 'Row {row}: {years} years old',
   'admin.import.people.agesConfirm': 'Keep these birth dates',
   'admin.import.people.agesTitle': 'Birth dates to check',
