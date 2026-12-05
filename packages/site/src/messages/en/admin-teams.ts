@@ -138,6 +138,7 @@ export const enAdminTeams = {
   'adminTeams.ownColors': "The league's own colors",
   // A person's name as the Teams screens show it; a language may put the parts the other way.
   // Step 2.184: a team's page in parts, reached by the short row at its top.
+  'adminTeams.part.add': 'Add a player',
   'adminTeams.part.details': 'Details',
   'adminTeams.part.label': 'Parts of this team’s page',
   'adminTeams.part.numbers': 'Who sees the numbers',

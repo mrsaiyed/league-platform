@@ -150,7 +150,10 @@ async function journey(browser, origin, scripts) {
       (await page.locator('main', { hasText: 'Saved: the number and role of' }).count()) === 0,
     );
 
-    // "Add to the roster" from the league list, given a number that is not one.
+    // "Add to the roster" from the league list, given a number that is not one: in "Add a
+    // player", the team's page's own part (step 2.184).
+    const lines = await page.locator('ol.admin-roster > li').count();
+    await openTeamPart(page, 'add');
     const list = page.locator('form[data-form=from-list]');
     const person = await otherOption(list.locator('select[name=personId]'));
     note(`${how}: the league list offers someone`, person !== undefined);
@@ -180,20 +183,25 @@ async function journey(browser, origin, scripts) {
     const listSaid = (await listProblem.innerText()).trim();
     note(`${how}: the sentence names the number`, listSaid.startsWith('Jersey number'), listSaid);
 
-    const lines = await page.locator('ol.admin-roster > li').count();
     await list.locator('input[name=jerseyNumber]').fill('');
     await send(list.getByRole('button', { name: 'Add to the roster', exact: true }));
     const added = page.locator('[data-said-on] [role=status]', { hasText: 'was added to' });
     await added.waitFor({ timeout: 15_000 });
-    note(`${how}: the new line is on the screen`, await onScreen(added));
-    const linesAfter = await page.locator('ol.admin-roster > li').count();
-    note(`${how}: one line was added`, linesAfter === lines + 1, `${lines} then ${linesAfter}`);
+    note(`${how}: the answer naming the player is on the screen`, await onScreen(added));
+    note(
+      `${how}: the add's answer stays in "Add a player"`,
+      new URL(page.url()).searchParams.get('part') === 'add',
+      page.url(),
+    );
     await page.reload();
     await page.locator('form[data-form=from-list]').waitFor();
     note(
       `${how}: a reload says nothing old about the line added`,
       (await page.locator('main', { hasText: 'was added to' }).count()) === 0,
     );
+    await openTeamPart(page, 'roster');
+    const linesAfter = await page.locator('ol.admin-roster > li').count();
+    note(`${how}: one line was added`, linesAfter === lines + 1, `${lines} then ${linesAfter}`);
 
     // Who sees the numbers, after someone else changed the team in another tab (T-399):
     // each its own part of the team's page (step 2.184).
@@ -244,10 +252,11 @@ async function journey(browser, origin, scripts) {
 
     if (!scripts) {
       await openTeamPart(page, 'roster');
+      const linesNow = await page.locator('ol.admin-roster > li').count();
+      await openTeamPart(page, 'add');
       const twice = page.locator('form[data-form=from-list]');
       const someone = await otherOption(twice.locator('select[name=personId]'));
       await twice.locator('select[name=personId]').selectOption(someone ?? '');
-      const linesNow = await page.locator('ol.admin-roster > li').count();
       const sent = await postTwice(page, origin, twice);
       note(`${how}: "Add to the roster" carries a one-time token`, sent.token !== '');
       note(
@@ -255,7 +264,7 @@ async function journey(browser, origin, scripts) {
         sent.statuses.every((status) => status === 303),
         String(sent.statuses),
       );
-      await page.reload();
+      await openTeamPart(page, 'roster');
       const linesThen = await page.locator('ol.admin-roster > li').count();
       note(
         `${how}: posted twice, on the roster once`,

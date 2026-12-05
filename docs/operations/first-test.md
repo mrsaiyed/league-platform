@@ -105,13 +105,14 @@ but it is slower. More detail is in [run it locally](run-it-locally.md).
 3. **Add three teams, and players for two of them.** Tap "Teams". Scroll down to "Add a
    team" (the "Add a team" button at the top only takes you down to it), type `Ravens` in
    Name and tap "Add team". You see "Saved: Ravens was added to the season." and the Ravens' own page, which
-   opens with "Team details": leave those as they are. The "Add someone to this team" button at the top
-   only takes you down the page. Under "A new player, not in the league yet" type First name
+   opens on its roster, still empty. Tap "Add someone to this team" at the top: it opens the
+   page's "Add a player" part. Under "A new player, not in the league yet" type First name
    `Ann`, Last name `Ravens`, Jersey number `1`, and tap "Add the person and put them on the
-   roster". Do the same for `Ben` 2, `Cal` 3, `Dee` 4 and `Eli` 5, all with the last name
-   `Ravens`. Further down the page is a second form, "Someone already in the league", for
-   putting a person the league already has on this team, and further still "The league
-   list", with a "Remove from the league list" button beside each person: leave both alone.
+   roster". You stay in "Add a player": it says "Saved: Ann Ravens was added to Ravens." and
+   the boxes are empty again. Do the same for `Ben` 2, `Cal` 3, `Dee` 4 and `Eli` 5, all
+   with the last name `Ravens`, then tap "Roster" in the row at the top to see all five.
+   Under the first form is a second one, "Someone already in the league", for putting a
+   person the league already has on this team: leave it alone.
    Tap "Teams" again and add `Wolves` the same way, with Ann, Ben, Cal, Dee and Eli
    `Wolves`, numbers 11 to 15, each typed under "A new player, not in the league yet". Tap
    "Teams" again and add `Owls`, with no players: the Owls play no game, so the table will

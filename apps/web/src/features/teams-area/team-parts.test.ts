@@ -14,6 +14,7 @@ const leftCommands = ['teams.mark_team_left', 'teams.undo_team_left'];
 describe("a team's page in parts (step 2.184)", () => {
   it('opens on the roster, and on another part only when the address names it', () => {
     expect(teamPartOf({})).toBe('roster');
+    expect(teamPartOf({ part: 'add' })).toBe('add');
     expect(teamPartOf({ part: 'details' })).toBe('details');
     expect(teamPartOf({ part: 'numbers' })).toBe('numbers');
     expect(teamPartOf({ part: 'remove' })).toBe('remove');
@@ -24,6 +25,7 @@ describe("a team's page in parts (step 2.184)", () => {
 
   it("puts the part in the address, and nothing for the roster, the page's own", () => {
     expect(teamPartQuery('roster')).toEqual({});
+    expect(teamPartQuery('add')).toEqual({ part: 'add' });
     expect(teamPartQuery('details')).toEqual({ part: 'details' });
     expect(teamPartQuery('remove')).toEqual({ part: 'remove' });
   });
@@ -36,7 +38,8 @@ describe("a team's page in parts (step 2.184)", () => {
     expect(partOfAnchor('#team-roster-shown')).toBe('numbers');
     expect(partOfAnchor('#remove-team')).toBe('remove');
     expect(partOfAnchor(`#entry-${entry}`)).toBe('roster');
-    expect(partOfAnchor('add-player')).toBe('roster');
+    expect(partOfAnchor('add-player')).toBe('add');
+    expect(partOfAnchor('#from-league-list')).toBe('add');
     expect(partOfAnchor('')).toBe('roster');
   });
 
