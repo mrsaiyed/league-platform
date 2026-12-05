@@ -117,4 +117,53 @@ describe('listGameEventsAfter', () => {
       },
     ]);
   });
+
+  it('writes and reads the copy upload’s mark from its own column, never from the payload (T-990)', async () => {
+    const gameId = await liveGame(a);
+    const ids = [randomUUID(), randomUUID()];
+    const at = Date.UTC(2026, 11, 5, 18, 0, 0);
+    await withTransaction(db, { leagueId: a.leagueId }, (scope) =>
+      insertGameEvents(scope, [
+        // A play the copy upload endpoint sent: the server's mark.
+        {
+          gameId,
+          seq: 1,
+          commandId: ids[0] ?? '',
+          type: 'foul',
+          payload: { type: 'foul', side: 'home' },
+          tappedAt: at,
+          accountId: account,
+          recordedThrough: 'copy-upload',
+        },
+        // A payload claiming the mark is only a payload: no mark.
+        {
+          gameId,
+          seq: 2,
+          commandId: ids[1] ?? '',
+          type: 'foul',
+          payload: { type: 'foul', side: 'home', recordedThrough: 'copy-upload' },
+          tappedAt: at,
+          accountId: account,
+        },
+      ]),
+    );
+    const events = await withTransaction(db, { leagueId: a.leagueId }, (scope) =>
+      listGameEventsAfter(scope, gameId, 0, 10),
+    );
+    expect(events).toEqual([
+      {
+        seq: 1,
+        commandId: ids[0],
+        type: 'foul',
+        accountId: account,
+        recordedThrough: 'copy-upload',
+      },
+      { seq: 2, commandId: ids[1], type: 'foul', accountId: account },
+    ]);
+    const stored = await pglite.query<{ recorded_through: string | null }>(
+      'select recorded_through from game_events where game_id = $1 order by seq',
+      [gameId],
+    );
+    expect(stored.rows).toEqual([{ recorded_through: 'copy-upload' }, { recorded_through: null }]);
+  });
 });

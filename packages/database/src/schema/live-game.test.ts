@@ -180,6 +180,30 @@ describe('game events (T3 §8, §12)', () => {
     await event(db, g, 2, { type: 'start', payload: '{}' });
   });
 
+  it('keep how a play came in only as the server names it: a copy upload, or nothing (T-990, 0068)', async () => {
+    const g = await game();
+    await event(db, g, 1);
+    const plain = await db.query<{ recorded_through: string | null }>(
+      'select recorded_through from game_events where game_id = $1 and seq = 1',
+      [g.gameId],
+    );
+    expect(plain.rows).toEqual([{ recorded_through: null }]);
+    for (const value of ['', 'Copy-Upload', 'scoring-screen', 'file']) {
+      await expect(
+        db.query(
+          `insert into game_events (league_id, game_id, seq, command_id, type, payload, tapped_at, recorded_through)
+           values ($1, $2, 2, $3, 'score', '{}', now(), $4)`,
+          [g.leagueId, g.gameId, randomUUID(), value],
+        ),
+      ).rejects.toMatchObject(refusedBy('game_events_recorded_through_known'));
+    }
+    await db.query(
+      `insert into game_events (league_id, game_id, seq, command_id, type, payload, tapped_at, recorded_through)
+       values ($1, $2, 2, $3, 'score', '{}', now(), 'copy-upload')`,
+      [g.leagueId, g.gameId, randomUUID()],
+    );
+  });
+
   it('are removed with the rest of a purged league’s history (T-220)', async () => {
     const binned = await game();
     const kept = await game();

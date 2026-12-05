@@ -296,3 +296,19 @@ describe('a side kept as a team is the transfer’s to say (step 2.233, T-770)',
     expect((await send(world, plain)).answer.status).toBe(200);
   });
 });
+
+describe('a copy upload’s mark is the server’s to set (step 2.244, T-990)', () => {
+  it('turns away a body that names it, whoever sends it, and saves nothing', async () => {
+    const world = trackerWorld();
+    const sessionId = await openSession(world, games.hawksBears);
+    const body = { protocolVersion: 2, sessionId, commands: tipOff(), throughCopyUpload: true };
+    for (const as of ['scorekeeper', 'owner'] as const) {
+      const sent = await send(world, body, { as });
+      expect(sent.answer).toEqual({ status: 400, body: { error: 'invalid-input', issues: [] } });
+      expect(sent.afterwards).toBeNull();
+    }
+    // Without it the same batch is taken.
+    const { throughCopyUpload: _off, ...plain } = body;
+    expect((await send(world, plain)).answer.status).toBe(200);
+  });
+});

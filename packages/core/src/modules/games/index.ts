@@ -264,6 +264,7 @@ export type {
   LiveGamesStore,
   NewGameEvent,
   NewTablePlayer,
+  RecordedThrough,
   RefusedAdd,
   SavedGameState,
   TablePlayer,

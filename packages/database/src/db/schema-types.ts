@@ -199,6 +199,7 @@ export interface GameEventsTable {
   tapped_at: ColumnType<Date, Date | string, Date | string>;
   account_id: string | null;
   created_at: ColumnType<Date, Date | string | undefined, Date | string>;
+  recorded_through: string | null;
 }
 
 export interface GameStatesTable {

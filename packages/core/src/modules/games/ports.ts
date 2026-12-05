@@ -595,7 +595,15 @@ export type GameEventMark = {
   readonly accountId: string | null;
   /** Where the play came from (T-408): left out for the scoring screen's own. */
   readonly source?: PlaySource;
+  /** Present when the copy upload sent it (T-990, step 2.244): the server's mark, never a file's. */
+  readonly recordedThrough?: RecordedThrough;
 };
+
+/**
+ * How an event came in, when not by the scoring screen (T-990, step 2.244): written by
+ * the server from the address it came in by (`game_events.recorded_through`).
+ */
+export type RecordedThrough = 'copy-upload';
 
 /** A game's saved engine state (T3 §8 `game_states`): the last event it applied, and the document. */
 export type SavedGameState = {
@@ -620,6 +628,8 @@ export type NewGameEvent = {
   readonly tappedAt: number;
   /** Who scored it. */
   readonly accountId: string;
+  /** Set only when the copy upload endpoint sent it (T-990): left out otherwise. */
+  readonly recordedThrough?: RecordedThrough;
 };
 
 /** Someone who may appear in a game's box score: a player on one of its two teams' rosters. */

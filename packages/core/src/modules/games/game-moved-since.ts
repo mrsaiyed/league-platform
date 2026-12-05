@@ -3,8 +3,8 @@
 // held the game (`notSavedSince`), and the server bounds it by where it last answered
 // that session itself (`heard`): a device never names a later one. The game has not
 // moved if every event the server took after it is explained: one of these very plays,
-// whoever recorded it (a batch whose answer was lost, a second send, or an uploaded copy
-// of the device's, T-370), an End or a reopen by the sender (step 2.148: an End and a
+// recorded by the sender or come in through a copy upload (a batch whose answer was
+// lost, a second send, or an uploaded copy of the device's, T-370, T-990), an End or a reopen by the sender (step 2.148: an End and a
 // reopen by the scorekeeper are not "someone recorded something in between"), or an
 // event up to `sent`, which the server writes only up to where the events were already
 // explained (T-372), so it is looked past whoever recorded it.
@@ -57,13 +57,15 @@ export async function explainedUpTo(
   for (const event of events) {
     if (event.seq !== upTo + 1) break;
     // One of these very plays (an answer lost, a second send, or a copy of the device's
-    // uploaded, T-370), whoever recorded it: its id is taken, so it answers duplicate and
-    // stays as it was recorded. Naming another's play as one's own counts nothing twice
-    // and drops nothing; it only lets in plays any scorekeeper could send by taking over.
-    // Otherwise only an End or a reopen by the sender.
+    // uploaded, T-370), recorded by the sender or come in through a copy upload (T-990,
+    // step 2.244): its id is taken, so it answers duplicate and stays as it was recorded.
+    // Another account's play recorded by its own scoring screen is not explained by
+    // naming its id: the run ends there. Otherwise only an End or a reopen by the sender.
+    const bySender = event.accountId?.toLowerCase() === sender;
     const explained =
-      own.has(event.commandId.toLowerCase()) ||
-      (event.accountId?.toLowerCase() === sender && scorekeepersOwn.has(event.type));
+      (own.has(event.commandId.toLowerCase()) &&
+        (bySender || event.recordedThrough === 'copy-upload')) ||
+      (bySender && scorekeepersOwn.has(event.type));
     if (!explained) break;
     upTo = event.seq;
   }

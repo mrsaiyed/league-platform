@@ -18,6 +18,9 @@
 //    answer (S-42) takes it. A final game is refused "reopen it first" (T-362).
 // 3. The new commands are sent in batches under that session, in the copy's order, and
 //    the session is released at the end, so the tablet or anyone may open the game again.
+//    Every event they record is marked by the server as come in through a copy upload
+//    (`game_events.recorded_through`, step 2.244, T-990), so the scorekeeper's device can
+//    still send its late plays after the owner uploaded its copy (T-370).
 //
 // Answers: 200 `GameCopyUploadReply` (uploaded, held-by-other), its refusals at
 // `gameCopyRefusalStatus`, and the contract's `TrackerRefusal` for signed out (401) or a
@@ -113,7 +116,11 @@ async function throughTheDoor(
     knownRefusals: ['statistic-not-kept' as const],
     commands: batch.map((c) => c.command),
   };
-  const outcome = await sendTrackerCommands(context, game, body, ports, publish);
+  // Marked by the server as come in through a copy upload (T-990, step 2.244): the body
+  // is built here from the file's commands alone, so nothing in the file can set it.
+  const outcome = await sendTrackerCommands(context, game, body, ports, publish, {
+    copyUpload: true,
+  });
   const { status } = outcome.answer;
   if (status === 403) return { ok: false, code: 'not-allowed' };
   if (status === 404) return { ok: false, code: 'unknown-game' };
