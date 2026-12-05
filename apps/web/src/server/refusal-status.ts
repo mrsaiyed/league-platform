@@ -259,6 +259,23 @@ export function publicPageOf(
 }
 
 /**
+ * The public page an address is when that page is the same for everyone and may be kept
+ * (step 2.176 part 3, T-997): every page of `publicPageOf` but the signed-in person's own,
+ * "my" and what is under it (`/{league}/my`, `/{league}/my/leave`), which read the session
+ * and are never kept. "missing" for an address that is no page; null otherwise. The one
+ * rule the page's request (load-league-page.ts) and the refusal screen (forbidden-screen.tsx)
+ * both go by, so the two never disagree about whether a page reads the session.
+ */
+export function keptPublicPageOf(
+  path: string,
+  unreleasedShown?: () => boolean,
+): ReturnType<typeof publicPageOf> {
+  const page = publicPageOf(path, unreleasedShown);
+  if (page === null || page === 'missing') return page;
+  return page.route === 'my' || page.route.startsWith('my/') ? null : page;
+}
+
+/**
  * A page's own "not found" where the gate shows the league: a game, team or player not
  * there (T-988, T-992), a `?season=` the public may not pick (a hidden season answers as
  * none: both are absent from the public's seasons), the statistics of a season that keeps

@@ -10,6 +10,7 @@ import { playerAddress } from './player-address.ts';
 import { publicPlayerShown, publicTeamInSeason } from './public-page-shown.ts';
 import {
   gameOfPath,
+  keptPublicPageOf,
   publicPageOf,
   refusalOf,
   refusalOfResolved,
@@ -509,5 +510,34 @@ describe('refusalOfResolved', () => {
     expect(refusalOfResolved('/x', settled({ kind: 'account-problem' }))).toBeNull();
     expect(refusalOfResolved('/x/invitation', settled({ kind: 'not-found' }))).toBeNull();
     expect(refusalOfResolved('/signin', settled({ kind: 'not-found' }))).toBeNull();
+  });
+});
+
+describe('keptPublicPageOf (step 2.176 part 3, T-997)', () => {
+  it('is every public page but "my", which reads the session and is never kept', () => {
+    expect(keptPublicPageOf('/north-valley', () => false)).toEqual({
+      route: '',
+      id: null,
+      season: null,
+    });
+    expect(keptPublicPageOf('/north-valley/players/x1?stage=all', () => false)).toMatchObject({
+      route: 'players/[id]',
+    });
+    expect(keptPublicPageOf('/north-valley/no-such-page', () => false)).toBe('missing');
+    for (const path of ['/north-valley/my', '/north-valley/my/leave', '/north-valley/my?x=1']) {
+      expect(
+        publicPageOf(path, () => false),
+        path,
+      ).not.toBeNull();
+      expect(
+        keptPublicPageOf(path, () => false),
+        path,
+      ).toBeNull();
+    }
+    // A league whose short name begins "my" is not "my".
+    expect(keptPublicPageOf('/my-league/standings', () => false)).toMatchObject({
+      route: 'standings',
+    });
+    expect(keptPublicPageOf('/north-valley/admin', () => false)).toBeNull();
   });
 });

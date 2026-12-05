@@ -42,7 +42,12 @@ import {
   type LeagueWant,
   type ResolvedLeagueRequest,
 } from './league-gate.ts';
-import { publicPageOf, refusalOfResolved, type Refusal } from './refusal-status.ts';
+import {
+  keptPublicPageOf,
+  publicPageOf,
+  refusalOfResolved,
+  type Refusal,
+} from './refusal-status.ts';
 import { pathHeader, refusalHeader } from './request-facts-header.ts';
 import { thisRequestFacts } from './this-request.ts';
 
@@ -64,8 +69,7 @@ const resolvedRequest = cache(
     // so do "my" pages (`/{league}/my`), which are the signed-in person's and never kept.
     const given = await headers();
     const path = given.get(pathHeader) ?? '';
-    const page = publicPageOf(path);
-    if (page === 'missing' || (page !== null && !/^my(\/|$)/.test(page.route))) {
+    if (keptPublicPageOf(path) !== null) {
       const asVisitor = await resolveLeagueRequest(
         { host: given.get('host') ?? '', path, session: null },
         deps,

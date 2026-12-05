@@ -12,7 +12,10 @@
 import { z } from 'zod';
 
 /** Where a mark leads: an address on this site, never another's. */
-const ownAddress = z.string().refine((href) => href.startsWith('/') && !href.startsWith('//'));
+// This site's own address only: a browser reads `/\host` as `//host`, so no backslash.
+const ownAddress = z
+  .string()
+  .refine((href) => href.startsWith('/') && !href.startsWith('//') && !href.includes('\\'));
 
 /** The endpoint's answer. */
 export const myTeamReply = z.object({

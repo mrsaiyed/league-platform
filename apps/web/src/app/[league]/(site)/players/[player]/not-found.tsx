@@ -14,7 +14,8 @@ export const metadata: Metadata = notTherePreview;
  */
 export default async function PlayerNotFound() {
   const view = await leagueViewOfAddress();
-  const sealed = (await requestPath()).split('/').filter(Boolean)[2];
+  // The path header may carry the query (`?stage=`): the sealed part is before it.
+  const sealed = ((await requestPath()).split(/[?#]/)[0] ?? '').split('/').filter(Boolean)[2];
   if (view === null || sealed === undefined) return <NotFoundInLeague />;
   return (
     <StaffPlayerNotFound league={view.context.league} player={sealed}>

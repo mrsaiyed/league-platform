@@ -124,7 +124,12 @@ describe('what a team page says', () => {
 
   it('takes only an answer whose marks lead to this site', () => {
     expect(myTeamReply.safeParse(coach).success).toBe(true);
-    for (const href of ['https://elsewhere.example/x', '//elsewhere.example/x', 'javascript:x']) {
+    for (const href of [
+      'https://elsewhere.example/x',
+      '//elsewhere.example/x',
+      '/\\elsewhere.example/x',
+      'javascript:x',
+    ]) {
       const marked = [{ ...coach.marked[0], href }];
       expect(myTeamReply.safeParse({ ...coach, marked }).success, href).toBe(false);
       // Where the league home sends someone (step 2.176 part 3): this site only.
