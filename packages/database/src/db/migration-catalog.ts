@@ -627,7 +627,7 @@ export const migrationCatalog: MigrationCatalog = {
     },
     {
       signature: 'public.account_for_sign_in(given_sign_in_id text, given_email text)',
-      body: 'a48aa2b7f3f5c6fd6a630cebb0fd1170d73e3be867d1fdb93b87250e0786761c',
+      body: '2d5d4bb563c1d377e97dc88aa88fe23e5aa4cfd7612361ff1ef91f7323eefe92',
       settings: ['search_path=pg_catalog, pg_temp'],
       owner: 'postgres',
       language: 'plpgsql',

@@ -8,23 +8,28 @@ import type { SqlSession } from '../migrations/index.ts';
 /** An account found by email: whether anyone has signed in with it (its sign-in link). */
 export type AccountByEmail = { readonly accountId: string; readonly signedUp: boolean };
 
-/** The account with this email, whatever its capitals, or undefined. */
+/**
+ * The account with this email, whatever its A to Z capitals, or undefined. Compared as
+ * accounts_email_key and account_for_sign_in compare (0067): no other character is
+ * folded into ASCII, so an address that is not plain ASCII never finds another's account.
+ */
 export async function accountByEmail(
   session: SqlSession,
   email: string,
 ): Promise<AccountByEmail | undefined> {
   const { rows } = await session.query<{ id: string; signed_up: boolean }>(
-    'select id, sign_in_id is not null as signed_up from public.accounts where lower(email) = lower($1)',
+    'select id, sign_in_id is not null as signed_up from public.accounts ' +
+      'where lower(email collate "C") = lower($1::text collate "C")',
     [email],
   );
   const row = rows[0];
   return row === undefined ? undefined : { accountId: row.id, signedUp: row.signed_up };
 }
 
-/** The address's lock, the same one account_for_sign_in takes (0012). */
+/** The address's lock, the same one account_for_sign_in takes (0067). */
 async function lockAddress(tx: SqlSession, email: string): Promise<void> {
   await tx.query(
-    "select pg_advisory_xact_lock(hashtextextended('account_email:' || lower($1), 0))",
+    'select pg_advisory_xact_lock(hashtextextended(\'account_email:\' || lower($1::text collate "C"), 0))',
     [email],
   );
 }

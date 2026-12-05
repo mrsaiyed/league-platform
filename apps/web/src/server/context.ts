@@ -38,8 +38,9 @@ import type { SessionError, SessionIdentity } from '@srleagues/providers';
  * `address-not-confirmed`: a user seen for the first time whose address the service
  * does not hold as proved, so no account is linked or made for it.
  * `address-refused`: an address no account may be linked or made for: one the database
- * refuses (on .invalid, or not in the accounts' email format), or one with characters
- * other than plain ASCII, which could be folded into another person's address.
+ * refuses (on .invalid, or not in the accounts' email format), or one holding a space,
+ * a control or an unseen character (T-987). An address that is not plain ASCII is
+ * otherwise given an account of its own (step 2.218).
  * `name-needed` (R-21, step 2.128, T-445): an account of ours that has not yet given its
  * first and last name; the account page is then the one screen that asks it, once.
  * `account-deleted` (step 2.133 part 2, T-699): a sign-in user whose account was erased

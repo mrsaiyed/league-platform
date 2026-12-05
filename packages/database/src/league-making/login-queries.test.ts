@@ -53,6 +53,25 @@ describe('the accounts named by email', () => {
     );
     expect(rows).toEqual([{ email: 'Fresh@example.test', display_name: null, sign_in_id: null }]);
   });
+
+  it('never finds a plain ASCII address’s account by a look-alike that lower() folds into it (0067)', async () => {
+    // U+212A, the Kelvin sign: this database's own lower() folds it into k.
+    const kelvin = String.fromCharCode(0x212a);
+    const { rows: folded } = await pglite.query<{ same: boolean }>(
+      `select lower($1::text) = lower($2::text) as same`,
+      [`${kelvin}eep@example.test`, 'keep@example.test'],
+    );
+    expect(folded).toEqual([{ same: true }]);
+    const plain = await newAccount(pglite, 'keep@example.test');
+    expect(await accountByEmail(login, `${kelvin}eep@example.test`)).toBeUndefined();
+    const made = await login.transaction((tx) => accountForEmail(tx, `${kelvin}eep@example.test`));
+    expect(made).toMatchObject({ made: true, signedUp: false });
+    expect(made.accountId).not.toBe(plain);
+    expect((await accountByEmail(login, 'KEEP@example.test'))?.accountId).toBe(plain);
+    expect((await accountByEmail(login, `${kelvin}EEP@example.test`))?.accountId).toBe(
+      made.accountId,
+    );
+  });
 });
 
 describe('removing an account a run made', () => {

@@ -208,11 +208,15 @@ const linkConflict =
   'A sign-in user cannot be linked: the account for its address belongs to another sign-in user. Put it right by hand (records 052 and 055).';
 const addressRefused =
   'A sign-in user cannot be linked or given an account: the database refuses its address (records 052 and 055).';
-const notPlainAddress =
-  'A sign-in user cannot be linked or given an account: its address is not plain ASCII (record 055).';
+const unseenCharacter =
+  'A sign-in user cannot be linked or given an account: its address holds a space, a control or an unseen character (record 055, T-987).';
 
-/** Printable ASCII, no space: what an address may hold to be linked or given an account. */
-const plainAscii = /^[\x21-\x7e]+$/;
+/**
+ * What an address may never hold to be linked or given an account (T-987): a space or
+ * separator, a control character, or one that is not seen (format, private use, not
+ * assigned), as before for plain ASCII; any other character is allowed (step 2.218).
+ */
+const unseen = /[\p{C}\p{Z}]/u;
 
 /** Lower-cases A to Z only, so no other character is folded into ASCII. */
 const asciiLowerCase = (text: string) =>
@@ -261,8 +265,8 @@ export function databasePorts(options: DatabasePortsOptions): WebPorts {
   // When that address's account is linked to another sign-in user (put right by hand,
   // record 052), the answer is a refusal, never another person's account; so is any
   // other refusal of the database for linking or making the account (an address on
-  // .invalid, one the accounts' email format refuses), and an address that is not
-  // plain ASCII (below). Each is logged with the sign-in user's id only, once an hour
+  // .invalid, one the accounts' email format refuses), and an address holding a space,
+  // a control or an unseen character (below). Each is logged with the sign-in user's id only, once an hour
   // per user (T-86), for whoever puts it right, and the person is told so plainly on
   // the account page, where they can still sign out (record 055). A fault, such as
   // the database not being reached, is still an error.
@@ -287,13 +291,14 @@ export function databasePorts(options: DatabasePortsOptions): WebPorts {
     // Linking hands the address's account over, so only for an address the service
     // holds as proved; nor is an account made for one it does not.
     if (!emailConfirmed) return fail({ code: 'account-problem', problem: 'address-not-confirmed' });
-    // The database matches addresses with lower(), which folds some other characters
-    // into ASCII (the Kelvin sign into k), so two mailboxes could meet in one account.
-    // Only a plain ASCII address, lower-cased as plain ASCII, is linked or given an
-    // account; any other is refused (record 055).
+    // toLowerCase() and a Unicode lower() fold some other characters into ASCII (the
+    // Kelvin sign into k), so two mailboxes could meet in one account. The address is
+    // lower-cased A to Z only, and the database compares it the same way (0067,
+    // step 2.218): an address that is not plain ASCII gets an account of its own and is
+    // never linked to another mailbox's (record 055).
     const address = asciiLowerCase(email);
-    if (!plainAscii.test(address)) {
-      warnOnce(notPlainAddress, signInId);
+    if (unseen.test(address)) {
+      warnOnce(unseenCharacter, signInId);
       return fail({ code: 'account-problem', problem: 'address-refused' });
     }
     try {
