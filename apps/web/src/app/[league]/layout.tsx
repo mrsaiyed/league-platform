@@ -20,6 +20,8 @@ import {
   SiteHeader,
   SiteNotice,
   isOwnTextPage,
+  LeagueDeleted,
+  PlatformNotFound,
   ownTextPages,
   type LeagueRouteProps,
 } from '../../features/shell/index.ts';
@@ -34,7 +36,12 @@ import type { LeagueView } from '../../server/league-gate.ts';
 import { seasonsOfLeague } from '../../server/league-seasons.ts';
 import { siteOfThisRequest } from '../../server/league-site.ts';
 import { leagueRobots, siteFactsOfThisRequest } from '../../server/league-search-marks.ts';
-import { leagueView, signedInEmail } from '../../server/load-league-page.ts';
+import {
+  leagueDeletedAtAddress,
+  leagueView,
+  leagueViewAndRefusal,
+  signedInEmail,
+} from '../../server/load-league-page.ts';
 import { t } from '../../server/messages.ts';
 import { shownHere } from '../../server/releases.ts';
 import { pathHeader } from '../../server/request-facts-header.ts';
@@ -109,7 +116,17 @@ export default async function LeagueLayout({
   params,
 }: LeagueRouteProps & { readonly children: ReactNode }) {
   const routeLeague = (await params).league;
-  const view = await leagueView(routeLeague, 'site');
+  const { view, refusal } = await leagueViewAndRefusal(routeLeague, 'site');
+  // Step 2.217 (record 108): a whole page the gate refuses as "not found" (no such league,
+  // one hidden from this person, one deleted) answers 404 from the proxy, and its screen is
+  // drawn here in place of the page, an ordinary page the server draws, so it shows with
+  // scripts off. It is the screen `not-found.tsx` draws, the same for a hidden league as for
+  // none (U-9). Not as a Suspense fallback around a page that still calls `notFound()`: with
+  // scripts on, Next.js 16.4 then reloads that page without end (fix round 1). The app's own
+  // data requests are not given the status, and their page refuses as before.
+  if (view === null && refusal === 404) {
+    return (await leagueDeletedAtAddress()) ? <LeagueDeleted /> : <PlatformNotFound />;
+  }
   if (view === null) return children;
   const site = await siteOfThisRequest(view.context.league.id, view.context.league.slug);
   const path = (await headers()).get(pathHeader) ?? '';

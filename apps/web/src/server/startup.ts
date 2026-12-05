@@ -34,6 +34,7 @@ import type * as DatabaseModule from '@srleagues/database';
 import type { DatabaseHandle } from '@srleagues/database';
 import {
   botCheckFor,
+  signInFormOrigins,
   type BotCheck,
   type EmailConfirmation,
   type EmailConfirmationQuestion,
@@ -397,6 +398,12 @@ export async function startWebApp(config: Config, deps: StartupDeps): Promise<We
       localTools: null,
       // Only staging gets here (production stopped above), and says so (step 2.205).
       testCopy: config.APP_ENV === 'staging',
+      // A form's post goes on to the sign-in service and Google only where "Continue with
+      // Google" leaves at all: set up, and not the test copy (startGoogle, T-983).
+      formTargets:
+        config.GOOGLE_SIGN_IN === 'on' && config.APP_ENV !== 'staging'
+          ? signInFormOrigins(projectUrl)
+          : [],
       reportDesign: (message, fields) => deps.warn?.(message, fields),
     });
   } catch (error) {

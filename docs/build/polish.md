@@ -419,3 +419,5 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 - 2.190: a team's page tab reads 'Team · League', not the team's own name (needs generateMetadata on the team page); the right-to-left box score and the pencil were not pictured
 
 - 2.88: other browser tests still use only the hand-written accessibility checks; moderate and minor axe findings not looked at
+
+- 2.235: inline styles stay allowed (T-984: the design's style block; close by serving the design as a stylesheet); meter refresh cannot be stopped by a policy; no report address (T-985); Turnstile and the real Google round trip not tried on a host

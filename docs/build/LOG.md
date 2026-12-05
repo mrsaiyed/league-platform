@@ -4,6 +4,12 @@ Moved out of `STATUS.md` on 2026-11-22 so that the status stays short (USAGE.md,
 
 ## Entries
 
+- 2026-12-05 05:43 UTC — Step 2.235 landed (2026-12-05): every page's policy now limits form posts to our own address (plus the sign-in service and Google's sign-in page only where Google is set up), and everything else (styles, pictures, fetches) to our own address; proved in a browser with six pieces of markup on the sign-in page; T-983-T-985.
+
+- 2026-12-05 04:58 UTC — Step 2.217 part 1 landed (2026-12-05): refusals and the gate's Page not found drawn by the server with scripts off (record 108).
+
+- 2026-12-05 04:32 UTC — Step 2.89 landed (2026-12-05): a browser test enters a final score and a forfeit in Games and sees exactly the teams that played move in the standings. The rest was already done by later steps (database games port 2.93, the standings handler, the league's time zone 2.33/2.103, page-step rows).
+
 - 2026-12-05 04:16 UTC — Step 2.88 landed (2026-12-05): axe-core 4.14.1 runs on every screen of the exit test (no serious or critical finding); the exit test ends by inviting a scorekeeper, reading the captured email and following its link to sign up and accept. The invitation page and email capture already existed (2.96, 2.97).
 
 - 2026-12-05 03:59 UTC — Step 2.190 landed (parts 3-4, 2026-12-05): a new team is in the standings before it plays; players level are drawn alike and the leaders say which teams they leave out; a strip's label never breaks inside a word; the totals strip fills its column at 1280; Correct this result reads again on return. Tab titles and Results/Roster order were already right.

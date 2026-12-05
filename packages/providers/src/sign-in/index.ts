@@ -10,6 +10,7 @@ export { SupabaseAuthUnexpected, type FetchLike } from './supabase/gotrue-client
 // (scripts/check-sign-in-service.mjs, step 2.206). The client itself, which can remove a
 // user, is not here: that script takes it from for-operations.ts, which no app can reach.
 export { checkProjectUrl, SupabaseAuthTimedOut } from './supabase/gotrue-client.ts';
+export { googleSignInOrigin, signInFormOrigins } from './supabase/sign-in-form-origins.ts';
 export {
   createSupabaseEmailConfirmation,
   emailConfirmationOf,

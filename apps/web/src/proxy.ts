@@ -30,7 +30,9 @@ import { t } from './server/messages.ts';
 import { formTooLargePage, isNoScriptFormTooLarge } from './server/form-too-large.ts';
 import { isLogoAddress, logoContentSecurityPolicy } from './server/logos.ts';
 import { isPageAskedUnderOtherHost } from './server/other-host-render.ts';
-import { pathHeader } from './server/request-facts-header.ts';
+import { refusalOf, type Refusal } from './server/refusal-status.ts';
+import { pathHeader, refusalHeader } from './server/request-facts-header.ts';
+import { sessionCookieName } from './server/session-cookie.ts';
 import {
   contentSecurityPolicy,
   fixedContentSecurityPolicy,
@@ -185,6 +187,7 @@ async function answer(request: NextRequest): Promise<NextResponse> {
     : contentSecurityPolicy({
         nonce: newNonce(),
         botCheckOrigin: widget?.kind === 'turnstile' ? widget.origin : undefined,
+        formTargets: ports?.formTargets,
         development: isDevelopmentServer(),
       });
   headers.set('content-security-policy', policy);
@@ -193,7 +196,18 @@ async function answer(request: NextRequest): Promise<NextResponse> {
     if (cookie === '') headers.delete('cookie');
     else headers.set('cookie', cookie);
   }
-  const response = NextResponse.next({ request: { headers } });
+  // Step 2.217 (record 108, T-980): a league page the gate refuses answers with its status
+  // here, and the layouts draw its screen in place of the page (refusal-status.ts). Only a whole page asked for (GET or HEAD, not the
+  // app's own data request, RSC).
+  // The layouts are told the status was set (refusalHeader), so they draw the screen as an
+  // ordinary page only when it was (fix round 1); the browser's own header is never kept.
+  const refusal = await refusalHere(request, url, siteOrigin, ports);
+  if (refusal === null) headers.delete(refusalHeader);
+  else headers.set(refusalHeader, String(refusal));
+  const response = NextResponse.next({
+    request: { headers },
+    ...(refusal === null ? {} : { status: refusal }),
+  });
   response.headers.set('Content-Security-Policy', policy);
   // An answer that sets cookies is never kept by a shared cache (the snapshot endpoint
   // also answers private to any request carrying a sign-in cookie).
@@ -203,6 +217,33 @@ async function answer(request: NextRequest): Promise<NextResponse> {
     else response.cookies.set(change.name, change.value, change.options);
   }
   return response;
+}
+
+/**
+ * The gate's refusal for a whole league page asked for, or null. A second identification of
+ * the session for an admin or tracker page, or a public page refused to a visitor (the page
+ * identifies it again, record 108); none for a public page of a shown league. A gate that
+ * cannot be asked just now says nothing: the page answers as it did before step 2.217.
+ */
+async function refusalHere(
+  request: NextRequest,
+  url: URL,
+  siteOrigin: string | undefined,
+  ports: Awaited<ReturnType<typeof portsIfStarted>>,
+): Promise<Refusal | null> {
+  if (ports === undefined || siteOrigin === undefined) return null;
+  if (request.method !== 'GET' && request.method !== 'HEAD') return null;
+  if (request.headers.has('rsc') || url.searchParams.has('_rsc')) return null;
+  try {
+    const token = request.cookies.get(sessionCookieName)?.value ?? '';
+    return await refusalOf(
+      { host: request.headers.get('host') ?? '', path: url.pathname + url.search },
+      token === '' ? null : () => ports.identify(token),
+      { ...ports, siteOrigin },
+    );
+  } catch {
+    return null;
+  }
 }
 
 // Every address but Next.js's own files, the icon and the two stylesheets we serve
