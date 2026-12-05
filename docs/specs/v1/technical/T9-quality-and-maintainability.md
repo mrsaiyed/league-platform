@@ -140,4 +140,4 @@ _Stage 2 (step 2.260):_ with `LOCAL_SOURCE_EXPORT=<path>` (local and test only, 
 | Operating procedures | Whoever is on call     | `docs/operations/`             |
 | Help articles        | Organizers and players | In the product                 |
 
-**T-200:** help articles are written with the feature, as part of "done" (T-184), not afterwards.
+**T-200:** help articles are written with the feature, as part of "done" (T-184), not afterwards. A step that builds a feature writes its article, and the "?" of A-10 opens it. Stage 5 does not write them: it gathers the articles already written into a public help section on our own front page, and writes any that a feature built earlier still lacks (T-994, [T10](T10-build-order.md) stage 5).
