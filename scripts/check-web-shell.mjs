@@ -2230,6 +2230,7 @@ try {
     failures.push('an invitation token was written to the server log');
   }
   failures.push(...(await sameAsNoLeague(origin)));
+  failures.push(...(await signedInSameAsVisitor(origin)));
   failures.push(...(await scoringSameAsNoLeague(origin)));
   failures.push(...(await everyWaySameAsNoLeague(origin)));
   failures.push(...(await checkSnapshotCache(origin)));
@@ -2406,7 +2407,96 @@ function settle(body) {
 function firstDifference(a, b) {
   let at = 0;
   while (at < a.length && a[at] === b[at]) at += 1;
-  return `at ${at}: "${a.slice(at, at + 80)}" / "${b.slice(at, at + 80)}"`;
+  const from = Math.max(0, at - 60);
+  return `at ${at}: "${a.slice(from, at + 80)}" / "${b.slice(from, at + 80)}"`;
+}
+
+/**
+ * Step 2.176 part 3 (T-997): a public league page is the same answer for everyone, so a cache
+ * in front of the app may keep it (T5 §4, record 066). Every public page of the first league
+ * (publicPageOf's routes, refusal-status.ts, but "my", which is the person's), asked by a
+ * visitor, the owner, a league admin and a coach: the same status, the same headers but the
+ * date and the length, and the same markup and page data, in the same order, byte for byte,
+ * once the answer's own nonce (and a live game's send time) is put in one place. The signed-in parts come from the private
+ * reads after the page (account-menu, my-team, staff-numbers). A player's page is asked by
+ * the admin too (record 066: an admin's copy must never be the one kept). An address that
+ * answers "not found" in the made-up league is not a page to keep and is only checked to be
+ * one (`notInMadeUpLeague`), so the list stays honest.
+ */
+function settleInOrder(body) {
+  const pieces = [];
+  const markup = body.replace(
+    /<script(?: nonce="[^"]*")?>self\.__next_f\.push\(\[1,("(?:[^"\\]|\\.)*")\]\)<\/script>/g,
+    (_, piece) => {
+      pieces.push(JSON.parse(piece));
+      return '';
+    },
+  );
+  // A live game's snapshot says when it was sent (`sentAt`, the live feed's clock): it differs
+  // between two visitors as much as between a visitor and the owner, so it is put in one place.
+  return { markup, rows: pieces.join('').replace(/"sentAt":\d+/g, '"sentAt":{time}') };
+}
+
+async function signedInSameAsVisitor(origin) {
+  const notInMadeUpLeague = ['/about', '/awards', '/rules', '/sponsors'];
+  const found = [];
+  const ask = async (who, address) => {
+    const response = await fetch(`${origin}/north-valley${address}`, {
+      headers: who === 'visitor' ? {} : { cookie: `srl_session=${tokens[who]}` },
+      redirect: 'manual',
+    });
+    const headers = [...response.headers]
+      .filter(([header]) => !['date', 'content-length'].includes(header))
+      .map(([header, value]) => `${header}: ${value}`)
+      .join('\n');
+    const body = await response.text();
+    return { status: response.status, ...oneNonce(headers, body, found, `${who} at ${address}`) };
+  };
+  const stats = await ask('visitor', '/stats');
+  const player = /href="\/north-valley\/players\/([A-Za-z0-9_-]{22})"/.exec(stats.body)?.[1];
+  if (player === undefined) found.push('no player page is linked from the stats page');
+  const pages = [
+    '',
+    `/games/${liveGame}`,
+    `/players/${player}`,
+    '/schedule',
+    '/standings',
+    '/stats',
+    '/teams',
+    '/teams/herons',
+  ];
+  for (const address of notInMadeUpLeague) {
+    const answer = await ask('visitor', address);
+    if (answer.status !== 404) {
+      found.push(`/north-valley${address} answers ${answer.status}: compare it, not skip it`);
+    }
+  }
+  for (const address of pages) {
+    const visitor = await ask('visitor', address);
+    const v = settleInOrder(visitor.body);
+    if (visitor.status !== 200) found.push(`a visitor at ${address} is answered ${visitor.status}`);
+    if (v.rows === '') found.push(`a visitor at ${address}: the page carries no page data`);
+    for (const who of ['owner', 'admin', 'coach']) {
+      const at = `${who} at /north-valley${address}`;
+      const other = await ask(who, address);
+      if (other.status !== visitor.status) {
+        found.push(`${at}: answers ${other.status}, a visitor ${visitor.status}`);
+      }
+      if (other.headers !== visitor.headers) {
+        found.push(
+          `${at}: headers differ from a visitor's:\n${other.headers}\n---\n${visitor.headers}`,
+        );
+      }
+      const o = settleInOrder(other.body);
+      if (o.markup !== v.markup) {
+        found.push(`${at}: markup differs from a visitor's ${firstDifference(o.markup, v.markup)}`);
+      }
+      if (o.rows !== v.rows) {
+        found.push(`${at}: page data differs from a visitor's ${firstDifference(o.rows, v.rows)}`);
+      }
+    }
+  }
+  return found;
 }
 
 /**

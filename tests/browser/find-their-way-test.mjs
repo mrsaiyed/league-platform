@@ -942,6 +942,57 @@ if (browser) {
   });
 }
 
+if (browser) {
+  // Step 2.176 part 3 (T-997): a kept copy still runs its scripts. A visitor's answer for a
+  // public page is stored with its headers (the script policy and its nonce with it, as a
+  // cache in front of the app must keep them, T5 §4), then served from that store to another
+  // browser, signed in as the owner. Its scripts run under the kept policy, and the private
+  // read after the page fills the account button with the owner's own entries.
+  await step("a kept copy of a visitor's page runs its scripts for someone else", async () => {
+    const address = `${origin}/north-valley/standings`;
+    const stored = await fetch(address);
+    const body = await stored.text();
+    const headers = Object.fromEntries(
+      [...stored.headers].filter(
+        ([name]) =>
+          !['content-length', 'content-encoding', 'transfer-encoding', 'date'].includes(name),
+      ),
+    );
+    const nonce = /'nonce-([A-Za-z0-9+/=]+)'/.exec(headers['content-security-policy'] ?? '')?.[1];
+    note("the visitor's stored answer carries its script policy with a nonce", !!nonce);
+    const { context, page } = await fresh();
+    try {
+      await page.goto(`${origin}/signin?next=${encodeURIComponent('/north-valley')}`);
+      await signIn(page, people.owner);
+      let served = 0;
+      await context.route(address, (route) => {
+        if (route.request().resourceType() !== 'document') return route.fallback();
+        served += 1;
+        return route.fulfill({ status: stored.status, headers, body });
+      });
+      await page.goto(address);
+      const scriptNonces = await page.evaluate(() =>
+        [...document.querySelectorAll('script')].map((script) => script.nonce),
+      );
+      note(
+        'the page drawn is the kept copy, with the kept nonce on its scripts',
+        served === 1 && scriptNonces.length > 0 && scriptNonces.every((n) => n === nonce),
+        `${served} ${scriptNonces.join(',')}`,
+      );
+      await page.locator('.site-header .site-account').first().waitFor({ state: 'attached' });
+      await openMenu(page);
+      await page.getByRole('link', { name: 'Admin', exact: true }).first().waitFor();
+      note(
+        "the kept copy's private read fills the account button with the owner's entries",
+        (await page.locator('.site-header .site-account').count()) > 0 &&
+          (await link(page, 'Sign in or create an account').count()) === 0,
+      );
+    } finally {
+      await context.close();
+    }
+  });
+}
+
 await browser?.close();
 server?.child.kill();
 
