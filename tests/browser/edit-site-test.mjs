@@ -284,7 +284,11 @@ if (browser && ownerState !== undefined) {
         );
         note(
           `${label}: the page picker`,
-          (await page.locator('nav.edit-site-pages a:not(.edit-site-design-link)').count()) === 4,
+          (await page
+            .locator(
+              'nav.edit-site-pages a:not(.edit-site-design-link):not(.edit-site-history-link)',
+            )
+            .count()) === 4,
         );
         note(
           `${label}: fits 390 wide`,
