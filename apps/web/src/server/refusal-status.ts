@@ -5,11 +5,11 @@
 // fallback is drawn by the server but the answer is 200. So the proxy asks the same gate
 // the page asks (resolveLeagueRequest and leaguePageOutcome), sets the status (404 or 403)
 // on its answer, and the layouts, asking the same request worked out once
-// (load-league-page.ts, leagueViewAndRefusal), put the refusal screen as the fallback of a
-// Suspense boundary around the page, which still refuses. The page decides as
-// before: when the proxy says nothing, the page answers as it did before this step. A
+// (load-league-page.ts, leagueViewAndRefusal), draw the refusal screen in place of the page
+// when the proxy set that status on this answer (fix round 1). The page decides as before
+// when the proxy says nothing, and for the app's own data requests (RSC). A
 // page's own "not found" (a missing game) is not known here.
-import { adminAreas, isSystemShortName, type AdminArea } from '@srleagues/core';
+import { adminAreas, isShortNameFormat, isSystemShortName, type AdminArea } from '@srleagues/core';
 import type { RequestFacts } from './context.ts';
 import {
   leaguePageOutcome,
@@ -53,13 +53,16 @@ const trackerFiles: readonly string[] = ['manifest.webmanifest', 'tracker-worker
  * The kind of page an address asks the gate for, exactly as the page drawn at it asks
  * (loadLeaguePage): the admin's home, an admin area, the tracker, or a public page; null for
  * addresses the proxy leaves to the page (ours, the invitation page, which is not gated,
- * logos and the tracker's files). A wrong answer here gives a page that answers 404 a 403
+ * logos, the tracker's files, and anything that is no league's address: a public file). A wrong answer here gives a page that answers 404 a 403
  * (the review of step 2.217); null is always safe: the page then answers as before.
  */
 export function wantOfPath(path: string): LeagueWant | null {
   const parts = (path.split(/[?#]/)[0] ?? '').split('/').slice(1);
   const first = parts[0] ?? '';
-  if (first === '' || isSystemShortName(first)) return null;
+  // Only an address whose first word could be a league's short name: the app's public
+  // files (`/fixtures-template.csv`, the tracker's icons) and route handlers such as
+  // `/robots.txt` are left alone, so a download is never given a status (fix round 1).
+  if (!isShortNameFormat(first) || isSystemShortName(first)) return null;
   const second = parts[1] ?? '';
   if (second === 'invitation' || second === 'logos') return null;
   const rest = parts.slice(2);

@@ -46,6 +46,12 @@ describe('wantOfPath', () => {
     }
     expect(wantOfPath('/north-valley/invitation')).toBeNull();
     expect(wantOfPath('/quiet-pines/logos/x')).toBeNull();
+    // The app's public files and the route handlers at the root are no league's address:
+    // a download given a status is cancelled by the browser (fix round 1).
+    for (const path of ['/fixtures-template.csv', '/people-template.csv', '/robots.txt']) {
+      expect(wantOfPath(path)).toBeNull();
+    }
+    expect(wantOfPath('/tracker-icon-192.png')).toBeNull();
   });
 });
 

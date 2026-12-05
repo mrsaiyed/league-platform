@@ -1,4 +1,4 @@
-import { Suspense, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import type { LeagueRouteProps } from '../../../features/shell/index.ts';
 import { StaffFrame } from '../../../features/staff/index.ts';
 import { leagueViewAndRefusal } from '../../../server/load-league-page.ts';
@@ -19,11 +19,13 @@ export default async function AdminLayout({
 }: LeagueRouteProps & { readonly children: ReactNode }) {
   // The frame only for someone the admin is open to; each area checks itself, and a page
   // that refuses replaces this (load-league-page.ts).
-  // Step 2.217: "you do not have access" for someone signed in (the proxy has set 403 and
-  // the page still calls `forbidden()`) is drawn by the server as this boundary's fallback,
-  // the screen `forbidden.tsx` draws once scripts run, with its own frame (so none here).
+  // Step 2.217: "you do not have access" for someone signed in, on a whole page the proxy
+  // has answered 403, is drawn here in place of the page: the screen `forbidden.tsx` draws,
+  // with its own frame (so none here), as an ordinary page, so it shows with scripts off.
+  // Not as a Suspense fallback around a page that still calls `forbidden()`: with scripts
+  // on, Next.js 16.4 then reloads that page without end (fix round 1).
   const { view, refusal } = await leagueViewAndRefusal((await params).league, 'admin');
-  if (refusal === 403) return <Suspense fallback={<Forbidden />}>{children}</Suspense>;
+  if (refusal === 403) return <Forbidden />;
   if (view === null) return children;
   return <StaffFrame view={view}>{children}</StaffFrame>;
 }

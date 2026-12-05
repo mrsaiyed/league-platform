@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
-import { Suspense, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { PickersTrue, TableEdge } from '@srleagues/ui';
 import {
   accountMenuOf,
@@ -117,16 +117,15 @@ export default async function LeagueLayout({
 }: LeagueRouteProps & { readonly children: ReactNode }) {
   const routeLeague = (await params).league;
   const { view, refusal } = await leagueViewAndRefusal(routeLeague, 'site');
-  // Step 2.217 (record 108): a page the gate refuses as "not found" (no such league, one
-  // hidden from this person, one deleted) answers 404 from the proxy and still calls
-  // `notFound()`; its screen is drawn by the server as this boundary's fallback, so it shows
-  // with scripts off. It is the screen `not-found.tsx` draws once scripts run, the same for
-  // a hidden league as for none (U-9), and is drawn here with no further wait.
+  // Step 2.217 (record 108): a whole page the gate refuses as "not found" (no such league,
+  // one hidden from this person, one deleted) answers 404 from the proxy, and its screen is
+  // drawn here in place of the page, an ordinary page the server draws, so it shows with
+  // scripts off. It is the screen `not-found.tsx` draws, the same for a hidden league as for
+  // none (U-9). Not as a Suspense fallback around a page that still calls `notFound()`: with
+  // scripts on, Next.js 16.4 then reloads that page without end (fix round 1). The app's own
+  // data requests are not given the status, and their page refuses as before.
   if (view === null && refusal === 404) {
-    const deleted = await leagueDeletedAtAddress();
-    return (
-      <Suspense fallback={deleted ? <LeagueDeleted /> : <PlatformNotFound />}>{children}</Suspense>
-    );
+    return (await leagueDeletedAtAddress()) ? <LeagueDeleted /> : <PlatformNotFound />;
   }
   if (view === null) return children;
   const site = await siteOfThisRequest(view.context.league.id, view.context.league.slug);

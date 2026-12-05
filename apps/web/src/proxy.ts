@@ -31,7 +31,7 @@ import { formTooLargePage, isNoScriptFormTooLarge } from './server/form-too-larg
 import { isLogoAddress, logoContentSecurityPolicy } from './server/logos.ts';
 import { isPageAskedUnderOtherHost } from './server/other-host-render.ts';
 import { refusalOf, type Refusal } from './server/refusal-status.ts';
-import { pathHeader } from './server/request-facts-header.ts';
+import { pathHeader, refusalHeader } from './server/request-facts-header.ts';
 import { sessionCookieName } from './server/session-cookie.ts';
 import {
   contentSecurityPolicy,
@@ -196,10 +196,13 @@ async function answer(request: NextRequest): Promise<NextResponse> {
     else headers.set('cookie', cookie);
   }
   // Step 2.217 (record 108, T-980): a league page the gate refuses answers with its status
-  // here, and the layouts draw its screen as a Suspense fallback around the page, which
-  // still refuses (refusal-status.ts). Only a whole page asked for (GET or HEAD, not the
+  // here, and the layouts draw its screen in place of the page (refusal-status.ts). Only a whole page asked for (GET or HEAD, not the
   // app's own data request, RSC).
+  // The layouts are told the status was set (refusalHeader), so they draw the screen as an
+  // ordinary page only when it was (fix round 1); the browser's own header is never kept.
   const refusal = await refusalHere(request, url, siteOrigin, ports);
+  if (refusal === null) headers.delete(refusalHeader);
+  else headers.set(refusalHeader, String(refusal));
   const response = NextResponse.next({
     request: { headers },
     ...(refusal === null ? {} : { status: refusal }),
