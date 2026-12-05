@@ -110,6 +110,11 @@ describe('leagueZoneText and timesAreText', () => {
     );
     expect(timesAreText(chicago)).toBe('Times are Central Time (Chicago).');
   });
+  // Step 2.328 (from 2.165): a league kept as Asia/Kolkata is shown as Kolkata, as chosen.
+  it('names Asia/Kolkata by its own city, not by the old name Calcutta', () => {
+    const kolkata = { locale: 'en', timeZone: 'Asia/Kolkata' };
+    expect(leagueZoneText(kolkata)).toBe('India Standard Time (Kolkata)');
+  });
   it('names a zone with no city by its name alone', () => {
     expect(leagueZoneText({ locale: 'en', timeZone: 'UTC' })).toBe('Coordinated Universal Time');
   });

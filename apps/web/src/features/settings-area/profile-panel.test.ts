@@ -39,6 +39,7 @@ const draw = (over: Partial<Parameters<typeof ProfilePanel>[0]> = {}) =>
       version: 4,
       profile,
       resets: { childrenInFull: false, namesChoice: false, listing: false },
+      timedGames: 12,
       mayChange: true,
       ...over,
     }),
@@ -83,7 +84,20 @@ describe('the Profile part of League settings', () => {
   });
 
   it('says before saving that a new time zone moves the shown time of every game', () => {
-    expect(draw()).toContain(words('adminSettings.profile.timeZoneMovesGames'));
+    expect(draw()).toContain('data-says="time-zone-moves-games"');
+  });
+
+  // Step 2.328 (from 2.125): the sentence names how many games the new zone moves.
+  it('names the count of games a new time zone moves, before the save', () => {
+    const said = (timedGames: number) =>
+      draw({ timedGames }).match(/data-says="time-zone-moves-games">([^<]*)</)?.[1];
+    expect(said(12)).toBe(
+      'If you change the time zone, the time shown for each of the 12 games already entered changes with it.',
+    );
+    expect(said(1)).toBe(
+      'If you change the time zone, the time shown for the 1 game already entered changes with it.',
+    );
+    expect(said(0)).toBe(words('adminSettings.profile.timeZoneMovesNoGames'));
   });
 
   it('a youth league offers the tick a move toward adults asks for (R-14)', () => {

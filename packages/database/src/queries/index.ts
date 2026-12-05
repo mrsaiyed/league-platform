@@ -2,6 +2,7 @@
 // touches league data takes a LeagueScope (T-28), except the few T-221 lookups that
 // must answer before a league is known. Used only through this file.
 export { countPrograms } from './count-programs.ts';
+export { countTimedGames } from './count-timed-games.ts';
 export { deleteSettingValue } from './delete-setting-value.ts';
 export { endOwnershipOffer } from './end-ownership-offer.ts';
 export { deleteAccountGameAssignments } from './delete-account-game-assignments.ts';

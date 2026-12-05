@@ -1,7 +1,8 @@
 // What Admin → League settings draws (P4 §6, T5 §6): every league-level setting with its
 // value, who plays in the league and whether a child is recorded (record 065), the league's
 // state and the checks publishing is judged on (step 2.240), its profile (step 2.125) and
-// what bringing children in would put back (S-96). It changes nothing, but runs in the shape
+// what bringing children in would put back (S-96), and how many games
+// have a time a new zone would move (step 2.328). It changes nothing, but runs in the shape
 // of a command (record 014), so the check is made here, in core, not by the page (T-74).
 //
 // Since step 2.227 (T-474): `league.settings` for the WHOLE league, in any state of the
@@ -26,6 +27,8 @@ export type LeagueSettingsView = {
   readonly checks: readonly PublishCheck[];
   readonly profile: LeagueProfile | undefined;
   readonly resets: YouthResets;
+  /** How many games a new time zone would move the shown hour of (step 2.328). */
+  readonly timedGames: number;
 };
 
 export const readLeagueSettings = defineCommand({
@@ -42,5 +45,6 @@ export const readLeagueSettings = defineCommand({
       checks: await readPublishChecks(tx),
       profile: await tx.leagues.leagueProfile(),
       resets: await readYouthResets(tx),
+      timedGames: await tx.leagues.timedGames(),
     }),
 });

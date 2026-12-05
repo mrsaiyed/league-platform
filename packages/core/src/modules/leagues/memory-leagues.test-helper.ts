@@ -79,6 +79,8 @@ export type MemoryLeagues = {
   walkUpOfUnknownAge?: boolean;
   /** A time zone in which someone a day short of 18 is a child (S-109); none to start. */
   childOnlyIn?: string;
+  /** How many games have a time entered (step 2.328); none unless a test says. */
+  timedGames?: number;
   /** How people reach the league; given unless a test says otherwise. */
   contactEmail: string | null;
   /** Where the league plays, its clock and its listing (step 2.125's Profile). */
@@ -270,6 +272,7 @@ export function memoryLeagues(state: Partial<MemoryLeagues> = {}) {
                 listed: s.listed,
                 audience: s.audience,
               },
+        timedGames: async () => s.timedGames ?? 0,
         setProfile: async (profile, version) => {
           const next = bump(version);
           if (next === undefined || s.league === undefined) return undefined;
@@ -533,6 +536,7 @@ export function memoryLeagues(state: Partial<MemoryLeagues> = {}) {
             publishedAt: new Date(Date.UTC(2026, 0, r.number)),
             publishedByAccountId: r.publishedByAccountId,
             publishedByName: null,
+            publishedByStaff: s.staff.includes(r.publishedByAccountId),
           })),
         siteRelease: async (number) => {
           const release = s.siteReleases.find((r) => r.number === number);
