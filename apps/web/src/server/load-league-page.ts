@@ -69,7 +69,10 @@ const resolvedRequest = cache(
     // so do "my" pages (`/{league}/my`), which are the signed-in person's and never kept.
     const given = await headers();
     const path = given.get(pathHeader) ?? '';
-    if (keptPublicPageOf(path) !== null) {
+    // An address that is no page ("missing") reads the session as before: under the admin
+    // its "not found" leads staff back to the admin (admin/not-found.tsx), and it is never kept.
+    const kept = keptPublicPageOf(path);
+    if (kept !== null && kept !== 'missing') {
       const asVisitor = await resolveLeagueRequest(
         { host: given.get('host') ?? '', path, session: null },
         deps,
