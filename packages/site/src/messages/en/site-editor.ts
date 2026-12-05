@@ -73,6 +73,7 @@ export const enSiteEditor = {
   'siteEditor.history': 'History',
   'siteEditor.history.by': 'Published by {name}',
   'siteEditor.history.byNobody': 'Published by someone who no longer has a role here',
+  'siteEditor.history.byStaff': 'Published by SR Leagues staff',
   'siteEditor.history.byYou': 'Published by you',
   'siteEditor.history.empty': 'Nothing has been published yet.',
   'siteEditor.history.live': 'Visitors see this one',

@@ -6,6 +6,7 @@ import {
   copySeasonSetup,
   countLeaguesStartedToday,
   countPrograms,
+  countTimedGames,
   deleteSettingValue,
   findCurrentLeague,
   findCurrentSeasonId,
@@ -90,6 +91,7 @@ export function leaguesStore(
     setStatus: (status: LeagueStatus, version) => updateLeagueStatus(scope, status, version),
     deleteLeague: (version, accountId) => markLeagueDeleted(scope, version, accountId),
     leagueProfile: () => findLeagueProfile(scope),
+    timedGames: () => countTimedGames(scope),
     setProfile: (profile, version) => updateLeagueProfile(scope, profile, version),
     leagueSetup: () => findLeagueSetup(scope),
     changeSetup: (change) => updateLeagueSetup(scope, change),
@@ -181,6 +183,8 @@ export function leaguesStore(
       return releases.map((release) => ({
         ...release,
         publishedByName: names.get(release.publishedByAccountId) ?? null,
+        // Our staff (the server's list), so History names them as staff (step 2.328, S-360).
+        publishedByStaff: platformStaff.includes(release.publishedByAccountId),
       }));
     },
     siteRelease: (number) => findSiteRelease(scope, number),

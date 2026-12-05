@@ -668,6 +668,7 @@ export async function SettingsPage({
                   version={shown.league.version}
                   profile={shown.profile}
                   resets={shown.resets}
+                  timedGames={shown.timedGames}
                   mayChange={shown.mayEdit}
                   only={profileForm}
                 />

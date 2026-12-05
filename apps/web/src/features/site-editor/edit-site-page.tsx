@@ -432,9 +432,11 @@ export async function EditSitePage({
                 <span>
                   {release.byYou
                     ? t('siteEditor.history.byYou')
-                    : release.publishedBy === null
-                      ? t('siteEditor.history.byNobody')
-                      : t('siteEditor.history.by', { name: release.publishedBy })}
+                    : release.byStaff
+                      ? t('siteEditor.history.byStaff')
+                      : release.publishedBy === null
+                        ? t('siteEditor.history.byNobody')
+                        : t('siteEditor.history.by', { name: release.publishedBy })}
                 </span>
                 <form action={restoreSiteAction}>
                   {hidden({ number: String(release.number) })}

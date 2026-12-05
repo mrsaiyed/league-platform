@@ -627,6 +627,8 @@ export function worldLeaguesStores(
     // Deleting a league needs the database (O-10, step 2.133): the made-up one keeps it.
     deleteLeague: notYet('leagues.deleteLeague'),
     // League settings → Profile (step 2.125): the world's own row, as the seed made it.
+    // The world's games with a time, not in the bin (step 2.328), as queries/count-timed-games.ts.
+    timedGames: async () => s.games.filter((g) => !g.binned && g.startsAt !== null).length,
     leagueProfile: async () => ({
       contactEmail: s.contactEmail,
       city: s.city,

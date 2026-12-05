@@ -57,6 +57,7 @@ export function ProfilePanel({
   version,
   profile,
   resets,
+  timedGames,
   mayChange,
   saved,
   only,
@@ -71,6 +72,8 @@ export function ProfilePanel({
   readonly profile: LeagueProfile;
   /** What bringing children in would put back to a youth league's start (S-96). */
   readonly resets: YouthResets;
+  /** How many games a new time zone moves the shown hour of, said before the save (2.328). */
+  readonly timedGames: number;
   /** The owner or an admin, in a league that is not read-only (U-9, U-14). */
   readonly mayChange: boolean;
   /** The form just saved and its "Saved" words, from the one-time notice. */
@@ -193,7 +196,11 @@ export function ProfilePanel({
                 name: 'timeZoneMovesGames',
                 content: (
                   <p className="staff-row-facts" data-says="time-zone-moves-games">
-                    {t('adminSettings.profile.timeZoneMovesGames')}
+                    {timedGames === 0
+                      ? t('adminSettings.profile.timeZoneMovesNoGames')
+                      : t.plural('adminSettings.profile.timeZoneMovesGames', timedGames, {
+                          count: timedGames,
+                        })}
                   </p>
                 ),
               },

@@ -872,6 +872,7 @@ export const readFields: Readonly<Record<string, ReadFields>> = {
   'leagues.list_site_releases': {
     all: [
       'live',
+      'releases[].byStaff',
       'releases[].byYou',
       'releases[].number',
       'releases[].publishedAt',
@@ -913,6 +914,7 @@ export const readFields: Readonly<Record<string, ReadFields>> = {
       'rows[].source',
       'rows[].value',
       'rows[].version',
+      'timedGames',
     ],
   },
   // R-16, T-76: a birth date, a contact email and whether someone is under 18 are

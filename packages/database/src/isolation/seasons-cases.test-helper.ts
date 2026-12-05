@@ -13,6 +13,7 @@ import {
 } from '@srleagues/core';
 import {
   countPrograms,
+  countTimedGames,
   findSeason,
   findSeasonSport,
   listLeagueSeasons,
@@ -51,6 +52,12 @@ registerIsolationCase({
   subject: countPrograms,
   name: "count the scope's programs",
   run: (scope) => countPrograms(scope),
+});
+
+registerIsolationCase({
+  subject: countTimedGames,
+  name: "count the scope's games with a time (step 2.328)",
+  run: (scope) => countTimedGames(scope),
 });
 
 registerCommandCase(getSeason, harnessTx, {

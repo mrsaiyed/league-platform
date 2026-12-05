@@ -5,6 +5,10 @@
 // abbreviation such as EST or CST6CDT is ambiguous or ignores summer time. So only a
 // name made of an area and a place, or UTC itself, is accepted, and it is kept in the
 // form the runtime calls canonical ("america/chicago" becomes "America/Chicago").
+// Step 2.328 (T-1011): a name of the fixed list (time-zone-choices.ts) is kept as that list
+// spells it, never as the runtime's canonical form, which for some zones is the old name
+// (Asia/Kolkata comes back as Asia/Calcutta, Europe/Kyiv as Europe/Kiev).
+import { allTimeZones } from './time-zone-choices.ts';
 
 /** The areas of the time zone names (the tz database's continents and oceans). */
 const areas = new Set([
@@ -19,6 +23,9 @@ const areas = new Set([
   'indian',
   'pacific',
 ]);
+
+/** The fixed list's names by their lower-case spelling. */
+const listed = new Map(allTimeZones.map((zone) => [zone.toLowerCase(), zone]));
 
 const canonical = (value: string): string | undefined => {
   try {
@@ -40,7 +47,8 @@ const isNamedForm = (name: string) => {
 /**
  * The canonical name of a named time zone the runtime knows, or undefined for anything
  * else: an offset (+05:00, Etc/GMT+5), an abbreviation (EST, CST6CDT, GMT) or a name
- * it does not know. UTC and Etc/UTC are both kept as UTC.
+ * it does not know. UTC and Etc/UTC are both kept as UTC. A name of the fixed list is kept
+ * as the list spells it, whatever the runtime calls it (T-1011).
  */
 export function namedTimeZone(value: string): string | undefined {
   const given = value.trim();
@@ -52,5 +60,5 @@ export function namedTimeZone(value: string): string | undefined {
   if (/^etc\//i.test(given) && !isUtc) return undefined;
   const name = canonical(given);
   if (name === undefined || name.length > 64 || !isNamedForm(name)) return undefined;
-  return name;
+  return isUtc ? name : (listed.get(given.toLowerCase()) ?? name);
 }

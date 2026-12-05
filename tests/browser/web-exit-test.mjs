@@ -1234,6 +1234,10 @@ if (browser) {
         // A heading's sort button, reached backwards by the keyboard, is scrolled clear of the
         // column that stays put, and its ring is drawn inside it.
         await open(page, '/north-valley/stats');
+        // The table's own script (TableEdge) moves a focused button clear of the name column;
+        // on a slower machine keys pressed before it has started reach only the box's scroll
+        // padding, so wait for the page's scripts to have loaded first.
+        await page.waitForLoadState('networkidle');
         await page.keyboard.press('Tab');
         const buttons = page.locator('main table .ui-sort-button');
         const table = buttons.first().locator('xpath=ancestor::table');
