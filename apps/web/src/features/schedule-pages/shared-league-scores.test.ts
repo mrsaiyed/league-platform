@@ -3,7 +3,7 @@
 import type { GameSnapshot, LeagueScoreMessage } from '@srleagues/contracts';
 import { describe, expect, it } from 'vitest';
 import type { LiveConnection } from '../live-updates/index.ts';
-import { liveServiceMarkId, liveServiceOnPage, readLiveService } from './live-service-on-page.ts';
+import { liveServiceMarkId, liveServiceOnPage, readLiveService } from '../live-updates/index.ts';
 import {
   openThrough,
   scoreFromSnapshot,
