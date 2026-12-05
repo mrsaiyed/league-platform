@@ -89,6 +89,7 @@ describe('which service a page listens to, and asking again while it cannot', ()
     let next = 0;
     const asked: string[] = [];
     const answers = new Map<string, LeagueScoreMessage | null>();
+    const sight = { hidden: false, comeBack: [] as (() => void)[] };
     const shared = sharedLeagueScores(
       (_leagueId, onMessage, onConnection) => {
         pushes.push(onMessage);
@@ -106,6 +107,8 @@ describe('which service a page listens to, and asking again while it cannot', ()
           return next;
         },
         clearTimeout: (handle) => void timers.delete(handle as number),
+        hidden: () => sight.hidden,
+        onVisible: (run) => void sight.comeBack.push(run),
       },
     );
     const tick = async () => {
@@ -114,7 +117,7 @@ describe('which service a page listens to, and asking again while it cannot', ()
       for (const [, timer] of due) timer.run();
       await new Promise((resolve) => setTimeout(resolve, 0));
     };
-    return { shared, states, pushes, timers, asked, answers, tick };
+    return { shared, states, pushes, timers, asked, answers, tick, sight };
   }
 
   it('asks every 5 seconds for each watched game’s snapshot while the channel is not open', async () => {
@@ -130,6 +133,24 @@ describe('which service a page listens to, and asking again while it cannot', ()
     w.states[0]?.('unavailable');
     await w.tick();
     expect(w.asked).toEqual(['/a', '/b', '/a', '/b']);
+  });
+
+  it('asks nothing while the page is out of sight, and asks again when it comes back', async () => {
+    const w = polled();
+    w.shared.listen(league, () => {}, { [gameA]: '/a' });
+    await w.tick();
+    expect(w.asked).toEqual(['/a']);
+    w.sight.hidden = true;
+    await w.tick();
+    await w.tick();
+    expect(w.asked).toEqual(['/a']);
+    expect(w.timers.size).toBe(0);
+    w.sight.hidden = false;
+    expect(w.sight.comeBack).toHaveLength(1);
+    w.sight.comeBack[0]?.();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(w.asked).toEqual(['/a', '/a']);
+    expect(w.timers.size).toBe(1);
   });
 
   it('stops asking once the channel opens, and asks again when it is lost', async () => {

@@ -230,7 +230,7 @@ describe('listening to a live channel on the hosted service (T-233)', () => {
     expect(rows[0]?.ok).toBe(true);
   });
 
-  it('stops where a policy already lets a browser send, or the table has no row-level security', async () => {
+  it('stops where another policy lets a browser send or listen, or the table has no row-level security', async () => {
     await db.exec(
       'create policy anyone_sends on realtime.messages for insert to anon with check (true)',
     );
@@ -239,6 +239,11 @@ describe('listening to a live channel on the hosted service (T-233)', () => {
     await db.exec('alter table realtime.messages disable row level security');
     await expect(db.exec(migrationText())).rejects.toThrow(/no row-level security/);
     await db.exec('alter table realtime.messages enable row level security');
+    await db.exec(
+      'create policy anyone_listens on realtime.messages for select to authenticated using (true)',
+    );
+    await expect(db.exec(migrationText())).rejects.toThrow(/another policy .* listen/);
+    await db.exec('drop policy anyone_listens on realtime.messages');
     await db.exec(migrationText());
     expect(await mayListen(scoresTopic(published.leagueId))).toBe(true);
   });

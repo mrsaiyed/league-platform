@@ -28,8 +28,8 @@
 -- database) this migration makes the function and leaves the policies out; the tests
 -- put a stand-in of realtime.messages in place and run this file again, which it
 -- allows: every statement can run twice. Where realtime.messages exists without
--- row-level security, or a policy on it lets anyone send, the migration stops, since
--- the rules above would then not hold.
+-- row-level security, or a policy on it lets anyone send, or any other policy lets anyone
+-- listen, the migration stops, since the rules above would then not hold.
 --
 -- Not covered here, and a step before the platform's project is used: the project's
 -- Realtime setting "Allow public access" must be off, so a public channel cannot be
@@ -124,6 +124,13 @@ begin
     where schemaname = 'realtime' and tablename = 'messages' and cmd <> 'SELECT'
   ) then
     raise exception 'a policy on realtime.messages lets a browser send: our rules refuse every browser broadcast (T-120)';
+  end if;
+  -- Policies of one command are joined by "or": any other listening policy would let a
+  -- browser listen where ours refuses (a draft league's channel, T-233).
+  if exists (
+    select 1 from pg_policies where schemaname = 'realtime' and tablename = 'messages'
+  ) then
+    raise exception 'another policy on realtime.messages lets a browser listen: our rules must be the only ones (T-233)';
   end if;
 
   -- Supabase has both browser roles wherever it has realtime.messages.

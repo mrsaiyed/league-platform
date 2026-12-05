@@ -88,6 +88,19 @@ export type PollOptions = {
   readonly fetchScore?: (address: string) => Promise<LeagueScoreMessage | null>;
   readonly setTimeout?: (run: () => void, ms: number) => unknown;
   readonly clearTimeout?: (handle: unknown) => void;
+  /** Whether the page is out of sight (a tab in the background): then nothing is asked. */
+  readonly hidden?: () => boolean;
+  /** Calls `run` each time the page comes back into sight. Default: the page's own event. */
+  readonly onVisible?: (run: () => void) => void;
+};
+
+const pageHidden = () => typeof document !== 'undefined' && document.visibilityState === 'hidden';
+
+const whenPageVisible = (run: () => void) => {
+  if (typeof document === 'undefined') return;
+  document.addEventListener('visibilitychange', () => {
+    if (!pageHidden()) run();
+  });
 };
 
 export type SharedLeagueScores = {
@@ -123,6 +136,19 @@ export function sharedLeagueScores(
     poll.clearTimeout ??
     ((handle) => globalThis.clearTimeout(handle as ReturnType<typeof setTimeout>));
   const leagues = new Map<string, Shared>();
+  const hidden = poll.hidden ?? pageHidden;
+  const onVisible = poll.onVisible ?? whenPageVisible;
+  // A page out of sight asks nothing (review of step 2.124): back in sight, it asks again.
+  let watchingSight = false;
+  const watchSight = () => {
+    if (watchingSight) return;
+    watchingSight = true;
+    onVisible(() => {
+      for (const shared of leagues.values()) {
+        if (shared.timer === undefined && !shared.asking) void ask(shared);
+      }
+    });
+  };
 
   const hand = (shared: Shared, message: LeagueScoreMessage) => {
     // Every list hears every message; each keeps the games that are its own.
@@ -137,7 +163,7 @@ export function sharedLeagueScores(
   /** Asks again in `pollMs` while the connection is not open and a list watches a game. */
   function plan(shared: Shared): void {
     if (shared.timer !== undefined || shared.asking) return;
-    if (shared.state === 'open') return;
+    if (shared.state === 'open' || hidden()) return;
     if (![...shared.listeners.values()].some((each) => Object.keys(each).length > 0)) return;
     shared.timer = later(() => {
       shared.timer = undefined;
@@ -146,7 +172,7 @@ export function sharedLeagueScores(
   }
 
   async function ask(shared: Shared): Promise<void> {
-    if (shared.state === 'open' || shared.listeners.size === 0) return;
+    if (shared.state === 'open' || shared.listeners.size === 0 || hidden()) return;
     const addresses = new Set<string>();
     for (const snapshots of shared.listeners.values()) {
       for (const address of Object.values(snapshots)) addresses.add(address);
@@ -155,6 +181,7 @@ export function sharedLeagueScores(
     try {
       // One at a time: the snapshot is kept 2 s in front of the site, so this costs little.
       for (const address of [...addresses].slice(0, maxGames)) {
+        if (hidden()) break;
         const message = await fetchOne(address);
         if (message !== null && shared.listeners.size > 0) hand(shared, message);
       }
@@ -166,6 +193,7 @@ export function sharedLeagueScores(
 
   return {
     listen(leagueId, listener, snapshots = {}) {
+      watchSight();
       let shared = leagues.get(leagueId);
       if (shared === undefined) {
         const made: Shared = {

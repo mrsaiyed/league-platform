@@ -180,7 +180,7 @@ export const aroundTheRestore = {
  * The schemas a dump of ours takes, by name, as the page's step 2 says: on Supabase the
  * same database also holds Supabase's own (auth, storage and others), which are never
  * dumped or restored by us. `pgboss` is the job queue's (waiting jobs), `worker_watch` the
- * worker's beat (migration 0040). Every schema a migration makes is here: the test
+ * worker's beat (migration 0040), `live_listening` who may listen live (migration 0069). Every schema a migration makes is here: the test
  * `tests/rehearse-restore-schemas.test.mjs` reads the migrations and fails by name (T-698).
  */
 export const ourSchemas = [
@@ -192,6 +192,7 @@ export const ourSchemas = [
   'migration_log',
   'pgboss',
   'worker_watch',
+  'live_listening',
 ];
 
 /** Schemas the copy before holds that the page's list does not name. */
