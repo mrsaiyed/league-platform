@@ -18,7 +18,14 @@ import type { FormState } from './form-state.ts';
 import { trackedGridProblemKey } from './problem-keys.ts';
 import { runBoxScoreAction } from './run-box-score-action.ts';
 import { runEndAgainAction, runTrackedGridAction } from './run-tracked-grid-action.ts';
-import { playMark, playSentences, trackedGridColumns, trackedGridField } from './tracked-grid.ts';
+import {
+  playMark,
+  playSentences,
+  trackedGridColumns,
+  trackedGridField,
+  winnerChangeOf,
+  winnerChangeToken,
+} from './tracked-grid.ts';
 import { TrackedGridForm } from './tracked-grid-form.tsx';
 
 // The form's answer, as the test sets it: a static render cannot post, so the answer a
@@ -197,7 +204,8 @@ describe('the grid of a tracked game (step 2.65)', () => {
     const box = trackedGridField(scored.personId, 'fg2');
     expect(
       await runTrackedGridAction(
-        posted(now, statKeys, { [box]: String(scored.fg2 - 1) }),
+        // The only basket taken back leaves a tie: answered "Save it anyway" (S-354).
+        { ...posted(now, statKeys, { [box]: String(scored.fg2 - 1) }), winnerChange: '2-0-0-0' },
         ctx,
         ports.deps,
       ),
@@ -288,6 +296,7 @@ describe('the grid form', () => {
       noPlayers: 'none',
       save: 'Save',
       reload: 'Load it again',
+      saveAnyway: 'Save it anyway',
     },
   };
   const draw = (state: FormState) => {
@@ -316,6 +325,33 @@ describe('the grid form', () => {
     expect(lowered).toMatch(
       /aria-invalid="true"[^>]*\/><span[^>]*data-grid-problem="basket-not-in-plays">fg2 for #4 Ada: too few baskets to take back\.</,
     );
+  });
+
+  it('asks before a save that changes who won, with a "Save it anyway" that sends that change (step 2.327)', () => {
+    const asked = draw({
+      kind: 'refused',
+      code: 'winner-changes',
+      typed: { 'grid-a-fg2': '9', winnerChange: '2-0-2-3' },
+      wrong: [],
+      said: 'This save changes who won.',
+    });
+    expect(asked).toContain('data-grid-problem="winner-changes"><p>This save changes who won.</p>');
+    expect(asked).toContain(
+      'value="2-0-2-3" data-winner-anyway="" name="winnerChange">Save it anyway</button>',
+    );
+    expect(asked).toContain('name="grid-a-fg2" value="9"');
+    expect(draw({ kind: 'untouched' })).not.toContain('data-winner-anyway');
+  });
+
+  it('shows a read-only league’s grid locked, with no save (step 2.327, T-519)', () => {
+    answer.state = { kind: 'untouched' };
+    const locked = renderToStaticMarkup(
+      createElement(TrackedGridForm, { ...props, readOnly: true }),
+    );
+    expect(locked).toMatch(/disabled="" aria-label="fg2 for #4 Ada" name="grid-a-fg2" value="3"/);
+    expect(locked).not.toContain('data-kind="main"');
+    expect(draw({ kind: 'untouched' })).toContain('data-kind="main"');
+    expect(draw({ kind: 'untouched' })).not.toContain('disabled=""');
   });
 
   it('says a stale grid at the top, with the way to load it again, keeping what was typed', () => {
@@ -402,5 +438,65 @@ describe('the grid’s words', () => {
         /\{from\}.*\{period\}.*\{name\}/,
       );
     }
+  });
+});
+
+describe('a grid save that changes who won (step 2.327, S-354)', () => {
+  it('asks first, naming the result now and after; saves only on that very change', async () => {
+    const { ports, read, statKeys } = await trackedGame();
+    const now = await read();
+    const sheet = await getBoxScoreSheet(ctx, { gameId: trackedId }, ports.deps);
+    if (!sheet.ok) throw new Error(sheet.error.code);
+    const { game } = sheet.value;
+    expect([game.homeScore, game.awayScore]).toEqual([2, 0]);
+    const away = now.lines.find((l) => l.teamId === game.awayTeamId);
+    if (away === undefined) throw new Error('no away player');
+    const three = trackedGridField(away.personId, 'fg3');
+    const flip = posted(now, statKeys, { [three]: String(away.fg3 + 1) });
+    const change = {
+      before: { home: 2, away: 0 },
+      after: { home: 2, away: 3 },
+      homeTeamId: game.homeTeamId,
+      awayTeamId: game.awayTeamId,
+    };
+    expect(await runTrackedGridAction(flip, ctx, ports.deps)).toEqual({
+      ok: false,
+      code: 'winner-changes',
+      change,
+    });
+    // Nothing was saved by the question.
+    expect((await read()).sequence).toBe(now.sequence);
+    // An answer to another change (a stale page's) asks again.
+    expect(
+      (await runTrackedGridAction({ ...flip, winnerChange: '2-0-2-4' }, ctx, ports.deps)).ok,
+    ).toBe(false);
+    expect(winnerChangeToken(change)).toBe('2-0-2-3');
+    const saved = await runTrackedGridAction({ ...flip, winnerChange: '2-0-2-3' }, ctx, ports.deps);
+    expect(saved.ok).toBe(true);
+    expect((await read()).lines.find((l) => l.personId === away.personId)?.fg3).toBe(away.fg3 + 1);
+  });
+
+  it('does not ask when the winner stays, nor for a tie broken the same way', () => {
+    const row = { jerseyNumber: null, secondsPlayed: 0, fouls: 0, turnovers: 0, fg1: 0, fg3: 0 };
+    const lines: readonly TrackedGridRow[] = [
+      { ...row, teamId: 'h', personId: 'p', points: 2, fg2: 1 },
+      { ...row, teamId: 'a', personId: 'q', points: 0, fg2: 0 },
+    ];
+    const game = { homeTeamId: 'h', homeScore: 2, awayScore: 0 };
+    expect(winnerChangeOf(game, { lines }, [{ teamId: 'a', personId: 'q', fg1: 1 }])).toBe(
+      undefined,
+    );
+    // To a tie is a change of result too.
+    expect(winnerChangeOf(game, { lines }, [{ teamId: 'a', personId: 'q', fg2: 1 }])).toEqual({
+      before: { home: 2, away: 0 },
+      after: { home: 2, away: 2 },
+    });
+    // Taking the home basket away and adding one for the away side.
+    expect(
+      winnerChangeOf(game, { lines }, [
+        { teamId: 'h', personId: 'p', fg2: 0 },
+        { teamId: 'a', personId: 'q', fg1: 1 },
+      ]),
+    ).toEqual({ before: { home: 2, away: 0 }, after: { home: 0, away: 1 } });
   });
 });

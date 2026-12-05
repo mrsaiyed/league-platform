@@ -186,8 +186,9 @@ describe('the empty league to start from (step 2.192)', () => {
     expect(counts('old-meadow')).toEqual({
       ...full(1, false),
       teams: 20,
-      people: 0,
-      roster: 0,
+      // The tracked game's four players (step 2.327).
+      people: 4,
+      roster: 4,
       divisions: 0,
       rounds: 30,
       games: 300,

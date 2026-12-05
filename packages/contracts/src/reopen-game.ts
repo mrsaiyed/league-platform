@@ -70,6 +70,8 @@ export const reopenRefusalCodes = [
   'changed-since-read',
   /** No reason, or one longer than `reopenReasonMaxLength`. */
   'reason-needed',
+  /** The game's record is too large to keep its correction (step 2.327, T-1004). */
+  'correction-too-large',
 ] as const;
 export const ReopenRefusalCode = z.enum(reopenRefusalCodes);
 export type ReopenRefusalCode = z.infer<typeof ReopenRefusalCode>;
@@ -87,6 +89,7 @@ export const reopenRefusalStatus: Readonly<Record<ReopenRefusalCode, number>> = 
   'game-not-found': 404,
   'changed-since-read': 409,
   'reason-needed': 400,
+  'correction-too-large': 409,
 };
 
 /** Who ended the game, as staff are shown another account; null when no account is known. */

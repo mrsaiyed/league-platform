@@ -16,6 +16,7 @@
 // an old page is refused before anything is written. Who may: as for reopening a game
 // (`games.correct`, the game's scope).
 import { z } from 'zod';
+import { correctionFits } from '../correction-size.ts';
 import { recordActivity } from '../../access/index.ts';
 import { defineCommand, fail, ok, type Result } from '../../../command/index.ts';
 import { gameFinalized, type GameFinalized } from '../../../events/game-events.ts';
@@ -34,6 +35,7 @@ export type PutSheetBackError = {
     | 'game-not-found'
     | 'changed-since-read'
     | 'not-allowed'
+    | 'correction-too-large'
     /** A player the kept sheet names is in the bin, or purged from it (kept-sheet.ts). */
     | KeptSheetPlayersRefusal
     | SheetPutBackRefusal;
@@ -72,7 +74,7 @@ export const putSheetBack = defineCommand({
     const gone = await keptSheetPlayersRefusal(tx, game.id, kept.sheet);
     if (gone !== undefined) return fail({ code: gone });
     const replaced = await sheetToKeep(tx, game);
-    await tx.games.addCorrection({
+    const correction = {
       gameId: game.id,
       accountId: context.accountId,
       reason: input.reason,
@@ -89,7 +91,10 @@ export const putSheetBack = defineCommand({
         homeScore: kept.homeScore,
         awayScore: kept.awayScore,
       },
-    });
+    };
+    // Too large to keep is refused in words, before anything is written (step 2.327).
+    if (!correctionFits(correction)) return fail({ code: 'correction-too-large' });
+    await tx.games.addCorrection(correction);
     await tx.games.replaceLines(
       game.id,
       kept.sheet.lines.map((line) => ({ gameId: game.id, ...line })),

@@ -253,6 +253,50 @@ describe('a correction keeps the sheet it replaces (step 2.229)', () => {
     expect(linesOf(w, 1)).toEqual(typedLines);
   });
 
+  it('ends the offer once a box score corrected on purpose is saved (step 2.327, S-355)', async () => {
+    const w = setUp();
+    await enteredAndReopened(w);
+    // Reopened, one line fixed, saved: the correction the admin meant.
+    const typed = sheet(1, 1, 2, versionOf(w));
+    const [first, ...rest] = typed.lines;
+    if (first === undefined) throw new Error('no line');
+    const fixed = { ...first, stats: { ...first.stats, fouls: 4 } };
+    expect(
+      await setBoxScore(w.as(ownerId), { ...typed, lines: [fixed, ...rest] }, w.deps),
+    ).toMatchObject({
+      ok: true,
+    });
+    const saved = linesOf(w, 1);
+    expect(await readSheetPutBackOffer(w.as(ownerId), { gameId: gameId(1) }, w.deps)).toEqual({
+      ok: true,
+      value: { offered: false, code: 'newer-save' },
+    });
+    expect(
+      await putSheetBack(
+        w.as(ownerId),
+        { gameId: gameId(1), version: versionOf(w), reason },
+        w.deps,
+      ),
+    ).toEqual({ ok: false, error: { code: 'newer-save' } });
+    expect(linesOf(w, 1)).toEqual(saved);
+  });
+
+  it('refuses in words a reopen whose kept sheet is over 4 MB, changing nothing (step 2.327)', async () => {
+    const w = setUp();
+    expect(await setBoxScore(w.as(ownerId), sheet(1, 1, 2, 1), w.deps)).toMatchObject({ ok: true });
+    // A line no grid can type: a statistic's name long enough to pass the limit alone.
+    const [line] = w.db.state.lines.filter((l) => l.gameId === gameId(1));
+    if (line === undefined) throw new Error('no line');
+    Object.assign(line, { stats: { ...line.stats, ['s'.repeat(4_194_304)]: 1 } });
+    const before = snapshot(w);
+    const corrections = w.db.state.corrections.length;
+    expect(
+      await reopenGame(w.as(ownerId), { gameId: gameId(1), version: versionOf(w), reason }, w.deps),
+    ).toEqual({ ok: false, error: { code: 'correction-too-large' } });
+    expect(snapshot(w)).toEqual(before);
+    expect(w.db.state.corrections).toHaveLength(corrections);
+  });
+
   it('is done once: a second put back, or one from an old page, is refused', async () => {
     const w = setUp();
     await enteredAndReopened(w);

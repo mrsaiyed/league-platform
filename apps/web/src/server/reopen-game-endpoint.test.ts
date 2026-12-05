@@ -29,6 +29,18 @@ import {
   type Person,
 } from './tracker-endpoints.test-helper.ts';
 
+// A correction too large to keep cannot be reached by a tracked game's few numbers, so one
+// test has core answer it (step 2.327, T-1004): the endpoint must say it in words.
+const forced = vi.hoisted(() => ({ tooLarge: false }));
+vi.mock('@srleagues/core', async (importOriginal) => {
+  const real = await importOriginal<typeof import('@srleagues/core')>();
+  const reopenTrackedGame = (...args: Parameters<typeof real.reopenTrackedGame>) =>
+    forced.tooLarge
+      ? Promise.resolve({ ok: false as const, error: { code: 'correction-too-large' as const } })
+      : real.reopenTrackedGame(...args);
+  return { ...real, reopenTrackedGame };
+});
+
 type World = ReturnType<typeof trackerWorld>;
 const game = games.hawksBears;
 const minutes = (n: number) => n * 60_000;
@@ -255,6 +267,24 @@ describe('POST …/games/{game}/reopen', () => {
     const world = trackerWorld();
     const outcome = await reopen(world, { requestId: requestId(), reason }, { at: games.decided });
     expect(outcome.reply).toMatchObject({ status: 'refused', code: 'not-ended-by-tracker' });
+  });
+
+  it('refuses a correction too large to keep in words, changing nothing', async () => {
+    const world = trackerWorld();
+    const { sequence } = await endedOnTablet(world);
+    forced.tooLarge = true;
+    try {
+      const big = await reopen(world, { requestId: requestId(), reason, sequence });
+      expect(big.status).toBe(409);
+      expect(big.reply).toMatchObject({ status: 'refused', code: 'correction-too-large' });
+      expect(big.outcome.afterwards).toBeNull();
+    } finally {
+      forced.tooLarge = false;
+    }
+    expect(en['tracker.reopen.refused.correction-too-large']).toContain('too much to keep');
+    expect(en['error.games.reopen_tracked_game.correction-too-large']).toContain(
+      'Ask the league’s admin to correct it.',
+    );
   });
 
   it('has words in the message files for every refusal, the button, the question and the reason', () => {

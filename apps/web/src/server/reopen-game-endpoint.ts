@@ -61,6 +61,7 @@ const refusalOf = (code: ReopenTrackedGameError['code'] | 'season-archived'): Re
     case 'reopen-time-over':
     case 'result-overturned':
     case 'season-archived':
+    case 'correction-too-large':
       return code;
   }
 };

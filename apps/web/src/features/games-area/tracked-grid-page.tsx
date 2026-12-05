@@ -86,7 +86,9 @@ export async function TrackedGridPage({
       here={t('admin.boxScore.tracked.edit')}
     />
   );
-  if (!grid.correctable) {
+  // In a read-only league the grid is shown, locked, to whoever its read lets in (T-519).
+  const readOnly = !grid.correctable && grid.notCorrectable === 'league-read-only';
+  if (!grid.correctable && !readOnly) {
     return (
       <main className="admin-games admin-sheet">
         {trail}
@@ -152,7 +154,18 @@ export async function TrackedGridPage({
   return (
     <main className="admin-games admin-sheet">
       {trail}
-      <PageHead title={title} sub={t('admin.boxScore.tracked.help')} />
+      <PageHead
+        title={
+          readOnly
+            ? t('admin.boxScore.tracked.viewTitle', { away: awayName, home: homeName })
+            : title
+        }
+        sub={t(
+          readOnly
+            ? 'admin.boxScore.tracked.notCorrectable.league-read-only'
+            : 'admin.boxScore.tracked.help',
+        )}
+      />
       {said === undefined ? null : (
         <div className="staff-panel" data-grid-saved="">
           <SaidLine kind="saved">
@@ -169,12 +182,14 @@ export async function TrackedGridPage({
           )}
         </div>
       )}
-      <p className="ui-notice" data-grid-lower="">
-        {t('admin.boxScore.tracked.lower')}{' '}
-        <a className="ui-more" href={leagueUrl(here, 'score', { game: game.id })}>
-          {t('admin.boxScore.tracked.lowerLink')}
-        </a>
-      </p>
+      {readOnly ? null : (
+        <p className="ui-notice" data-grid-lower="">
+          {t('admin.boxScore.tracked.lower')}{' '}
+          <a className="ui-more" href={leagueUrl(here, 'score', { game: game.id })}>
+            {t('admin.boxScore.tracked.lowerLink')}
+          </a>
+        </p>
+      )}
       <TrackedGridForm
         action={correctTrackedGridAction}
         permalink={editHref}
@@ -185,6 +200,7 @@ export async function TrackedGridPage({
           requestToken: crypto.randomUUID(),
         }}
         teams={teams}
+        readOnly={readOnly}
         texts={{
           player: t('admin.boxScore.player'),
           minutes: { short: t('admin.boxScore.minutes.short'), full: t('admin.boxScore.minutes') },
@@ -193,25 +209,28 @@ export async function TrackedGridPage({
           noPlayers: t('admin.boxScore.noPlayers'),
           save: t('admin.boxScore.tracked.save'),
           reload: t('admin.boxScore.tracked.reload'),
+          saveAnyway: t('admin.boxScore.tracked.saveAnyway'),
         }}
       />
-      <div className="staff-panel">
-        <EndAgainForm
-          action={endTrackedGameAgainAction}
-          permalink={editHref}
-          hidden={{
-            league,
-            gameId: game.id,
-            sequence: String(grid.sequence),
-            requestToken: crypto.randomUUID(),
-          }}
-          texts={{
-            help: t('admin.boxScore.tracked.endAgainHelp'),
-            button: t('admin.boxScore.tracked.endAgain'),
-            reload: t('admin.boxScore.tracked.reload'),
-          }}
-        />
-      </div>
+      {readOnly ? null : (
+        <div className="staff-panel">
+          <EndAgainForm
+            action={endTrackedGameAgainAction}
+            permalink={editHref}
+            hidden={{
+              league,
+              gameId: game.id,
+              sequence: String(grid.sequence),
+              requestToken: crypto.randomUUID(),
+            }}
+            texts={{
+              help: t('admin.boxScore.tracked.endAgainHelp'),
+              button: t('admin.boxScore.tracked.endAgain'),
+              reload: t('admin.boxScore.tracked.reload'),
+            }}
+          />
+        </div>
+      )}
     </main>
   );
 }

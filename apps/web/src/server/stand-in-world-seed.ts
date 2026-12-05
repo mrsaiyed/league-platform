@@ -21,6 +21,7 @@
 // Standings and player totals are not here: core works them out from these results when
 // the world is made (stand-in-world.ts).
 import { defaultSeasonRules, SeasonRules } from '@srleagues/contracts';
+import { basketball } from '@srleagues/sports';
 import {
   membersStartPage,
   minimumGamesToRank,
@@ -940,6 +941,54 @@ const historyVenues: readonly VenueSpec[] = [
   },
 ];
 
+/** The archived league's tracked game (Maples 53, Nettles 39) and its cancelled one. */
+const historyTrackedIndex = 101;
+const historyCancelledIndex = 102;
+export const historyTrackedGameId = listedGameId(300, historyTrackedIndex);
+export const historyCancelledGameId = listedGameId(300, historyCancelledIndex);
+const historyTracked = {
+  home: [person(60), person(61)],
+  away: [person(62), person(63)],
+} as const;
+
+/**
+ * The tracked game's state as its tracker left it: both line-ups, its baskets (53 to 39,
+ * the score the season's formula gives it) and its end, played on the engine itself.
+ */
+function historyTrackedState(): { readonly seq: number; readonly state: basketball.GameState } {
+  const [homeScorer = '', homeOther = ''] = historyTracked.home;
+  const [awayScorer = ''] = historyTracked.away;
+  const commands: basketball.Command[] = [
+    { type: 'lineup', side: 'home', playerIds: [...historyTracked.home] },
+    { type: 'lineup', side: 'away', playerIds: [...historyTracked.away] },
+    ...Array.from(
+      { length: 17 },
+      (): basketball.Command => ({
+        type: 'score',
+        side: 'home',
+        playerId: homeScorer,
+        points: 3,
+      }),
+    ),
+    { type: 'score', side: 'home', playerId: homeOther, points: 2 },
+    ...Array.from(
+      { length: 13 },
+      (): basketball.Command => ({
+        type: 'score',
+        side: 'away',
+        playerId: awayScorer,
+        points: 3,
+      }),
+    ),
+    { type: 'end' },
+  ];
+  let state = basketball.newGame(basketball.QUARTERS, 0);
+  commands.forEach((command, i) => {
+    state = basketball.apply(state, command, { id: `history-${String(i)}`, now: 1000 * (i + 1) });
+  });
+  return { seq: commands.length, state };
+}
+
 const historySeason = (programId: string): SeasonSpec => {
   const teams = historyTeamNames.map(
     (name, i): TeamSpec => ({
@@ -966,7 +1015,21 @@ const historySeason = (programId: string): SeasonSpec => {
       rules: win,
     },
     teams,
-    rosters: {},
+    // The two teams of the tracked game below, two players each (step 2.327).
+    rosters: {
+      maples: historyTracked.home.map((id, i) => ({
+        id,
+        first: ['Ada', 'Bo'][i] ?? '',
+        last: 'Maple',
+        number: String(4 + i),
+      })),
+      nettles: historyTracked.away.map((id, i) => ({
+        id,
+        first: ['Cy', 'Di'][i] ?? '',
+        last: 'Nettle',
+        number: String(6 + i),
+      })),
+    },
     divisions: [],
     // Weekly, the last one a week before today.
     rounds: Array.from({ length: historyRounds }, (_, i) => ({
@@ -986,11 +1049,14 @@ const historySeason = (programId: string): SeasonSpec => {
         time: `${String(9 + k).padStart(2, '0')}:00`,
         home: ids[(2 * k + round) % count] ?? '',
         away: ids[(2 * k + 1 + round) % count] ?? '',
-        status: 'final',
-        score: [home, away === home ? away + 1 : away],
+        // The eleventh round's third game was cancelled (step 2.327): it has no box score.
+        ...(n === historyCancelledIndex
+          ? { status: 'cancelled' }
+          : { status: 'final', score: [home, away === home ? away + 1 : away] as const }),
         // The tenth round's first game was scored on a box score sheet, so Earlier games
-        // links its sheet in the archived league (step 2.253, T-519).
-        capture: round === 9 && k === 0 ? 'box' : 'final',
+        // links its sheet in the archived league (step 2.253, T-519); the eleventh round's
+        // second was tracked live, its plays kept (step 2.327, historyTrackedState).
+        capture: round === 9 && k === 0 ? 'box' : n === historyTrackedIndex ? 'live' : 'final',
         venue: historyHall,
         court: court(31),
         number: n + 1,
@@ -1513,6 +1579,8 @@ export function madeUpLeagues(cast: SeedCast, now: Date): LeagueWorld[] {
     now,
   );
   history.currentSeasonId = null;
+  history.playsBefore = [historyTrackedGameId];
+  history.states = [{ gameId: historyTrackedGameId, ...historyTrackedState() }];
 
   // The empty league (step 2.192): one current season, with the product's default rules,
   // that holds nothing yet, so the whole job can be walked from the start. Adults play, so

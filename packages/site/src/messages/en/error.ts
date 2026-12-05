@@ -88,6 +88,8 @@ export const enError = {
   'error.games.renew_scoring_session.game-not-found': 'That game is not there.',
   'error.games.reopen_tracked_game.changed-since-read':
     'This game changed since your device last read it. Open the game again, then reopen it if it still needs it.',
+  'error.games.reopen_tracked_game.correction-too-large':
+    'This game holds too much to keep a record of the change, so it was not reopened. Ask the league’s admin to correct it.',
   'error.games.reopen_tracked_game.game-not-decided':
     'This game is not over, so there is nothing to reopen.',
   // Why the scorekeeper's reopening of a game they ended was refused (step 2.120, S-36).

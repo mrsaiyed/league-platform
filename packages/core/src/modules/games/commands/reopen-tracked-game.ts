@@ -27,6 +27,7 @@ import { z } from 'zod';
 import { recordActivity } from '../../access/index.ts';
 import { defineCommand, fail, ok, type Result } from '../../../command/index.ts';
 import { gameReopened, type GameReopened } from '../../../events/game-events.ts';
+import { correctionFits } from '../correction-size.ts';
 import { correctionReason, isDecided } from '../game-fields.ts';
 import { handBackTrackedGame } from '../finish-tracked-game.ts';
 import { mayScoreGame } from '../policy.ts';
@@ -35,7 +36,7 @@ import { reopenOffer, type ReopenNotOffered } from '../reopen-window.ts';
 import { lowerId, scorerOf } from '../scoring-session.ts';
 
 export type ReopenTrackedGameError =
-  | { readonly code: 'game-not-found' | 'changed-since-read' }
+  | { readonly code: 'game-not-found' | 'changed-since-read' | 'correction-too-large' }
   | {
       readonly code: ReopenNotOffered;
       /** The account that sent the game's latest end, when there is one. */
@@ -85,17 +86,24 @@ export const reopenTrackedGame = defineCommand({
     if (input.sequence !== undefined && input.sequence !== saved.seq) {
       return fail({ code: 'changed-since-read' });
     }
+    const before = {
+      version: 1 as const,
+      status: game.status,
+      homeScore: game.homeScore,
+      awayScore: game.awayScore,
+    };
+    // Too large to keep is refused in words before the game is handed back, as every
+    // command that writes a correction does (step 2.327, T-1003, T-1004). The "after" is
+    // the live game's score, the same shape and size as "before" with status "live".
+    if (!correctionFits({ before, after: { ...before, status: 'live' } })) {
+      return fail({ code: 'correction-too-large' });
+    }
     const after = await handBackTrackedGame(tx, game, saved, accountId, input.requestId);
     await tx.games.addCorrection({
       gameId: game.id,
       accountId,
       reason: input.reason,
-      before: {
-        version: 1 as const,
-        status: game.status,
-        homeScore: game.homeScore,
-        awayScore: game.awayScore,
-      },
+      before,
       after: { version: 1 as const, ...after },
     });
     // The game is locked and was read after the lock: it cannot have moved on.
