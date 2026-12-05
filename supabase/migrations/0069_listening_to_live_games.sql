@@ -108,8 +108,6 @@ end
 $$;
 
 do $$
-declare
-  listeners text;
 begin
   if to_regclass('realtime.messages') is null then
     return;
@@ -128,16 +126,12 @@ begin
     raise exception 'a policy on realtime.messages lets a browser send: our rules refuse every browser broadcast (T-120)';
   end if;
 
-  select string_agg(quote_ident(rolname), ', ' order by rolname) into listeners
-  from pg_roles where rolname in ('anon', 'authenticated');
-  if listeners is null then
-    return;
+  -- Supabase has both browser roles wherever it has realtime.messages.
+  if (select count(*) from pg_roles where rolname in ('anon', 'authenticated')) < 2 then
+    raise exception 'realtime.messages exists without the roles anon and authenticated';
   end if;
-  execute format(
-    'create policy live_listen_visible_leagues on realtime.messages for select to %s '
-    'using (extension = %L and live_listening.may_listen(realtime.topic()))',
-    listeners,
-    'broadcast'
-  );
+  create policy live_listen_visible_leagues on realtime.messages
+    for select to anon, authenticated
+    using (extension = 'broadcast' and live_listening.may_listen(realtime.topic()));
 end
 $$;

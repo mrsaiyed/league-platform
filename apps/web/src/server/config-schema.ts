@@ -73,6 +73,7 @@ export const fields = {
   START_A_LEAGUE_PER_DAY: { secret: false },
   SUPABASE_URL: { secret: false },
   SUPABASE_SECRET_KEY: { secret: true },
+  SUPABASE_PUBLISHABLE_KEY: { secret: false },
   TURNSTILE_SITE_KEY: { secret: false },
   TURNSTILE_SECRET_KEY: { secret: true },
   RESEND_API_KEY: { secret: true },
@@ -286,6 +287,14 @@ const schema = z.object({
   // tests sign in on the stand-in.
   SUPABASE_URL: webUrl.optional(),
   SUPABASE_SECRET_KEY: secretText(16).optional(),
+  // The project's public key, for pages to listen to live updates on its Realtime service
+  // (step 2.124, T-991): public by design. Staging and production only; left out, nothing is
+  // published live and pages ask for a game's snapshot again every 5 seconds (T-119).
+  SUPABASE_PUBLISHABLE_KEY: z
+    .string()
+    .trim()
+    .regex(/^[A-Za-z0-9._-]{20,400}$/, 'must be the project’s publishable key')
+    .optional(),
   // The bot check in front of sign-in and sign-up (T4 §6, record 081): Cloudflare
   // Turnstile's public site key and its secret key. Production needs both; staging takes
   // both or neither (neither switches the check off, T-270); local work and tests use the
@@ -348,6 +357,7 @@ const optional: readonly ConfigName[] = [
   'STRIPE_WEBHOOK_SECRET',
   'SUPABASE_URL',
   'SUPABASE_SECRET_KEY',
+  'SUPABASE_PUBLISHABLE_KEY',
   'TURNSTILE_SITE_KEY',
   'TURNSTILE_SECRET_KEY',
   'RESEND_API_KEY',

@@ -35,6 +35,7 @@ import type { DatabaseHandle } from '@srleagues/database';
 import {
   botCheckFor,
   signInFormOrigins,
+  supabaseRealtimePublisher,
   type BotCheck,
   type EmailConfirmation,
   type EmailConfirmationQuestion,
@@ -405,6 +406,19 @@ export async function startWebApp(config: Config, deps: StartupDeps): Promise<We
           ? signInFormOrigins(projectUrl)
           : [],
       reportDesign: (message, fields) => deps.warn?.(message, fields),
+      // Live updates on the real service (step 2.124, T-991), only once its public key is set:
+      // published with the secret key, listened to with the public one.
+      ...(config.SUPABASE_PUBLISHABLE_KEY === undefined
+        ? {}
+        : {
+            liveService: {
+              url: projectUrl,
+              publishableKey: config.SUPABASE_PUBLISHABLE_KEY,
+              publisher: supabaseRealtimePublisher({ url: projectUrl, secretKey }),
+              warn: (message: string, fields: { readonly reason: string }) =>
+                deps.warn?.(message, { kind: fields.reason }),
+            },
+          }),
     });
   } catch (error) {
     await db.close();
