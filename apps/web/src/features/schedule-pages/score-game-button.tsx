@@ -8,6 +8,7 @@ import { useEffect, useState } from 'react';
 import {
   noOffers,
   offerWhich,
+  onReturn,
   pageScoringOffers,
   scoringOfferReply,
   type OfferWords,
@@ -37,17 +38,9 @@ export function useScoringOffers(
     const stop = shared.ask(address, asked.split(','), setKnown);
     // Restored whole from the back-forward memory, or back in view: whoever is signed in
     // now may differ (a sign-out in another tab), so the page asks again (step 2.190).
-    const restored = (event: PageTransitionEvent) => {
-      if (event.persisted) shared.readAgain();
-    };
-    const shown = () => {
-      if (document.visibilityState === 'visible') shared.readAgain();
-    };
-    window.addEventListener('pageshow', restored);
-    document.addEventListener('visibilitychange', shown);
+    const stopWatching = onReturn(() => shared.readAgain());
     return () => {
-      window.removeEventListener('pageshow', restored);
-      document.removeEventListener('visibilitychange', shown);
+      stopWatching();
       stop();
     };
   }, [address, asked, shared]);
@@ -182,11 +175,19 @@ export function GameCorrection({
     setPencil(null);
     if (!decided) return undefined;
     let live = true;
-    void read(address, gameId).then((found) => {
-      if (live) setPencil(found);
-    });
+    const ask = () => {
+      void read(address, gameId).then((found) => {
+        if (live) setPencil(found);
+      });
+    };
+    ask();
+    // Restored whole from the back-forward memory, or back in view: whoever is signed in
+    // now may differ, so the page asks again, and an answer of none takes the pencil away,
+    // as it does a scoring button (step 2.190).
+    const stopWatching = onReturn(ask);
     return () => {
       live = false;
+      stopWatching();
     };
   }, [address, gameId, decided, read]);
   if (!decided || pencil === null) return null;

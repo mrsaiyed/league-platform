@@ -1026,7 +1026,19 @@ html {
 @media (min-width: 64rem) {
   .team-stats[data-layout='pair'] {
     grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-    align-items: start;
+    align-items: stretch;
+  }
+  /* Beside the players' table the strip fills the column's height, so no empty hole is
+     left under it (step 2.190); a note stays under it, at its own height. */
+  .team-stats[data-layout='pair'] .team-totals {
+    align-content: stretch;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .team-stats[data-layout='pair'] .team-totals > [role='group'] {
+    display: grid;
+  }
+  .team-stats[data-layout='pair'] .team-totals .ui-stat {
+    justify-content: center;
   }
 }
 /* "Make this my team": a quiet choice beside the team's name. */
