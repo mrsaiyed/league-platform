@@ -1449,7 +1449,10 @@ async function scoreTrackedGames(origin) {
     { type: 'set-clock', ms: (minutes * 60 + seconds) * 1000 },
     { type: 'start' },
   ];
-  /** A first half, the break, and the opening of the second. */
+  /**
+   * A first half, the break, and the opening of the second. No turnovers: the stand-in
+   * season does not keep them, and the tracker refuses a stat a season does not keep.
+   */
   const plays = (away) => [
     { type: 'lineup', side: 'home', playerIds: hawks },
     { type: 'lineup', side: 'away', playerIds: away },
@@ -1463,7 +1466,6 @@ async function scoreTrackedGames(origin) {
     score('home', hawks[1], 2),
     score('home', hawks[1], 1),
     ...clock(12, 8),
-    { type: 'turnover', side: 'home', playerId: hawks[2] },
     score('away', away[2], 3),
     ...clock(9, 51),
     { type: 'timeout', side: 'home', seconds: 60 },
@@ -1480,7 +1482,6 @@ async function scoreTrackedGames(origin) {
     { type: 'start' },
     ...clock(19, 12),
     score('away', away[4], 2),
-    { type: 'team-turnover', side: 'away' },
     ...clock(16, 3),
     score('home', hawks[1], 3),
     { type: 'foul', side: 'away', playerId: away[2] },

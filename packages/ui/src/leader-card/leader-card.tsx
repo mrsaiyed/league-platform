@@ -8,6 +8,11 @@ export type LeaderEntry = {
   readonly detailHref?: string | undefined;
   /** The number, already written by the page. */
   readonly value: string;
+  /**
+   * Holds first place, alone or level with others: its number is picked out, and every
+   * player level for first alike (step 2.190). Never on a list that starts after the leader.
+   */
+  readonly leads?: boolean | undefined;
 };
 
 export type LeaderCardProps = {
@@ -30,7 +35,11 @@ export function LeaderCard({ title, entries, afterLeader = false }: LeaderCardPr
       <h3 className={afterLeader ? 'ui-visually-hidden' : undefined}>{title}</h3>
       <ol className="ui-leader-list">
         {entries.map((entry) => (
-          <li key={entry.id} className="ui-leader">
+          <li
+            key={entry.id}
+            className="ui-leader"
+            data-leads={entry.leads === true && !afterLeader ? 'true' : undefined}
+          >
             <span className="ui-leader-who">
               <span className="ui-leader-name" dir="auto">
                 {entry.name}

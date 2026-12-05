@@ -60,7 +60,7 @@ export type StatsTablesView =
 
 /** One leader board as the card draws it: each leader's place and name, team and games, and number. */
 function leaderEntries(board: LeaderBoard): readonly LeaderEntry[] {
-  return board.rows.map((row) => {
+  return board.rows.map((row, index) => {
     const games = row.cells['games'];
     return {
       id: row.id,
@@ -70,6 +70,8 @@ function leaderEntries(board: LeaderBoard): readonly LeaderEntry[] {
         games: t.plural('stats.leaderGames', typeof games === 'number' ? games : 0),
       }),
       value: String(row.cells['value'] ?? ''),
+      // Every player level for first is drawn alike (step 2.190), never the first alone.
+      leads: index < board.leading,
       ...(row.links?.['team'] === undefined ? {} : { detailHref: row.links['team'] }),
     };
   });
@@ -136,7 +138,19 @@ export function statsTablesView(
     kind: 'tables',
     leaders: {
       title: t('stats.leaders'),
-      note: data.minimumGames > 0 ? t.plural('stats.minimumGames', data.minimumGames) : null,
+      // Beside the cards, not only under "Teams" far below: a leader leads only the players
+      // whose numbers are shown (step 2.190).
+      note:
+        [
+          data.minimumGames > 0 ? t.plural('stats.minimumGames', data.minimumGames) : undefined,
+          data.totalsNoteTeams.length > 0
+            ? t('stats.leadersShownTeams', {
+                teams: data.totalsNoteTeams.join(t('stats.teamsJoin')),
+              })
+            : undefined,
+        ]
+          .filter((sentence) => sentence !== undefined)
+          .join(t('stats.noteJoin')) || null,
       columns,
       // While no player has played the league's minimum, one calm sentence says when the
       // leaders appear (S-63, step 2.169), never an empty space.

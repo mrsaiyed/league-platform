@@ -1347,7 +1347,7 @@ describe('color where the eye should land (C-16)', () => {
         '.ui-team-card-figure',
         // A team's card under the pointer: its edge, as a game's card.
         '.ui-team-card:hover',
-        '.ui-leader:first-child .ui-leader-value',
+        ".ui-leader[data-leads='true'] .ui-leader-value",
         // A leader's one big number.
         '.ui-spot-value',
         // The scores of a game's big board (the loser's is set back to the text color).

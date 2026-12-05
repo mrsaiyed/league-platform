@@ -211,6 +211,18 @@ describe('strip of numbers', () => {
     expect(html.match(/<dt>/g)).toHaveLength(2);
   });
 
+  it('never breaks a label at the hyphen inside a word (step 2.190)', () => {
+    const html = render(
+      createElement(StatStrip, {
+        label: 'Team totals',
+        items: [{ key: 'fg3', label: '3-pointers made', value: '12' }],
+      }),
+    );
+    expect(html).toContain('<dt>3-\u2060pointers made</dt>');
+    // Read aloud and copied, the label is still the message's own words.
+    expect(html.replace(/\u2060/g, '')).toContain('<dt>3-pointers made</dt>');
+  });
+
   const stripOf = (count: number) =>
     render(
       createElement(StatStrip, {

@@ -136,6 +136,8 @@ export type LeaderBoard = {
   readonly title: string;
   readonly columns: readonly StatsColumn[];
   readonly rows: readonly StatRow[];
+  /** How many of the rows share first place (step 2.190): each is drawn as a leader. */
+  readonly leading: number;
   /**
    * Who leads, for the number card that opens the page: the name as the league's name
    * setting shows it, the number as the board's first line writes it, the games the
@@ -381,6 +383,7 @@ function pageData(
       key: board.measure,
       title: statLabel(board.measure).full,
       first: firstOf(board, values),
+      leading: board.leaders.filter((leader) => leader.rank === board.leaders[0]?.rank).length,
       columns: leaderColumns,
       rows: board.leaders.map(
         (leader: StatLeader, index): StatRow => ({
