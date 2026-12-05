@@ -681,6 +681,8 @@ export function standInPorts(options: StandInOptions): StandInPorts {
       warn: (message, fields) => options.warn?.(message, { kind: fields.reason }),
     }),
     liveFeed: (request) => hub.serve(request),
+    // Pages listen to the local hub above, never a service of their own.
+    liveListening: null,
     emailStatus: null,
     madeUpWorld: true,
     // Local work and tests, never the test copy (step 2.205).

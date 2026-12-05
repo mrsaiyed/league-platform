@@ -2382,7 +2382,8 @@ function firstDifference(a, b) {
  * nobody has (U-9, steps 2.87 and 2.157): the same status, headers, markup and page data,
  * once each name is put in the same place. Only the date, the length and how the stream
  * happened to be cut (settle above) may differ. Asked by each kind of person, at the
- * admin's home, two admin areas, the league's home and a game's scoring address, for each
+ * admin's home, two admin areas, the league's home, a game's scoring address and three
+ * addresses whose "not found" is a page's own (a team, no page, no admin area), for each
  * league hidden from them: a draft, a suspended league, a league in the bin, and another
  * league's draft. The refusal Next.js draws into every page names the person signed in, so
  * this also proves it says nothing more of a hidden league than of no league at all.
@@ -2414,7 +2415,18 @@ async function sameAsNoLeague(origin) {
     scheduler: ['closed-gate', 'binned-league', 'reed-marsh'],
     otherAdmin: ['quiet-pines', 'closed-gate', 'binned-league', 'reed-marsh'],
   };
-  const addresses = ['/admin', '/admin/people', '/admin/games', '', `/score/${liveGame}`];
+  // Step 2.217 part 3 (T-992): a page's own "not found" under a shown league is asked for by
+  // the proxy; under a hidden one it must still answer as under no league.
+  const addresses = [
+    '/admin',
+    '/admin/people',
+    '/admin/games',
+    '',
+    `/score/${liveGame}`,
+    '/teams/falcons',
+    '/no-such-page',
+    '/admin/no-such-area',
+  ];
   const found = [];
   for (const [who, hidden] of Object.entries(hiddenFrom)) {
     for (const rest of addresses) {

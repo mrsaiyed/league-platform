@@ -99,3 +99,17 @@ describe('Strict-Transport-Security', () => {
     expect(strictTransportSecurity).toBe('max-age=31536000; includeSubDomains');
   });
 });
+
+describe('the real service’s live updates in the page policy (step 2.124, T-991)', () => {
+  it('lets a page connect to the service’s Realtime only where the app runs on it', () => {
+    const on = contentSecurityPolicy({ liveServiceUrl: 'https://made-up.example.test' });
+    expect(on).toContain("connect-src 'self' wss://made-up.example.test;");
+    expect(contentSecurityPolicy()).toContain("connect-src 'self';");
+    expect(contentSecurityPolicy({ liveServiceUrl: 'http://made-up.example.test' })).toContain(
+      "connect-src 'self';",
+    );
+    expect(contentSecurityPolicy({ liveServiceUrl: 'not an address' })).toContain(
+      "connect-src 'self';",
+    );
+  });
+});

@@ -69,6 +69,7 @@ const ownerRunFunctions = `select n.nspname || '.' || p.proname as name from pg_
   where p.prosecdef and n.nspname !~ '^pg_' and n.nspname <> 'information_schema'
   order by 1`;
 const definerFunctions = [
+  'live_listening.may_listen',
   'public.access_list_names',
   'public.access_list_names',
   'public.account_for_sign_in',

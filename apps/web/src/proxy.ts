@@ -31,6 +31,7 @@ import { formTooLargePage, isNoScriptFormTooLarge } from './server/form-too-larg
 import { isLogoAddress, logoContentSecurityPolicy } from './server/logos.ts';
 import { isPageAskedUnderOtherHost } from './server/other-host-render.ts';
 import { publicGameShown } from './server/public-game-shown.ts';
+import { publicPlayerShown, publicTeamInSeason } from './server/public-page-shown.ts';
 import { refusalOf, type Refusal } from './server/refusal-status.ts';
 import { pathHeader, refusalHeader } from './server/request-facts-header.ts';
 import { sessionCookieName } from './server/session-cookie.ts';
@@ -189,6 +190,7 @@ async function answer(request: NextRequest): Promise<NextResponse> {
         nonce: newNonce(),
         botCheckOrigin: widget?.kind === 'turnstile' ? widget.origin : undefined,
         formTargets: ports?.formTargets,
+        liveServiceUrl: ports?.liveListening?.url,
         development: isDevelopmentServer(),
       });
   headers.set('content-security-policy', policy);
@@ -224,7 +226,8 @@ async function answer(request: NextRequest): Promise<NextResponse> {
  * The gate's refusal for a whole league page asked for, or null. A second identification of
  * the session for an admin or tracker page, or a public page refused to a visitor (the page
  * identifies it again, record 108); none for a public page of a shown league. A game's page
- * of a shown league reads its game once more (part 2, T-988). A gate that
+ * of a shown league reads its game once more (part 2, T-988); a team's or a player's page
+ * one small read, a page that reads a season the public's seasons (part 3, T-992). A gate that
  * cannot be asked just now says nothing: the page answers as it did before step 2.217.
  */
 async function refusalHere(
@@ -242,7 +245,12 @@ async function refusalHere(
       { host: request.headers.get('host') ?? '', path: url.pathname + url.search },
       token === '' ? null : () => ports.identify(token),
       { ...ports, siteOrigin },
-      { gameShown: (leagueId, game) => publicGameShown(ports, leagueId, game) },
+      {
+        gameShown: (leagueId, game) => publicGameShown(ports, leagueId, game),
+        seasons: (leagueId) => ports.publicStats.seasonsOf(leagueId),
+        teamInSeason: (leagueId, season, team) => publicTeamInSeason(ports, leagueId, season, team),
+        playerShown: (leagueId, player) => publicPlayerShown(ports, leagueId, player),
+      },
     );
   } catch {
     return null;

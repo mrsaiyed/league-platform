@@ -23,3 +23,4 @@ export {
   type TeamLogoOf,
 } from './build-schedule.ts';
 export { PublicBracketSection } from './public-bracket.tsx';
+export { LiveServiceMark } from './live-service-mark.tsx';

@@ -6,8 +6,11 @@ import { describe, expect, it } from 'vitest';
 import type { LeagueWant, ResolvedLeagueRequest } from './league-gate.ts';
 import { isSystemShortName } from '@srleagues/core';
 import { publicGameShown } from './public-game-shown.ts';
+import { playerAddress } from './player-address.ts';
+import { publicPlayerShown, publicTeamInSeason } from './public-page-shown.ts';
 import {
   gameOfPath,
+  publicPageOf,
   refusalOf,
   refusalOfResolved,
   routedOwnWords,
@@ -270,6 +273,9 @@ describe("refusalOf, a game's page (part 2, T-988)", () => {
         read += 1;
         return publicGameShown(ports, leagueId, id);
       },
+      seasons: () => Promise.reject(new Error('no season read at a game page')),
+      teamInSeason: () => Promise.reject(new Error('no team read at a game page')),
+      playerShown: () => Promise.reject(new Error('no player read at a game page')),
     };
     const status = await refusalOf({ host: 'localhost:3000', path }, identify, deps, own);
     return { status, identified, read };
@@ -305,6 +311,190 @@ describe("refusalOf, a game's page (part 2, T-988)", () => {
     const hidden = await asked('stranger', `/quiet-pines/games/${game(2)}`);
     expect(hidden).toEqual(await asked('stranger', `/nobody-has-this/games/${game(2)}`));
     expect(hidden).toEqual({ status: 404, identified: 1, read: 0 });
+  });
+});
+
+describe('publicPageOf (part 3, T-992)', () => {
+  const root = join(import.meta.dirname, '..', 'app', '[league]');
+  it('knows every public page folder, and an address that is no page as missing', () => {
+    const publicFolders = routeFolders(root, root).filter(
+      (folder) => pagesAsk[folder]?.page === 'site' && !folder.includes('[...missing]'),
+    );
+    for (const folder of publicFolders) {
+      const path = `/north-valley/${folder.replace(/\[\w+\]/g, 'x1')}`.replace(/\/$/, '');
+      expect(
+        publicPageOf(path, () => false),
+        folder,
+      ).toEqual({
+        route: folder.replace(/\[\w+\]/g, '[id]'),
+        id: folder.includes('[') ? 'x1' : null,
+        season: null,
+      });
+    }
+    for (const path of [
+      '/north-valley/no-such-page',
+      '/north-valley/about/x',
+      '/north-valley/games',
+      '/north-valley/players',
+      '/north-valley/teams/a/b',
+      '/north-valley/my/x',
+      '/north-valley/score',
+      '/north-valley/score/x/y',
+      '/north-valley/admin/no-such-area',
+      '/north-valley/admin/settings/no-such-page',
+      '/north-valley/admin/registration',
+    ]) {
+      expect(
+        publicPageOf(path, () => false),
+        path,
+      ).toBe('missing');
+    }
+  });
+  it('reads the season and the decoded part as the page is handed them', () => {
+    expect(publicPageOf('/north-valley/teams/hawk%20s?season=a&season=b', () => false)).toEqual({
+      route: 'teams/[id]',
+      id: 'hawk s',
+      season: 'a',
+    });
+  });
+  it('leaves the admin, the tracker, a trailing slash, a bad escape and placeholders to the page', () => {
+    for (const path of [
+      '/north-valley/admin/people',
+      '/north-valley/score/x1',
+      '/north-valley/teams/',
+      '/north-valley/no%zz',
+      '/signin/kept-emails',
+    ]) {
+      expect(
+        publicPageOf(path, () => false),
+        path,
+      ).toBeNull();
+    }
+    expect(publicPageOf('/north-valley/register', () => true)).toBeNull();
+    expect(publicPageOf('/north-valley/admin/registration', () => true)).toBeNull();
+    expect(publicPageOf('/north-valley/register', () => false)).toBe('missing');
+  });
+});
+
+describe('refusalOf, a page\'s own "not found" (part 3, T-992)', () => {
+  const ports = standInPorts({
+    appEnv: 'test',
+    publicBaseUrl: 'http://localhost:3000',
+    log: () => {},
+    emailFrom: 'hello@example.test',
+  });
+  const deps = { ...ports, siteOrigin: 'http://localhost:3000' };
+  let league = '';
+  async function asked(who: 'visitor' | 'stranger', path: string) {
+    let identified = 0;
+    const reads: string[] = [];
+    const identify =
+      who === 'visitor'
+        ? null
+        : () => {
+            identified += 1;
+            return ports.identify(standInPeople[who].token);
+          };
+    const own = {
+      gameShown: () => Promise.reject(new Error('no game read here')),
+      seasons: (leagueId: string) => {
+        reads.push('seasons');
+        league = leagueId;
+        return ports.publicStats.seasonsOf(leagueId);
+      },
+      teamInSeason: (leagueId: string, season: string, team: string) => {
+        reads.push('team');
+        return publicTeamInSeason(ports, leagueId, season, team);
+      },
+      playerShown: (leagueId: string, player: string) => {
+        reads.push('player');
+        return publicPlayerShown(ports, leagueId, player);
+      },
+      unreleasedShown: () => false,
+    };
+    const status = await refusalOf({ host: 'localhost:3000', path }, identify, deps, own);
+    return { status, identified, reads };
+  }
+  it('says nothing for pages that are there, reading only what a page needs', async () => {
+    for (const who of ['visitor', 'stranger'] as const) {
+      expect(await asked(who, '/north-valley/schedule')).toEqual({
+        status: null,
+        identified: 0,
+        reads: [],
+      });
+      expect(await asked(who, '/north-valley/standings?season=spring-2026')).toEqual({
+        status: null,
+        identified: 0,
+        reads: ['seasons'],
+      });
+      expect(await asked(who, '/north-valley/teams/hawks')).toEqual({
+        status: null,
+        identified: 0,
+        reads: ['seasons', 'team'],
+      });
+      expect((await asked(who, '/north-valley/stats')).status).toBeNull();
+    }
+    // A team asked with a season it did not play is the page's own redirect.
+    expect(
+      (await asked('visitor', '/north-valley/teams/no-such-team?season=fall-2026')).status,
+    ).toBeNull();
+  });
+  it('answers 404 for a missing team, a season not shown and an address that is no page', async () => {
+    for (const who of ['visitor', 'stranger'] as const) {
+      expect(await asked(who, '/north-valley/teams/no-such-team')).toEqual({
+        status: 404,
+        identified: 0,
+        reads: ['seasons', 'team'],
+      });
+      for (const page of ['', '/schedule', '/standings', '/stats', '/teams', '/teams/hawks']) {
+        expect((await asked(who, `/north-valley${page}?season=nope`)).status, page).toBe(404);
+      }
+      expect(await asked(who, '/north-valley/no-such-page')).toEqual({
+        status: 404,
+        identified: 0,
+        reads: [],
+      });
+      expect((await asked(who, '/north-valley/admin/no-such-area')).status).toBe(404);
+    }
+  });
+  it('answers a hidden season exactly as a season that does not exist', async () => {
+    for (const who of ['visitor', 'stranger'] as const) {
+      const hidden = await asked(who, '/north-valley/schedule?season=winter-2027');
+      expect(hidden).toEqual(await asked(who, '/north-valley/schedule?season=nope'));
+      expect(hidden).toEqual({ status: 404, identified: 0, reads: ['seasons'] });
+    }
+  });
+  it('answers 404 for a missing player, and nothing for one with a page', async () => {
+    await asked('visitor', '/north-valley/stats');
+    const seasons = await ports.publicStats.seasonsOf(league);
+    const links = await ports.publicStats
+      .readStoreOf(league)
+      .playerTeams(seasons.find((s) => s.isCurrent)?.id ?? '');
+    const person = links[0]?.personId ?? '';
+    const sealed = playerAddress.sealedOf(league, person) ?? '';
+    expect(sealed).not.toBe('');
+    expect(await asked('visitor', `/north-valley/players/${sealed}`)).toEqual({
+      status: null,
+      identified: 0,
+      reads: ['player'],
+    });
+    const nobody = playerAddress.sealedOf(league, '01900000-0000-7000-8000-00000000dead') ?? '';
+    for (const who of ['visitor', 'stranger'] as const) {
+      expect((await asked(who, `/north-valley/players/${nobody}`)).status).toBe(404);
+      expect((await asked(who, '/north-valley/players/not-a-player')).status).toBe(404);
+    }
+  });
+  it('answers a hidden league as no league, before any page read', async () => {
+    for (const rest of [
+      '/teams/hawks',
+      '/no-such-page',
+      '/admin/no-such-area',
+      '/schedule?season=nope',
+    ]) {
+      const hidden = await asked('stranger', `/quiet-pines${rest}`);
+      expect(hidden, rest).toEqual(await asked('stranger', `/nobody-has-this${rest}`));
+      expect(hidden, rest).toEqual({ status: 404, identified: 1, reads: [] });
+    }
   });
 });
 

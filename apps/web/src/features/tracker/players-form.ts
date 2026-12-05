@@ -11,6 +11,7 @@
 //   back if it could not be stored; one submit is stored at a time (review H2).
 import type { DevicePlayer, DeviceRosters, DeviceTeam } from './opened-game-storage.ts';
 import type { PlayersResult } from './tracker-controller.ts';
+import { draftsKey, type DraftsOwner } from './players-drafts.ts';
 import { numbersOfLine, wornOn, type PlayerChange, type PlayerSide } from './roster-changes.ts';
 
 /** What is typed in the panel, by box: `home:number`, `away:name`, `fix:<id>:number`, … */
@@ -124,15 +125,7 @@ export function fixChange(
   };
 }
 
-/**
- * Whose drafts: a game's, typed by one person. Kept per person too (T-327): someone else
- * signed in on the same device never sees what the last scorer half typed.
- */
-export type DraftsOwner = { readonly gameId: string; readonly accountId: string };
-
-/** The place a person's drafts of a game are kept on this device (losing it loses only typing). */
-export const draftsKey = (owner: DraftsOwner) =>
-  `srleagues.tracker.players-drafts.${owner.accountId}.${owner.gameId}`;
+export { draftsKey, forgetAllDrafts, type DraftsOwner } from './players-drafts.ts';
 
 type DraftStore = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 

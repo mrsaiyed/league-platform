@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import type { LeagueRouteProps } from '../../../features/shell/index.ts';
-import { StaffFrame } from '../../../features/staff/index.ts';
+import { StaffFrame, StaffNotFound } from '../../../features/staff/index.ts';
 import { leagueViewAndRefusal } from '../../../server/load-league-page.ts';
 import Forbidden from '../../forbidden.tsx';
 // The staff area's own stylesheets: only the admin's pages carry them (step 2.103). The
@@ -27,5 +27,12 @@ export default async function AdminLayout({
   const { view, refusal } = await leagueViewAndRefusal((await params).league, 'admin');
   if (refusal === 403) return <Forbidden />;
   if (view === null) return children;
-  return <StaffFrame view={view}>{children}</StaffFrame>;
+  // Part 3 (T-992): an address under the admin that is no page, answered 404 by the proxy,
+  // draws `admin/not-found.tsx`'s screen for someone the admin is open to in place of the
+  // page, inside the admin's frame. Anyone else got the league's own from the league layout.
+  return (
+    <StaffFrame view={view}>
+      {refusal === 404 ? <StaffNotFound league={view.context.league} /> : children}
+    </StaffFrame>
+  );
 }
