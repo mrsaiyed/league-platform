@@ -22,7 +22,7 @@
 // - The page as fetched by a visitor and by the scorekeeper, same address, raw answer, is the
 //   same where it describes the games, and the scorekeeper's holds no trace of a button: the
 //   buttons arrive afterwards, by one private read. With scripts off there is no button and
-//   the menu's "My games to score" leads to their games.
+//   the account page leads to their games (step 2.176: the menu is not drawn without scripts).
 // And the page-step checks: the accessibility checks (T-186), no sideways scrolling, and
 // everything tapped at least 44 high. `--no-build` serves the build already here.
 import {
@@ -645,10 +645,20 @@ if (browser) {
               (await context.request.get(`${origin}${path}`)).text(),
             ),
           );
+          // Step 2.176: the page names nobody; the read after it says who is signed in.
+          const menuAddress = signedIn.match(
+            /\/api\/v1\/leagues\/[0-9a-f-]{36}\/account-menu\?from=[^"\\]+/,
+          )?.[0];
+          const menuRead =
+            menuAddress === undefined
+              ? ''
+              : await (await keeper.context.request.get(`${origin}${menuAddress}`)).text();
           note(
-            `${path}: the scorekeeper is signed in on the page fetched`,
+            `${path}: the scorekeeper is signed in for the page fetched`,
             // Known by the cookie alone, the made-up scorekeeper's address is the token's.
-            signedIn.includes(`Signed in as ${tokens.scorekeeper}@example.test`),
+            !signedIn.includes('Signed in as') &&
+              menuRead.includes(`Signed in as ${tokens.scorekeeper}@example.test`),
+            menuAddress ?? 'no account-menu address in the page',
           );
           note(
             `${path}: the games are drawn the same for a visitor and the scorekeeper`,
@@ -775,7 +785,7 @@ if (browser) {
     },
   );
 
-  await step('with scripts off there is no button, and "My games to score" leads on', async () => {
+  await step('with scripts off there is no button, and the account page leads on', async () => {
     const { context, page } = await fresh('scorekeeper', { javaScriptEnabled: false });
     try {
       await page.goto(`${origin}/north-valley`);
@@ -783,13 +793,22 @@ if (browser) {
         'with scripts off no button is drawn',
         (await page.locator('[data-offer]').count()) === 0,
       );
+      // Step 2.176 (its done test: "with scripts off nothing is lost but the menu"): the page
+      // is everyone's, so with scripts off the account menu is not drawn; the account page,
+      // which says who is signed in, leads on to the league's games.
       await openMenu(page);
+      note(
+        'with scripts off the menu holds the plain sign-in link, not "My games to score"',
+        (await link(page, 'Sign in or create an account').count()) >= 1 &&
+          (await link(page, 'My games to score').count()) === 0,
+      );
+      await page.goto(`${origin}/account`);
       await Promise.all([
         page.waitForURL((url) => url.pathname === '/north-valley/admin'),
-        link(page, 'My games to score').click(),
+        page.locator('main a[href="/north-valley/admin"]').first().click(),
       ]);
       note(
-        'with scripts off "My games to score" leads to the scorekeeper’s games',
+        'with scripts off the account page leads to the scorekeeper’s games',
         (await page.getByRole('heading', { level: 1, name: 'Your games' }).count()) === 1,
       );
     } finally {

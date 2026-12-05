@@ -649,6 +649,46 @@ if (browser) {
     }
   });
 
+  // Review of step 2.176: signing out again from a page that already says "You are signed
+  // out." comes back to the very same address, so the header is not drawn anew by the
+  // browser; the button of the person who left must still go.
+  await step('signing out to the same address takes the account button off', async () => {
+    const { context, page } = await fresh({ viewport: { width: 1280, height: 900 } });
+    try {
+      const again = '/north-valley?notice=signedOut';
+      await page.goto(`${origin}/signin?next=${encodeURIComponent(again)}`);
+      await signIn(page, people.owner);
+      const button = page.locator('.site-header .site-account');
+      await button.first().waitFor({ state: 'attached', timeout: 10_000 });
+      note(
+        'signed in, back on the page that says "signed out"',
+        page.url() === `${origin}${again}`,
+      );
+      await page.locator('.site-account > summary').click();
+      await Promise.all([
+        page.waitForResponse((r) => r.request().method() === 'POST', { timeout: 15_000 }),
+        page.locator('.site-header .site-account-sign-out').filter({ visible: true }).click(),
+      ]);
+      const gone = await button
+        .first()
+        .waitFor({ state: 'detached', timeout: 10_000 })
+        .then(
+          () => true,
+          () => false,
+        );
+      note(
+        'after signing out to the same address, no button of the person who left',
+        gone &&
+          page.url() === `${origin}${again}` &&
+          !(await context.cookies()).find((c) => c.name === 'srl_session')?.value &&
+          (await link(page, 'Sign in or create an account').count()) >= 1,
+        page.url(),
+      );
+    } finally {
+      await context.close();
+    }
+  });
+
   await step('the wrong account at "You do not have access" is named, and switched', async () => {
     const { context, page } = await fresh();
     try {

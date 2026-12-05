@@ -165,6 +165,11 @@ if (browser) {
       note('signed in, the coach is back on the league home', pathOf(page) === '/north-valley');
       // Two taps: the menu, then "My team".
       await openMenu(page);
+      // Step 2.176: the coach's entries come with the read after the page.
+      await page
+        .locator('.site-header .site-menu-panel .site-menu-account li a')
+        .first()
+        .waitFor({ state: 'visible', timeout: 10_000 });
       await tallEnough(page, '.site-header .site-menu-panel', "the coach's phone menu");
       const entries = await page
         .locator('.site-header .site-menu-panel .site-menu-account li a')
@@ -343,6 +348,12 @@ if (browser) {
       await page.goto(`${origin}/signin?next=%2Fnorth-valley`);
       await signIn(page, people.member);
       await openMenu(page);
+      // Step 2.176: the member's entries come with the read after the page; counted once
+      // they are there, so "no My team" is not only "not read yet".
+      await page
+        .locator('.site-header .site-menu-panel .site-menu-account li a')
+        .first()
+        .waitFor({ state: 'visible', timeout: 10_000 });
       note('a member of no team has no "My team"', (await link(page, 'My team').count()) === 0);
       await page.goto(`${origin}/north-valley/my`);
       await page.getByRole('heading', { level: 1, name: 'My team' }).waitFor();
@@ -362,17 +373,29 @@ if (browser) {
     }
   });
 
+  // Step 2.176 (its done test: "with scripts off nothing is lost but the menu"): the page is
+  // everyone's, so with scripts off the account menu, and "My team" in it, is not drawn; the
+  // coach reaches their team by the league's own menu, "Teams", then the team.
   await step('with scripts off the coach still reaches their team by the menu', async () => {
     const { context, page } = await fresh({ javaScriptEnabled: false });
     try {
       await page.goto(`${origin}/signin?next=%2Fnorth-valley`);
       await signIn(page, people.coach);
       await openMenu(page);
+      note(
+        'with scripts off the menu holds the plain sign-in link, not the account entries',
+        (await link(page, 'Sign in or create an account').count()) >= 1 &&
+          (await link(page, 'My team').count()) === 0,
+      );
+      await Promise.all([
+        page.waitForURL((url) => url.pathname === '/north-valley/teams'),
+        link(page, 'Teams').tap(),
+      ]);
       await Promise.all([
         page.waitForURL((url) => url.pathname === '/north-valley/teams/herons'),
-        link(page, 'My team').tap(),
+        page.locator('main a[href="/north-valley/teams/herons"]').first().tap(),
       ]);
-      note('with scripts off two taps still lead to their team', true);
+      note('with scripts off the league menu still leads to their team', true);
       note(
         'with scripts off a league that does not offer the choice asks nothing of it',
         (await deviceChoiceShown(page)) === 0,

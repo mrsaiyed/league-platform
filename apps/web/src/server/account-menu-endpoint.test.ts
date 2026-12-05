@@ -111,6 +111,35 @@ describe('the account button read of a league page (step 2.176)', () => {
     }
   });
 
+  // Review of step 2.176: the endpoint's own league gate, not only resolveLeagueApi's. Were
+  // a hidden league ever let through to it (a gate changed, another route reusing it), it
+  // still answers "not found", never a visitor's 200 that says the league is there.
+  it('answers "not found" itself for a hidden league handed to it', async () => {
+    const { ports } = trackerWorld();
+    const parts = ['account-menu'];
+    const resolved = await resolveLeagueApi(
+      {
+        host: 'localhost:3000',
+        path: leagueApiUrl({ id: standInLeagues.live.id }, parts),
+        session: null,
+      },
+      parts,
+      { ...ports, siteOrigin: 'http://localhost:3000' },
+      'visitor',
+    );
+    if (!resolved.ok) throw new Error('the live league should resolve');
+    const missing = await askById('visitor', noLeague, '/north-valley');
+    for (const status of ['draft', 'suspended'] as const) {
+      const hidden = {
+        ...resolved,
+        context: { ...resolved.context, league: { ...resolved.context.league, status } },
+        email: null,
+        ports: { accessOf: ports.accessOf, teamsOf: async () => 0 },
+      };
+      expect(await accountMenuRequest(hidden, '/north-valley'), status).toEqual(missing);
+    }
+  });
+
   it('comes back only to a page of this league', () => {
     const league = { slug: 'north-valley' };
     expect(pageOfAsk(league, '/north-valley/teams/herons?season=x')).toBe(
