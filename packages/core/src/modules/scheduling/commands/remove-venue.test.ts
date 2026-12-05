@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   court,
+  courtUuid,
   memoryScheduling,
   ownerId,
   venue,
@@ -49,6 +50,19 @@ describe('removeVenue', () => {
     expect(await removeVenue(as(ownerId), { venueId: venueUuid(1) }, deps)).toMatchObject({
       ok: true,
     });
+  });
+
+  it('refuses while a court of it, even one in the bin, still holds games to come (step 2.326)', async () => {
+    const { db, deps, as } = memoryScheduling({
+      venues: [venue(1)],
+      courts: [court(1, 1, { binned: true }), court(2, 1, { binned: true })],
+      placed: [{ venueId: venueUuid(1), courtId: courtUuid(2), played: 0, toCome: 2 }],
+    });
+    expect(await removeVenue(as(ownerId), { venueId: venueUuid(1) }, deps)).toEqual({
+      ok: false,
+      error: { code: 'venue-has-games-to-come' },
+    });
+    expect(db.state.venues[0]?.binned).toBe(false);
   });
 
   it('refuses one already in the bin or missing, and people with no role', async () => {

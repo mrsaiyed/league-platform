@@ -106,6 +106,7 @@ function GameTable({
   if (view.games.length === 0) return null;
   const none = t('admin.import.none');
   const already = new Set(view.alreadyScheduled);
+  const likely = new Set(view.likelyRepeats);
   return (
     <section aria-labelledby="import-games">
       <h2 id="import-games">{t('admin.import.gamesTitle')}</h2>
@@ -143,11 +144,15 @@ function GameTable({
                 <tr
                   key={g.rowNumber}
                   data-already-scheduled={already.has(g.rowNumber) ? '' : undefined}
+                  data-likely-repeat={likely.has(g.rowNumber) ? '' : undefined}
                 >
                   <td>
                     {g.rowNumber}
                     {already.has(g.rowNumber) ? (
                       <span className="staff-quiet"> {t('admin.import.alreadyRow')}</span>
+                    ) : null}
+                    {likely.has(g.rowNumber) ? (
+                      <span className="staff-quiet"> {t('admin.import.likelyRepeatRow')}</span>
                     ) : null}
                   </td>
                   <td>{leagueDayText(g.date, locale)}</td>
@@ -250,9 +255,18 @@ function ImportReport({
           })}
         </p>
       ) : null}
+      {view.status === 'ready' && view.likelyRepeats.length > 0 ? (
+        // A game the schedule has with home and away the other way round (step 2.326).
+        <p className="ui-notice" data-kind="warning" data-likely-repeats="">
+          {t.plural('admin.import.likelyRepeats', view.likelyRepeats.length, {
+            rows: rowList.format(view.likelyRepeats.map(String)),
+          })}
+        </p>
+      ) : null}
       {view.status === 'ready' ? (
         <form action={applyImportAction} className="staff-form">
           <ImportFields league={league} view={view} />
+          <LeaveOutRows rows={[...view.alreadyScheduled, ...view.likelyRepeats]} />
           <p className="staff-buttons">
             <button type="submit" className="ui-button" data-kind="main">
               {t.plural('admin.import.apply', view.gameCount)}
@@ -283,6 +297,30 @@ function ImportReport({
       <WarningList view={view} />
       <GameTable view={view} names={names} />
     </section>
+  );
+}
+
+/**
+ * The rows the preview named as already in the schedule or a likely repeat, each kept unless
+ * ticked (step 2.326, S-351), with one box for them all. A plain form: it works with scripts off.
+ */
+function LeaveOutRows({ rows }: { readonly rows: readonly number[] }) {
+  if (rows.length === 0) return null;
+  const sorted = [...rows].sort((a, b) => a - b);
+  return (
+    <fieldset className="staff-fields" data-leave-out="">
+      <legend>{t('admin.import.leaveOutTitle')}</legend>
+      <input type="hidden" name="flagged" value={sorted.join(',')} />
+      <label className="staff-check">
+        <input type="checkbox" name="leaveOutAll" value="yes" /> {t('admin.import.leaveOutAll')}
+      </label>
+      {sorted.map((row) => (
+        <label key={row} className="staff-check">
+          <input type="checkbox" name={`leaveOut-${row}`} value="yes" />{' '}
+          {t('admin.import.leaveOut', { row })}
+        </label>
+      ))}
+    </fieldset>
   );
 }
 

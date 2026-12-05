@@ -54,6 +54,11 @@ export type PublishPlan = {
   readonly peopleAffected: number;
   readonly clashes: readonly Clash[];
   readonly blockers: readonly PublishBlocker[];
+  /**
+   * The games postponed, called off or started after the draft moved them (step 2.326): the
+   * draft's move is left out, so publishing keeps what was done to each.
+   */
+  readonly keptGames: readonly string[];
   /** The games the publication creates, with how each is recorded settled (the season's rules fill a blank). */
   readonly newGames: readonly NewPublishedGame[];
 };
@@ -78,7 +83,18 @@ export async function planPublication(
   const blockers: PublishBlocker[] = [];
 
   if (draft.basedOnRevision !== latestRevision) blockers.push({ code: 'revision-out-of-date' });
-  applied.rejected.forEach(() => blockers.push({ code: 'change-no-longer-fits' }));
+  // A move of a game postponed, called off or started since it was made is left out, not a
+  // blocker: publishing keeps what was done to the game, and the preview says so (step 2.326).
+  const keptGames = [
+    ...new Set(
+      applied.rejected.flatMap((r) =>
+        r.error.code === 'game-status-changed' ? [r.error.gameId] : [],
+      ),
+    ),
+  ];
+  applied.rejected
+    .filter((r) => r.error.code !== 'game-status-changed')
+    .forEach(() => blockers.push({ code: 'change-no-longer-fits' }));
 
   const nothing = publishChangeCount(summary) === 0;
   if (nothing) blockers.push({ code: 'nothing-to-publish' });
@@ -195,6 +211,7 @@ export async function planPublication(
     peopleAffected: await store.countPeopleOnTeams(seasonId, summary.teamsAffected),
     clashes: applied.clashes,
     blockers,
+    keptGames,
     newGames,
   };
 }

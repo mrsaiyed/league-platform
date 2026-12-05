@@ -108,7 +108,11 @@ export function applyDraftChange(
       );
     }
     case 'move-game': {
-      if (!find(change.gameId)) return fail({ code: 'unknown-game', gameId: change.gameId });
+      const moved = find(change.gameId);
+      if (!moved) return fail({ code: 'unknown-game', gameId: change.gameId });
+      if (changedSince(moved, change.seen)) {
+        return fail({ code: 'game-status-changed', gameId: moved.id });
+      }
       const to = change.to;
       if (to.roundId !== null && !hasRound(to.roundId)) {
         return fail({ code: 'unknown-round', roundId: to.roundId });
@@ -143,6 +147,10 @@ export function applyDraftChange(
       if (!a) return fail({ code: 'unknown-game', gameId: change.gameId });
       if (!b) return fail({ code: 'unknown-game', gameId: change.otherGameId });
       if (a.id === b.id) return fail({ code: 'swap-with-itself', gameId: a.id });
+      if (changedSince(a, change.seen)) return fail({ code: 'game-status-changed', gameId: a.id });
+      if (changedSince(b, change.otherSeen)) {
+        return fail({ code: 'game-status-changed', gameId: b.id });
+      }
       // A postponed game swapped into another slot is given a new date, as by a move.
       const scheduled = (g: ScheduleGame): Partial<ScheduleGame> =>
         g.status === 'postponed' ? { status: 'scheduled' } : {};
@@ -261,4 +269,12 @@ export function applyDraftChange(
       );
     }
   }
+}
+
+/**
+ * Whether a game's status is no longer the one a change saw when it was made (step 2.326):
+ * postponed, called off or started since. A change saved before step 2.326 saw nothing.
+ */
+function changedSince(game: ScheduleGame, seen: ScheduleGame['status'] | undefined): boolean {
+  return seen !== undefined && game.status !== seen;
 }

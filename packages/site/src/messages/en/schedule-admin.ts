@@ -359,6 +359,12 @@ export const enScheduleAdmin = {
   'schedule.admin.publishGame.round': 'now in {round}',
   'schedule.admin.publishGame.time': 'from {from} to {to}',
   'schedule.admin.publishGames': 'What changes',
+  // A game postponed or called off after the draft moved it (step 2.326).
+  'schedule.admin.publishKeptGame': 'A game not shown on this page',
+  'schedule.admin.publishKept_one':
+    'This game was postponed, called off or played after the draft moved it. Publishing keeps that and leaves out the draft’s move. To give it a new date, move it again in the draft.',
+  'schedule.admin.publishKept_other':
+    'These {count} games were postponed, called off or played after the draft moved them. Publishing keeps that and leaves out the draft’s moves. To give one a new date, move it again in the draft.',
   'schedule.admin.publishNothing':
     'The draft is the same as the published schedule, so there is nothing to publish.',
   'schedule.admin.publishReach':

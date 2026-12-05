@@ -6,6 +6,7 @@ import { defineCommand, fail, ok, type Result } from '../../command/index.ts';
 import { parseCreatedFixtures, parseFixtureReport } from './import-documents.ts';
 import { importRounds } from './import-rounds.ts';
 import { maySeeImport } from './policy.ts';
+import { alreadyScheduledRows, likelyRepeatRows } from './repeat-rows.ts';
 import { applyDraft, parseDraftDocument, type ScheduleState } from '../scheduling/index.ts';
 import type { ImportStatus, ImportsTx } from './ports.ts';
 import type { DraftFixture, RowProblem } from './read-fixtures.ts';
@@ -50,6 +51,12 @@ export type FixtureImportView = {
    * teams and not cancelled, said before anything is added (step 2.166).
    */
   readonly alreadyScheduled: readonly number[];
+  /**
+   * While ready: the rows whose game the schedule or its draft has on the same day with the
+   * home and away teams the other way round, not cancelled: a likely repeat the admin keeps
+   * or leaves out (step 2.326, S-351). A row already scheduled is not listed here too.
+   */
+  readonly likelyRepeats: readonly number[];
 };
 
 export const getFixtureImport = defineCommand({
@@ -95,7 +102,8 @@ export const getFixtureImport = defineCommand({
       scoresRecorded: created?.scores.filter((s) => s.recorded).length ?? 0,
       scoresWaiting: created?.scores.filter((s) => !s.recorded).length ?? 0,
       roundsToAdd: state === undefined ? [] : newRounds(state, fixtures),
-      alreadyScheduled: state === undefined ? [] : alreadyScheduled(state, fixtures),
+      alreadyScheduled: state === undefined ? [] : alreadyScheduledRows(state, fixtures),
+      likelyRepeats: state === undefined ? [] : likelyRepeatRows(state, fixtures),
     });
   },
 });
@@ -113,20 +121,4 @@ async function draftState(tx: ImportsTx, seasonId: string): Promise<ScheduleStat
 function newRounds(state: ScheduleState, fixtures: readonly DraftFixture[]): readonly string[] {
   if (!fixtures.some((f) => f.round !== null)) return [];
   return importRounds(state.rounds, fixtures).added.map((r) => r.label);
-}
-
-/** The rows whose game the schedule has already: same day, same home and away teams. */
-function alreadyScheduled(
-  state: ScheduleState,
-  fixtures: readonly DraftFixture[],
-): readonly number[] {
-  const key = (date: string, home: string, away: string) => `${date} ${home} ${away}`;
-  const there = new Set(
-    state.games
-      .filter((g) => g.status !== 'cancelled')
-      .map((g) => key(g.date, g.homeTeamId, g.awayTeamId)),
-  );
-  return fixtures
-    .filter((f) => there.has(key(f.date, f.homeTeamId, f.awayTeamId)))
-    .map((f) => f.rowNumber);
 }

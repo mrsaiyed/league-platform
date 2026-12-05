@@ -2150,6 +2150,7 @@ function PublishPanel({
     readonly clashes: readonly unknown[];
     readonly games: readonly unknown[];
     readonly blockers: readonly { readonly code: string; readonly gameId?: string }[];
+    readonly keptGames: readonly string[];
     readonly canPublish: boolean;
   };
   readonly basis: Basis;
@@ -2187,10 +2188,27 @@ function PublishPanel({
         </ul>
       </div>
     );
+  // A game postponed or called off after the draft moved it keeps that (step 2.326).
+  const kept =
+    preview.keptGames.length === 0 ? null : (
+      <div className="ui-notice" data-publish-kept="">
+        <p>{t.plural('schedule.admin.publishKept', preview.keptGames.length)}</p>
+        <ul>
+          {preview.keptGames.map((id) => (
+            <li key={id} data-publish-kept-game={id}>
+              <a href={`#${gameAnchor(id)}`}>
+                {gameName(id) ?? t('schedule.admin.publishKeptGame')}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </div>
+    );
   if (count === 0) {
     return (
       <>
         <p data-publish-nothing="">{t('schedule.admin.publishNothing')}</p>
+        {kept}
         {blocked}
       </>
     );
@@ -2200,6 +2218,7 @@ function PublishPanel({
       <p data-publish-count={count}>
         <strong>{t.plural('schedule.admin.publishCount', count)}</strong>
       </p>
+      {kept}
       {lines.length === 0 ? null : (
         <>
           <h3>{t('schedule.admin.publishGames')}</h3>
