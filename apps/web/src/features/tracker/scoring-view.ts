@@ -27,6 +27,14 @@ export type PlayerTile = {
    * name and no number are known here, and the tile says so.
    */
   readonly unlisted: boolean;
+  /**
+   * Of two or more such players on a team, this one's place among them, from 1, in the
+   * order the engine first had them (step 2.325): a reopened game's side kept as a team
+   * (T-770) is all stand-ins with no name and no number, and the scorer tells them apart
+   * by it, as a live game's look-alike players are told apart by their place (R-33).
+   * Null for a listed player, or the only unlisted one.
+   */
+  readonly unlistedPlace: number | null;
   readonly onCourt: boolean;
   readonly points: number;
   readonly fouls: number;
@@ -160,6 +168,12 @@ export function timeoutTakenBack(
   return undefined;
 }
 
+/** Where `id` stands in `order`; one not in it after all who are. */
+const rank = (order: readonly string[], id: string): number => {
+  const at = order.indexOf(id);
+  return at === -1 ? order.length : at;
+};
+
 /** A player the engine has and the device's rosters lack: one object for each, kept. */
 const unlistedPlayers = new Map<string, DevicePlayer>();
 function unlistedPlayer(personId: string): DevicePlayer {
@@ -246,6 +260,14 @@ export function scoringView(
     ]
       .filter((id) => !listed.has(id))
       .map(unlistedPlayer);
+    // Their places follow the order the engine first had them, which no substitution
+    // changes, so a stand-in keeps its place all game.
+    const firstHad = Object.keys(derived.players);
+    const placeOrder = [...unlisted].sort(
+      (a, b) => rank(firstHad, a.personId) - rank(firstHad, b.personId),
+    );
+    const placeOf = (personId: string): number | null =>
+      unlisted.length < 2 ? null : placeOrder.findIndex((p) => p.personId === personId) + 1;
     const shown = [...shownPlayers(team, derived.players, view.onCourt), ...unlisted];
     const stage: TeamPanel['stage'] =
       view.onCourt.length > 0 ? 'set' : shown.length === 0 ? 'no-players' : 'picking';
@@ -264,6 +286,7 @@ export function scoringView(
         number,
         shortName: player.firstName !== '' ? player.firstName : player.lastName,
         unlisted: !listed.has(player.personId),
+        unlistedPlace: listed.has(player.personId) ? null : placeOf(player.personId),
         onCourt: view.onCourt.includes(player.personId),
         points: line?.points ?? 0,
         fouls: line?.fouls ?? 0,

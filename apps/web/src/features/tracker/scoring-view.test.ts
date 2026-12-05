@@ -233,6 +233,46 @@ describe('the scoring screen’s view of a game', () => {
     expect(findTile(again, 'walk-on')?.player).toBe(findTile(view, 'walk-on')?.player);
   });
 
+  it('a reopened game offers each stand-in of the side kept as a team, told apart by a place that keeps (step 2.325)', () => {
+    // The transfer brought the away side in as a team (T-770): its plays name stand-ins,
+    // no one on this device's rosters, no name, no number. The game was ended and is
+    // reopened: the engine's state is as it was, the scorer rescoring it.
+    const stand = ['s-1', 's-2', 's-3', 's-4', 's-5', 's-6'];
+    const rosters = { ...testRosters, away: { ...testRosters.away, players: [] } };
+    const game = played([
+      { type: 'lineup', side: 'home', playerIds: homeFive },
+      { type: 'lineup', side: 'away', playerIds: stand.slice(0, 5) },
+      { type: 'score', side: 'away', playerId: 's-3', points: 2 },
+      { type: 'sub', side: 'away', inId: 's-6', outId: 's-1' },
+    ]);
+    const view = scoringView(game, rosters, noLineupPicks);
+    const tiles = [...view.teams.away.floor, ...view.teams.away.bench];
+    // Every stand-in is offered, the one on the bench included, as a tile to tap.
+    expect(ids(tiles).sort()).toEqual([...stand].sort());
+    // Each has its own place, in the order the engine first had them.
+    const places = Object.fromEntries(tiles.map((p) => [p.id, p.unlistedPlace]));
+    expect(places).toEqual({ 's-1': 1, 's-2': 2, 's-3': 3, 's-4': 4, 's-5': 5, 's-6': 6 });
+    // A basket for the benched stand-in after they come back: the places do not move.
+    const later = played(
+      [
+        { type: 'sub', side: 'away', inId: 's-1', outId: 's-2' },
+        { type: 'score', side: 'away', playerId: 's-1', points: 3 },
+      ],
+      game,
+    );
+    const after = scoringView(later, rosters, noLineupPicks);
+    expect(findTile(after, 's-1')).toMatchObject({ onCourt: true, points: 3, unlistedPlace: 1 });
+    expect(findTile(after, 's-2')).toMatchObject({ onCourt: false, unlistedPlace: 2 });
+    // A listed player has no place; a lone unlisted one needs none.
+    expect(findTile(view, 'h3')?.unlistedPlace).toBeNull();
+    const lone = scoringView(
+      played([{ type: 'foul', side: 'away', playerId: 'late-bear' }], tippedOff()),
+      testRosters,
+      noLineupPicks,
+    );
+    expect(findTile(lone, 'late-bear')).toMatchObject({ unlisted: true, unlistedPlace: null });
+  });
+
   it('says a team has no players, and does not wait for its lineup', () => {
     const rosters = { ...testRosters, away: { ...testRosters.away, players: [] } };
     const game = played([{ type: 'lineup', side: 'home', playerIds: homeFive }]);
