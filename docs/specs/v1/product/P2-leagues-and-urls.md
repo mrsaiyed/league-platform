@@ -30,6 +30,8 @@ The one real cost of the path approach is the last row. Because every league sha
 - When it is switched on, every old path address forwards permanently to the new one, so shared links and printed QR codes keep working.
 - It is switched on before stage 5, so the only leagues that ever move are our own (Faraj and the demo).
 
+**S-357 (decided for you): if our own domain ever changes, the old one is kept and keeps forwarding.** Leagues print our address and QR codes on flyers and jerseys. So if the product moves to a new domain, we keep paying for the old domain and every old address forwards permanently to the same page on the new one, with no end date, the same promise as a league's renamed short name (U-7) and the move to `farajleague.oursite.com` (U-13), but without the 12-month limit, because no other league can take our domain. It is cheap because every address is built in one place (T-34). Nothing is built until a change of domain is planned.
+
 **U-2 (agreed): a league can later attach its own domain as a paid add-on.** `farajleague.org` would then show the same site. This comes after the core product ([T10](../technical/T10-build-order.md) stage 6) because signing in on a separate domain needs a careful hand-off. Until then, an existing domain simply forwards: `farajleague.org` sends visitors to `oursite.com/farajleague`.
 
 ## 3. What is inside a league
@@ -171,4 +173,4 @@ Same site, same address pattern, more levels switched on:
 - Bulk tools: import teams, rosters and schedules from a spreadsheet; change many games at once.
 - Standings across districts and brackets that feed regional and state rounds.
 
-**U-12 (agreed): none of the big-league levels are built in the first release, but the data and the addresses already have room for them.** That is the meaning of "nothing we build blocks the association" in B-1. Concretely: programs and clubs exist in the database from the start, with one hidden default program per league, so adding them later changes screens, not foundations.
+**U-12 (agreed): none of the big-league levels are built in the first release, but the data and the addresses already have room for them.** That is the meaning of "nothing we build blocks the association" in B-1. Concretely: programs exist in the database from the start, with one hidden default program per league. Clubs have their place kept: a club scope and the club admin role are already in the access lists, and the `clubs` table itself (and a team's link to its club) is added with the first club screen, a new table beside the others that changes no existing one (T3: club scopes are refused until that table exists). So adding them later changes screens, not foundations.

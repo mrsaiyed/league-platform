@@ -13,6 +13,8 @@ league-platform/
   apps/
     web/                 The website: public pages, admin, tracker, API
     worker/              Background jobs: reminders, recaps, imports, schedule generation
+    live-stats/          The Al-Hadi tracker, kept running untouched beside the platform (T-16)
+    varsity-preview/, varsity-hosted/   Older experiments, kept until retired (T-15)
   packages/
     contracts/           The written shape of every input, output and stored document (Zod)
     core/                All business rules, organized in modules
@@ -22,14 +24,16 @@ league-platform/
     ui/                  Shared buttons, forms, tables; design tokens
     emails/              Email templates
     providers/           Adapters to outside services (server only): sign-in, email, payments, files, live updates (publishing; pages subscribe through apps/web, T-233)
-    observability/       Logging, error reporting, metrics helpers
+    observability/       Logging and error reporting with no personal content; our own, no logging library (record 109)
   supabase/
     migrations/          Ordered SQL files that define the database. The only way the schema changes.
-    seed/                Made-up leagues for local work and tests
+    seed/                The made-up demo league's files (its fixtures); the loader and the rest of its data are in packages/database/src/seed (`npm run seed`)
   tests/
-    integration/         Tests that run against a real database
+    real-postgres/       Tests that need a real PostgreSQL server (record 092); most database tests sit beside their code in packages/database and run on PGlite (record 048)
     browser/             Tests that drive a real browser
-    load/                Load test scripts
+    support/             Helpers the tests share
+    *.test.mjs           Checks of the repository itself: scripts, workflows, the pinned lists
+                         (load/, load test scripts, comes with the load tests, T8 §9)
   scripts/               One-off and maintenance scripts (for example the Faraj transfer)
   docs/
     specs/v1/            This specification
@@ -40,18 +44,19 @@ league-platform/
 
 ## 2. What each part may and may not contain
 
-| Part                 | Contains                                                             | Must never contain                                       |
-| -------------------- | -------------------------------------------------------------------- | -------------------------------------------------------- |
-| `apps/web`           | Pages, screens, request handling, wiring                             | Business rules; SQL                                      |
-| `apps/worker`        | Job startup and dispatch                                             | A second copy of any rule                                |
-| `packages/contracts` | Zod schemas and the types derived from them                          | Database access; anything that reads settings or secrets |
-| `packages/core`      | Every decision the product makes: who may do what, what happens when | React, Next.js, SQL text, vendor libraries               |
-| `packages/database`  | Queries and transactions; the job queue and pg-boss (record 012)     | Decisions; calls to outside services                     |
-| `packages/sports`    | Scoring engines, standings maths, stat formulas                      | Anything about users, leagues, network or storage        |
-| `packages/site`      | Section definitions and the page renderer                            | Private data; arbitrary HTML from users                  |
-| `packages/ui`        | Presentational components                                            | Data fetching; knowledge of leagues                      |
-| `packages/emails`    | Templates that take data and return an email                         | Deciding who gets what (that is in core)                 |
-| `packages/providers` | One adapter per outside service                                      | Business rules                                           |
+| Part                     | Contains                                                                               | Must never contain                                                      |
+| ------------------------ | -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| `apps/web`               | Pages, screens, request handling, wiring                                               | Business rules; SQL                                                     |
+| `apps/worker`            | Job startup and dispatch                                                               | A second copy of any rule                                               |
+| `packages/contracts`     | Zod schemas and the types derived from them                                            | Database access; anything that reads settings or secrets                |
+| `packages/core`          | Every decision the product makes: who may do what, what happens when                   | React, Next.js, SQL text, vendor libraries                              |
+| `packages/database`      | Queries and transactions; the job queue and pg-boss (record 012)                       | Decisions; calls to outside services                                    |
+| `packages/sports`        | Scoring engines, standings maths, stat formulas                                        | Anything about users, leagues, network or storage                       |
+| `packages/site`          | Section definitions and the page renderer                                              | Private data; arbitrary HTML from users                                 |
+| `packages/ui`            | Presentational components                                                              | Data fetching; knowledge of leagues                                     |
+| `packages/emails`        | Templates that take data and return an email                                           | Deciding who gets what (that is in core)                                |
+| `packages/observability` | The logger and the error reporter, both scrubbing personal content first (T-86, T-196) | Decisions; vendor libraries (the Sentry client is passed in by the app) |
+| `packages/providers`     | One adapter per outside service                                                        | Business rules                                                          |
 
 **T-21: dependencies point one way.**
 
@@ -59,6 +64,7 @@ league-platform/
 contracts  ←  sports
 contracts, sports  ←  core
 core (its interfaces)  ←  database, providers
+contracts  ←  observability  ←  database, providers
 contracts, ui  ←  site, emails
 everything  ←  apps/web, apps/worker   (the only places where parts are wired together)
 ```

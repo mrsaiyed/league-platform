@@ -59,7 +59,7 @@ They arrive at `oursite.com/{league}/admin`. The league exists **unpublished** (
 
 Each item opens the right admin area and ticks itself when done. The checklist is a guide, not a gate; items can be done in any order. Most leagues do not hold a player draft. For any other answer in step 4 the "Run your draft" step is simply absent, and so are the Draft page and menu item ([P7](P7-teams-schedule-gameday.md) section 3).
 
-**O-1 (recommended, reworded November 12; needs the founder's yes): before it is published, the site is never blank.** This is about the unpublished site, not the player draft. Empty sections show a friendly placeholder that only admins see ("Your schedule will appear here once you build it"), so the organizer always sees the shape of the finished site. Sections with nothing in them are hidden from the public after publishing.
+**O-1 (decided for you, reworded November 12): before it is published, the site is never blank.** This is about the unpublished site, not the player draft. Empty sections show a friendly placeholder that only admins see ("Your schedule will appear here once you build it"), so the organizer always sees the shape of the finished site. Sections with nothing in them are hidden from the public after publishing.
 
 **O-2 (agreed): an organizer can fill the unpublished site with sample teams and games in one click, and remove them in one click.** People understand a site far faster when it has content. Sample data can never be published; publishing asks them to remove it first.
 
@@ -102,7 +102,7 @@ A league's life after setup repeats:
 
 - Nothing is charged before stage 5 (B-5), and there are no published plans for now (B-4). Each league carries a record of what was agreed with us: the price, the term, and any limits. Our own staff write it and the league's owner can read it, before the first outside league joins ([T10](../technical/T10-build-order.md) stage 4). **S-347 (decided for you, December 5):** its limits include the monthly email allowance (T-141) as a number set for each league; the owner reads it beside the count of emails sent this month. No one number is imposed on every league for now.
 - Fair-use limits (email volume, storage) apply to every league. Reaching one shows a plain message and tells us; it does not cut anything off.
-- When a league does pay, it pays through a page hosted by our payment provider. We never see card numbers.
+- When a league does pay, it pays **by invoice**: our payment provider emails the invoice (Stripe Invoicing, T1), and its pay link opens a page the provider hosts, where the league pays. These are one thing, said here once; the legal brief's "by invoice" means this. We never see card numbers.
 
 **O-6 (agreed): a limit or a missed payment never interrupts a season in progress.** Games already scheduled can always be scored, and the public site stays up. What is paused is adding more: new teams, new seasons. The organizer gets 14 days of notices before anything is paused.
 
