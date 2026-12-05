@@ -369,30 +369,38 @@ if (browser) {
         /^\d+:\d\d$/.test(minutes.trim()),
         minutes,
       );
-      const note390 = hawksTable.locator('tbody tr', { hasText: 'Ray' }).locator('td.ui-box-note');
+      const didNotPlay = hawksTable
+        .locator('tbody tr', { hasText: 'Ray' })
+        .locator('td.ui-box-note');
       const wrap = page.locator('.ui-table-wrap', { has: hawksTable });
-      const scroll = await wrap.evaluate((box) => ({
-        wide: box.scrollWidth,
-        seen: box.clientWidth,
-        marks: box.querySelectorAll('.ui-mark').length,
-      }));
-      note(
-        "the Hawks' box score scrolls at 390 wide, the foul-limit dot's room kept",
-        scroll.wide > scroll.seen && scroll.marks === 1,
-        JSON.stringify(scroll),
-      );
-      await page.waitForTimeout(500);
-      const shown = await note390.evaluate((cell) => ({
-        text: cell.textContent,
-        cut: cell.hasAttribute('data-cut'),
-        opacity: getComputedStyle(cell).opacity,
-        width: cell.getBoundingClientRect().width,
-      }));
-      note(
-        'the sixth Hawk\'s "Did not play" is drawn at 390 wide',
-        shown.text === 'Did not play' && !shown.cut && shown.opacity === '1' && shown.width > 0,
-        JSON.stringify(shown),
-      );
+      // "Did not play" is drawn at 390 whether or not the table scrolls there (it is within a
+      // pixel of the box on some fonts), and at 320, where the name column takes more than
+      // half the box and the table surely scrolls: the case the column edge once hid it in.
+      for (const width of [390, 320]) {
+        await page.setViewportSize({ width, height: 844 });
+        await page.waitForTimeout(500);
+        const scroll = await wrap.evaluate((box) => ({
+          wide: box.scrollWidth,
+          seen: box.clientWidth,
+          marks: box.querySelectorAll('.ui-mark').length,
+        }));
+        note(
+          `the foul-limit dot is drawn at ${width} wide${width === 320 ? " and the Hawks' box score scrolls" : ''}`,
+          scroll.marks === 1 && (width !== 320 || scroll.wide > scroll.seen + 20),
+          JSON.stringify(scroll),
+        );
+        const shown = await didNotPlay.evaluate((cell) => ({
+          text: cell.textContent,
+          cut: cell.hasAttribute('data-cut'),
+          opacity: getComputedStyle(cell).opacity,
+          width: cell.getBoundingClientRect().width,
+        }));
+        note(
+          `the sixth Hawk's "Did not play" is drawn at ${width} wide`,
+          shown.text === 'Did not play' && !shown.cut && shown.opacity === '1' && shown.width > 0,
+          JSON.stringify(shown),
+        );
+      }
       await page.goto(`${origin}/harbor-city/games/${youthFinal}`);
       const boxes = page.locator('table.ui-box-score');
       await boxes.first().waitFor({ timeout: 10_000 });

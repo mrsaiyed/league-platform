@@ -31,6 +31,8 @@ import {
   whatWentWrong,
 } from './web-browser-kit.mjs';
 
+/** A player's line as text without its minutes ("0:33"), which move with the clock. */
+const withoutTime = (row) => (row ?? '').replace(/\d+:\d\d/g, '');
 const failures = [];
 const checked = [];
 const note = (label, ok, detail = '') => {
@@ -317,14 +319,20 @@ if (browser) {
               ),
             ]
               .filter((t) => (t.querySelector('caption')?.textContent ?? '').includes('Hawks'))
-              .flatMap((t) => [...t.querySelectorAll('tbody tr')].map((r) => r.textContent));
+              .flatMap((t) =>
+                [...t.querySelectorAll('tbody tr')].map((r) =>
+                  (r.textContent ?? '').replace(/\d+:\d\d/g, ''),
+                ),
+              );
             return now.length === rows.length && now.some((row, i) => row !== rows[i]);
           },
-          lineBefore,
+          lineBefore.map(withoutTime),
           { timeout: 5_000 },
         );
         const lineAfter = await hawksRows.allTextContents();
-        const moved = lineAfter.filter((row, i) => row !== lineBefore[i]);
+        // Every player on the floor gains time with the clock (step 2.197): the line that
+        // changed is the one whose numbers changed, read without its minutes.
+        const moved = lineAfter.filter((row, i) => withoutTime(row) !== withoutTime(lineBefore[i]));
         note(
           "one player's line changed without a reload, and no line twice",
           moved.length === 1 && lineAfter.length === drawn.length,

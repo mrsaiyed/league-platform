@@ -114,10 +114,14 @@ describe("the player's page on the demo-shaped league (step 2.131)", () => {
     );
     if (!table.ok) throw new Error(table.error.code);
     const row = table.value.players.find((p) => p.personId === personId)!;
+    // The statistics page shows minutes as a statistic of its own (step 2.197); the player's
+    // page keeps time as its seconds, so its statistics are the rest.
+    const { minutes, ...rest } = row.stats;
+    expect(minutes?.gamesRecorded).toBe(row.gamesPlayed);
     expect(season!.totals).toEqual({
       gamesPlayed: row.gamesPlayed,
       seconds: row.seconds,
-      stats: row.stats,
+      stats: rest,
     });
     expect(page.value.name).toEqual(row.name);
     expect(page.value.career).toMatchObject(season!.totals);

@@ -25,7 +25,7 @@ export function markCutCells(wrap: Element): void {
   for (const cell of wrap.querySelectorAll('td, th')) {
     const fixed = fixedCellOf(cell.parentElement);
     if (cell === fixed) continue;
-    if (cell instanceof HTMLTableCellElement && cell.colSpan > 1) {
+    if (Number(cell.getAttribute('colspan') ?? '1') > 1) {
       cell.removeAttribute('data-cut');
       continue;
     }
@@ -45,11 +45,32 @@ export function markCutCells(wrap: Element): void {
   }
 }
 
+/** Scrolls `wrap` so the cell holding `target` (a sort button the keyboard reached) stands
+ *  clear of the name column that stays put over the box's start. The box's own scroll
+ *  padding keeps half of it clear, but the name column can take more than half of a phone's
+ *  box (two fifths and what is left after the whole columns, `.ui-stats`). */
+export function scrollClearOfFixed(wrap: Element, target: Element): void {
+  const cell = target.closest('td, th');
+  const fixed = fixedCellOf(cell?.parentElement ?? null);
+  if (cell === null || fixed === null || cell === fixed || fixed.contains(target)) return;
+  if ((fixed.compareDocumentPosition(cell) & Node.DOCUMENT_POSITION_FOLLOWING) === 0) return;
+  const rtl = getComputedStyle(wrap).direction === 'rtl';
+  const name = fixed.getBoundingClientRect();
+  const r = cell.getBoundingClientRect();
+  const covered = rtl ? r.right - name.left : name.right - r.left;
+  if (covered > 0.5) wrap.scrollLeft += rtl ? covered : -covered;
+}
+
 export function TableEdge() {
   useEffect(() => {
     const markAll = () => document.querySelectorAll(wraps).forEach(markCutCells);
     const onScroll = (e: Event) => {
       if (e.target instanceof Element && e.target.matches(wraps)) markCutCells(e.target);
+    };
+    const onFocus = (e: FocusEvent) => {
+      if (!(e.target instanceof Element)) return;
+      const wrap = e.target.closest(wraps);
+      if (wrap !== null) scrollClearOfFixed(wrap, e.target);
     };
     const seen = new ResizeObserver(markAll);
     const watch = () => document.querySelectorAll(wraps).forEach((w) => seen.observe(w));
@@ -61,7 +82,9 @@ export function TableEdge() {
     markAll();
     added.observe(document.body, { childList: true, subtree: true });
     document.addEventListener('scroll', onScroll, { capture: true, passive: true });
+    document.addEventListener('focusin', onFocus);
     return () => {
+      document.removeEventListener('focusin', onFocus);
       seen.disconnect();
       added.disconnect();
       document.removeEventListener('scroll', onScroll, { capture: true });

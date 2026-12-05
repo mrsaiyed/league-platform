@@ -449,6 +449,15 @@ async function checkStats(page, width) {
         ? table.closest('.ui-table-wrap').scrollWidth <=
           table.closest('.ui-table-wrap').clientWidth + 1
         : false,
+      // At rest, the games it counts (GS) and the first statistic stand whole in the box.
+      gsInView: table
+        ? [1, 2].every((n) => {
+            const head = table.querySelectorAll('thead th')[n];
+            const box = table.closest('.ui-table-wrap').getBoundingClientRect();
+            const r = head?.getBoundingClientRect();
+            return r !== undefined && r.right <= box.right + 0.5 && !head.hasAttribute('data-cut');
+          })
+        : false,
     };
   });
   note(
@@ -470,7 +479,12 @@ async function checkStats(page, width) {
   );
   const owls = teams.rows.find((cells) => cells[0]?.includes('Owls'));
   note(`the Owls' numbers come from 3 games at ${width}`, owls?.[1] === '3', JSON.stringify(owls));
-  note(`the teams' table fits without scrolling at ${width}`, teams.fits);
+  // The made-up fall season shows its rules' standard set (step 2.197): GS and four
+  // statistics, more than fit beside a team's name at 390, where the statistics tables
+  // scroll by design (table-css.ts, `.ui-stats`). On a laptop the table fits whole; on a
+  // phone its games and its first statistic are whole in view at rest.
+  if (width >= 1024) note(`the teams' table fits without scrolling at ${width}`, teams.fits);
+  else note(`the teams' games and first statistic are in view at rest at ${width}`, teams.gsInView);
 }
 
 if (failures.length > 0) {
