@@ -1,12 +1,13 @@
 // Step 2.217 part 2 (record 108, T-988): whether a league's game page shows the game, asked
 // by the proxy before the page draws, so that a missing game answers 404 with its screen
-// drawn by the server (refusal-status.ts). The same two reads, as a visitor, that the game's
-// page makes (features/live-game/game-page-read.ts): the page shows the game only when both
-// answer, and so does this. The page's own read is not shared with it (the proxy runs
-// before the page, in another request scope), so a game page loaded whole costs this one
-// read more; the app's own data requests (RSC, "Show newer plays" with scripts on) do not.
-import { publicViewer, readGamePage, readGameSnapshot } from '@srleagues/core';
-import { publicPlayerKey } from './player-key.ts';
+// drawn by the server (refusal-status.ts). Read as a visitor, in the league's own reads, as
+// the game's page reads it (features/live-game/game-page-read.ts), by `readGameShown`: the
+// only things the page's two reads refuse a game for, by two small reads, not the page's
+// whole read again. The proxy runs before the page, in another request scope, so this is
+// asked on every whole game page load: a live game's "Show newer plays" reloads the whole
+// page (newer-plays-link.tsx), scripts on or off, so it is asked at every one of those too
+// (the review of part 2). The app's own data requests (RSC) are not asked.
+import { readGameShown } from '@srleagues/core';
 import type { WebPorts } from './ports.ts';
 
 export async function publicGameShown(
@@ -14,16 +15,5 @@ export async function publicGameShown(
   leagueId: string,
   game: string,
 ): Promise<boolean> {
-  return tracker.gameReadsOf(leagueId, async ({ store, audience, policy }) => {
-    const viewing = { leagueId, viewer: publicViewer(leagueId), audience, policy };
-    const shown = await readGameSnapshot(
-      store,
-      { gameId: game },
-      viewing,
-      tracker.clock.now(),
-      publicPlayerKey,
-    );
-    if (!shown.ok) return false;
-    return (await readGamePage(store, { gameId: game }, viewing, publicPlayerKey)).ok;
-  });
+  return tracker.gameReadsOf(leagueId, ({ store }) => readGameShown(store, { gameId: game }));
 }
