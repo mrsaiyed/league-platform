@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import {
   offersAskedAtOnce,
   offerWhich,
+  onReturn,
   scoringOfferReply,
   sharedScoringOffers,
   type PageOffers,
@@ -245,5 +246,37 @@ describe('the page’s one reader of its scoring buttons', () => {
     expect(offerWhich(words, 'enter', "$' and $$", '{away}{action}')).toBe(
       "Fill in stats: $' and $$ against {away}{action}",
     );
+  });
+});
+
+describe('a page restored or shown again (step 2.190)', () => {
+  function fakes(visible: 'visible' | 'hidden' = 'visible') {
+    const listeners = new Map<string, (event: never) => void>();
+    const target = {
+      addEventListener: (name: string, fn: (event: never) => void) => void listeners.set(name, fn),
+      removeEventListener: (name: string) => void listeners.delete(name),
+    };
+    const doc = { ...target, visibilityState: visible };
+    return { listeners, targets: { window: target, document: doc } as never };
+  }
+  it('asks again when restored from the back-forward memory, not on a first show', () => {
+    const { listeners, targets } = fakes();
+    let asked = 0;
+    const stop = onReturn(() => (asked += 1), targets);
+    listeners.get('pageshow')?.({ persisted: false } as never);
+    expect(asked).toBe(0);
+    listeners.get('pageshow')?.({ persisted: true } as never);
+    expect(asked).toBe(1);
+    listeners.get('visibilitychange')?.({} as never);
+    expect(asked).toBe(2);
+    stop();
+    expect(listeners.size).toBe(0);
+  });
+  it('does not ask while hidden', () => {
+    const { listeners, targets } = fakes('hidden');
+    let asked = 0;
+    onReturn(() => (asked += 1), targets);
+    listeners.get('visibilitychange')?.({} as never);
+    expect(asked).toBe(0);
   });
 });

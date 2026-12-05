@@ -326,19 +326,69 @@ function buildTable(
   };
 }
 
+/**
+ * The saved rows, and a row of nothing played for each team of the season that has none
+ * yet (step 2.190): a team added, or given its division, after the season's last rebuild
+ * is listed at once, not only once it has played. Its table is its division's as the team
+ * now has it; it is placed after every saved row of that table, level with any other such
+ * team, until the next result rebuilds the table from the engine.
+ */
+function withUnsavedTeams(
+  saved: readonly StandingsRowRecord[],
+  teams: readonly SeasonTeamRow[],
+  divisions: readonly SeasonDivisionRow[],
+  rankBy: Standings['rankBy'],
+): readonly StandingsRowRecord[] {
+  const known = new Set(divisions.map((division) => division.id));
+  const tableOf = (divisionId: string | null): string | null =>
+    divisionId !== null && known.has(divisionId) ? divisionId : null;
+  const playing = new Map(
+    teams.filter((team) => !team.removed && team.left !== true).map((team) => [team.id, team]),
+  );
+  const rows = saved;
+  const savedIds = new Set(rows.map((row) => row.teamId));
+  const added: StandingsRowRecord[] = [];
+  for (const team of playing.values()) {
+    if (savedIds.has(team.id)) continue;
+    const table = tableOf(team.divisionId);
+    const before = rows.filter((row) => tableOf(row.divisionId) === table);
+    const rank = before.reduce((last, row) => Math.max(last, row.rank), 0) + 1;
+    const seed = before.reduce((last, row) => Math.max(last, row.seed), 0) + 1;
+    added.push({
+      teamId: team.id,
+      divisionId: team.divisionId,
+      rank,
+      seed,
+      gamesPlayed: 0,
+      wins: 0,
+      losses: 0,
+      ties: 0,
+      pointsFor: 0,
+      pointsAgainst: 0,
+      standingsPoints: rankBy === 'points' ? 0 : null,
+      streakResult: null,
+      streakLength: null,
+      decidedBy: null,
+      level: null,
+    });
+  }
+  return [...rows, ...added];
+}
+
 export async function readStandings(
   store: StandingsReadStore,
   input: { readonly seasonId: string },
 ): Promise<Result<Standings, ReadStandingsError>> {
   const season = await store.findSeason(input.seasonId);
   if (season === undefined) return fail({ code: 'season-not-found' });
-  const [teamRows, divisionRows, rows, adjustments] = await Promise.all([
+  const [teamRows, divisionRows, savedRows, adjustments] = await Promise.all([
     store.teams(season.id),
     store.divisions(season.id),
     store.standingsRows(season.id),
     store.adjustments(season.id),
   ]);
   const { rankBy, tiebreakers, columns, pointsPer } = rulesOf(season.rules);
+  const rows = withUnsavedTeams(savedRows, teamRows, divisionRows, rankBy);
   // The games between two level teams are read only when head-to-head separated some.
   const gamesBetween = needsMeetings(rows)
     ? meetingsIn(await store.decidedGames(season.id))

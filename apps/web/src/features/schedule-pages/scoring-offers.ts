@@ -175,6 +175,34 @@ export function sharedScoringOffers(
   };
 }
 
+/** What `onReturn` listens on: the window's pageshow and the document's visibilitychange. */
+export type ReturnTargets = {
+  readonly window: Pick<Window, 'addEventListener' | 'removeEventListener'>;
+  readonly document: Pick<Document, 'addEventListener' | 'removeEventListener' | 'visibilityState'>;
+};
+
+/**
+ * Calls `again` when the page is restored whole from the back-forward memory or comes back
+ * into view (step 2.190): whoever is signed in may have changed. Returns the way to stop.
+ */
+export function onReturn(
+  again: () => void,
+  targets: ReturnTargets = { window, document },
+): () => void {
+  const restored = (event: PageTransitionEvent) => {
+    if (event.persisted) again();
+  };
+  const shown = () => {
+    if (targets.document.visibilityState === 'visible') again();
+  };
+  targets.window.addEventListener('pageshow', restored);
+  targets.document.addEventListener('visibilitychange', shown);
+  return () => {
+    targets.window.removeEventListener('pageshow', restored);
+    targets.document.removeEventListener('visibilitychange', shown);
+  };
+}
+
 /** One read from this page, with the device's own sign-in, never kept by any cache. */
 export const browserReadOffers: ReadOffers = async (address, gameIds) => {
   const query = new URLSearchParams({ games: gameIds.join(',') });

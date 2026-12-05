@@ -30,6 +30,15 @@ export function stripAcross(count: number, most: number): number {
 }
 
 /**
+ * A label as the strip draws it: a word joiner after each hyphen inside a word, so
+ * "3-pointers made" never breaks as "3- / pointers" (step 2.190). A word still too long for
+ * its cell is broken by the stylesheet's last resort, never run into the next cell.
+ */
+export function stripLabel(label: string): string {
+  return label.replace(/(?<=\S)-(?=\S)/g, '-\u2060');
+}
+
+/**
  * A strip of big numbers, each with a small label under it. A list of terms takes no name
  * of its own, so the strip's name is on a group around it, which screen readers read.
  * Up to four numbers stand in one line; more (a team's totals in a sport that keeps many
@@ -54,7 +63,7 @@ export function StatStrip({ label, items }: StatStripProps) {
       >
         {items.map((item) => (
           <div key={item.key} className="ui-stat">
-            <dt>{item.label}</dt>
+            <dt>{stripLabel(item.label)}</dt>
             <dd>{item.value}</dd>
           </div>
         ))}

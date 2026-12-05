@@ -388,15 +388,11 @@ export const cardsCss = String.raw`
   font-variant-numeric: lining-nums tabular-nums;
   line-height: 1;
 }
-.ui-leader:first-child .ui-leader-value {
+/* Each player who holds first place, alone or level, is picked out alike (step 2.190); a
+   list that starts after the leader (who has a card of their own above it) marks none. */
+.ui-leader[data-leads='true'] .ui-leader-value {
   color: var(--color-pop);
   font-size: var(--text-36);
-}
-/* A list that starts after the leader (who has a card of their own above it) picks out no
-   line: its first is second place. */
-.ui-leader-card[data-after-leader='true'] .ui-leader:first-child .ui-leader-value {
-  color: inherit;
-  font-size: var(--text-18);
 }
 
 /* One leader, picked out: a tiny label, one very large number, the player's name, a quiet
