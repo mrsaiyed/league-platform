@@ -421,3 +421,5 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 - 2.88: other browser tests still use only the hand-written accessibility checks; moderate and minor axe findings not looked at
 
 - 2.235: inline styles stay allowed (T-984: the design's style block; close by serving the design as a stylesheet); meter refresh cannot be stopped by a policy; no report address (T-985); Turnstile and the real Google round trip not tried on a host
+
+- 2.197: the live view has no foul-limit mark (its one mark slot is On the floor); the focus scroll of table-edge applies to every table (standings too), not reviewed beyond the browser tests
