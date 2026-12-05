@@ -190,6 +190,7 @@ async function answer(request: NextRequest): Promise<NextResponse> {
         nonce: newNonce(),
         botCheckOrigin: widget?.kind === 'turnstile' ? widget.origin : undefined,
         formTargets: ports?.formTargets,
+        liveServiceUrl: ports?.liveListening?.url,
         development: isDevelopmentServer(),
       });
   headers.set('content-security-policy', policy);

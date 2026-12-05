@@ -1,6 +1,6 @@
 import { leagueApiUrl } from '@srleagues/core';
 import { redirect } from 'next/navigation';
-import { HomePage } from '../../../features/schedule-pages/index.ts';
+import { HomePage, LiveServiceMark } from '../../../features/schedule-pages/index.ts';
 import { HomeBlocks } from '../../../features/site-blocks/index.ts';
 import type { LeagueRouteProps } from '../../../features/shell/index.ts';
 import { startPageRedirect, YourTeamLine } from '../../../features/team-pages/index.ts';
@@ -37,12 +37,16 @@ export default async function Page({
     ) : null;
   // The page's data is the home page's to read and its blocks are site-blocks' to draw:
   // they meet here, so neither imports the other (step 2.307).
+  // Where the app runs on the real service, the page listens to its live scores there (step 2.124).
   return (
-    <HomePage
-      league={league}
-      search={search}
-      yourTeam={yourTeam}
-      draw={(page, data) => <HomeBlocks page={page} data={data} />}
-    />
+    <>
+      <HomePage
+        league={league}
+        search={search}
+        yourTeam={yourTeam}
+        draw={(page, data) => <HomeBlocks page={page} data={data} />}
+      />
+      <LiveServiceMark />
+    </>
   );
 }

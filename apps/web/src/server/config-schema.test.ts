@@ -52,6 +52,7 @@ const valid: Record<ConfigName, string> = {
   START_A_LEAGUE_PER_DAY: '3',
   SUPABASE_URL: 'http://localhost:54321',
   SUPABASE_SECRET_KEY: longValue('SUPABASE_SECRET_KEY'),
+  SUPABASE_PUBLISHABLE_KEY: longValue('SUPABASE_PUBLISHABLE_KEY'),
   TURNSTILE_SITE_KEY: '0x4AAAAAAAmadeUpSiteKey',
   TURNSTILE_SECRET_KEY: longValue('TURNSTILE_SECRET_KEY'),
   RESEND_API_KEY: longValue('RESEND_API_KEY'),
@@ -917,6 +918,34 @@ describe('START_A_LEAGUE (step 2.289)', () => {
       expect(failure({ ...valid, START_A_LEAGUE_PER_DAY: bad }).invalid.join()).toContain(
         'START_A_LEAGUE_PER_DAY',
       );
+    }
+  });
+});
+
+describe('SUPABASE_PUBLISHABLE_KEY (step 2.124 review)', () => {
+  const jwtOf = (claims: object) =>
+    ['e30', Buffer.from(JSON.stringify(claims)).toString('base64url'), 'madeupsignature'].join('.');
+  // Put together from pieces, so the committed-secret scan sees no key in this file.
+  const madeUpPublic = ['sb', 'publishable', 'madeUpKey1234567'].join('_');
+  const madeUpSecret = ['sb', 'secret', 'madeUpKey12345678901'].join('_');
+  it('takes the public key, and refuses either kind of secret key, which every page would show', () => {
+    expect(
+      loadConfig({ ...production, SUPABASE_PUBLISHABLE_KEY: madeUpPublic })
+        .SUPABASE_PUBLISHABLE_KEY,
+    ).toBe(madeUpPublic);
+    expect(
+      loadConfig({ ...production, SUPABASE_PUBLISHABLE_KEY: jwtOf({ role: 'anon', ref: 'x' }) })
+        .SUPABASE_PUBLISHABLE_KEY,
+    ).toBeDefined();
+    for (const key of [
+      madeUpSecret,
+      jwtOf({ role: 'service_role', ref: 'x' }),
+      jwtOf({ ref: 'x' }),
+    ]) {
+      expect(
+        failure({ ...production, SUPABASE_PUBLISHABLE_KEY: key }).invalid.join(),
+        key,
+      ).toContain('SUPABASE_PUBLISHABLE_KEY');
     }
   });
 });

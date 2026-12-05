@@ -74,6 +74,32 @@ export async function beforeSignOut(
   return { go: true, clearKeptGames: waiting === 0 };
 }
 
+/** The ways a device lets go of what it kept for the person signing out. */
+export type SignOutClearing = {
+  /** The tracker pages kept for use without a connection (step 2.38, T-115). */
+  readonly pages: () => Promise<void>;
+  /** The mark of who is signed in here (T-327). */
+  readonly account: () => Promise<void>;
+  /** The games kept on the device (T-115). */
+  readonly games: () => Promise<void>;
+  /** The Players panel's half-typed lines, of every person and game (step 2.325). */
+  readonly drafts: () => void;
+};
+
+/**
+ * What a sign-out that goes ahead clears: the kept pages, the device's mark and the
+ * Players panel's drafts always (nobody is signed in here once it is sent, so a
+ * half-typed name never waits for the next scorer); the kept games only when the plan
+ * says so (no play waiting). A sign-out that does not go ahead clears nothing.
+ */
+export function clearOnSignOut(plan: SignOutPlan, ways: SignOutClearing): Promise<void> {
+  if (!plan.go) return Promise.resolve();
+  ways.drafts();
+  const clearing = [ways.pages(), ways.account()];
+  if (plan.clearKeptGames) clearing.push(ways.games());
+  return Promise.all(clearing).then(() => undefined);
+}
+
 /**
  * The question's words, handed to the device by the page: the language and its plural
  * forms of `account.signOutWaiting` from the message file, and nothing else (T-187).

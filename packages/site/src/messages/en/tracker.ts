@@ -573,6 +573,8 @@ export const enTracker = {
   'tracker.player.place': 'Player {place}',
   // A player the game has and this device's rosters do not (added at another table).
   'tracker.player.unknown': 'Player not on this device’s list',
+  'tracker.player.unknownPlace': 'Player {place}, not on this device’s list',
+  'tracker.player.unlistedPlace': 'Not listed {place}',
   'tracker.player.unlistedShort': 'Not listed',
   // The Players panel (step 2.118, part 2): both teams' players, a line to add one player
   // or a bench by number, a fix of a number or a name, take off (S-34, S-44, S-45).

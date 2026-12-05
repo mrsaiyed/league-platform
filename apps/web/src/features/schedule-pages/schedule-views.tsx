@@ -78,6 +78,9 @@ export function GameList({
       across={across}
       featured={featured}
       scoringAddress={scoringAddressOf(leagueId)}
+      snapshotAddresses={Object.fromEntries(
+        games.map((g) => [g.id, leagueApiUrl({ id: leagueId }, ['games', g.id, 'snapshot'])]),
+      )}
       labels={displayLabels(t).game}
       linkWords={gameLinkWords()}
       overtimeWords={overtimeWords()}

@@ -4,6 +4,10 @@ Moved out of `STATUS.md` on 2026-11-22 so that the status stays short (USAGE.md,
 
 ## Entries
 
+- 2026-12-05 20:11 UTC — stand-ins in a reopened tracked game numbered (Not listed 1, 2, ...); a corrected foul or turnover keeps the period of the play it corrects (T-993); half-typed player names forgotten at sign-out; an exit-test check now waits for the keyboard's scroll
+
+- 2026-12-05 20:00 UTC — part 1: listening rules (migration 0069, T-991) and the home and schedule pages on the real service with a 5 s fallback; reviewed: four Mediums fixed; GitHub fix round: may_listen on the reviewed definers; the hosted check waits for a founder's session
+
 - 2026-12-05 19:54 UTC — part 3, the step whole: a missing team or player, a hidden season, a missing page under a shown league and /admin/<no area> draw their not-found with scripts off (T-992; reviewed: no High or Medium)
 
 - 2026-12-05 19:20 UTC — docs/build/SHORTCUTS.md: 73 shortcuts in 10 areas with the step that ends each (58 no step yet); the lead read it and added step 2.325 for game night's gaps

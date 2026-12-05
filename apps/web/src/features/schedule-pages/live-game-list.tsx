@@ -46,6 +46,45 @@ const known: readonly GameStatus[] = [
  * drawn before either was sent), the words the page was drawn with stand only while the
  * game is still that result: final, the same score, never reopened since.
  */
+/** Whether a message says of a game just what its card was drawn with. */
+export function sameAsDrawn(
+  game: GameView,
+  status: GameStatus,
+  message: { readonly score: { readonly home: number; readonly away: number } },
+): boolean {
+  return (
+    game.status === status &&
+    game.home.score === message.score.home &&
+    game.away.score === message.score.away
+  );
+}
+
+/**
+ * The games a list asks for while the live channel is not open (T-119): those it watches,
+ * live ones first, each with its snapshot address.
+ */
+export function snapshotsOf(
+  games: readonly GameView[],
+  addresses: Readonly<Record<string, string>>,
+): Readonly<Record<string, string>> {
+  const rank = (g: GameView) => (g.status === 'live' ? 0 : g.held === true ? 1 : 2);
+  const watched = games
+    .filter(
+      (g) =>
+        g.status === 'live' ||
+        g.status === 'scheduled' ||
+        g.status === 'postponed' ||
+        g.held === true,
+    )
+    .sort((a, b) => rank(a) - rank(b));
+  const out: Record<string, string> = {};
+  for (const g of watched) {
+    const address = addresses[g.id];
+    if (address !== undefined) out[g.id] = address;
+  }
+  return out;
+}
+
 export function applyUpdate(
   game: GameView,
   update: Update | undefined,
@@ -96,7 +135,13 @@ export function LiveGameList({
   featured = false,
   scoringAddress,
   overtimeWords,
+  snapshotAddresses = {},
 }: {
+  /**
+   * Each game's snapshot address (leagueApiUrl), asked for every 5 seconds while the live
+   * channel is not open (T-119, step 2.124). A game left out is not asked for.
+   */
+  readonly snapshotAddresses?: Readonly<Record<string, string>>;
   readonly leagueId: string;
   /**
    * The scoring endpoint's address (leagueApiUrl): asked after the page, on this device, which
@@ -130,40 +175,49 @@ export function LiveGameList({
     if (!watched) return undefined;
     const ids = new Set(games.map((g) => g.id));
     // One connection for the whole page: every list on it listens through the same one.
-    return pageLeagueScores.listen(leagueId, (m) => {
-      if (!ids.has(m.gameId)) return;
-      const status = known.find((s) => s === m.status);
-      if (status === undefined) return;
-      setUpdates((prev) => {
-        const before = prev[m.gameId];
-        if (before !== undefined && before.sequence >= m.sequence) return prev;
-        const game = games.find((g) => g.id === m.gameId);
-        if (game !== undefined) {
-          const word =
-            status === 'live' ? labels.live : status === 'scheduled' ? '' : labels[status];
-          setSpoken(
-            announcement
-              .replace('{away}', game.away.name)
-              .replace('{awayScore}', String(m.score.away))
-              .replace('{home}', game.home.name)
-              .replace('{homeScore}', String(m.score.home))
-              .replace('{status}', word),
-          );
-        }
-        return {
-          ...prev,
-          [m.gameId]: {
-            sequence: m.sequence,
-            status,
-            home: m.score.home,
-            away: m.score.away,
-            period: m.period,
-            leftFinal: before?.leftFinal === true || status !== 'final',
-          },
-        };
-      });
-    });
-  }, [leagueId, games, watched, labels, announcement]);
+    return pageLeagueScores.listen(
+      leagueId,
+      (m) => {
+        if (!ids.has(m.gameId)) return;
+        const status = known.find((s) => s === m.status);
+        if (status === undefined) return;
+        setUpdates((prev) => {
+          const before = prev[m.gameId];
+          if (before !== undefined && before.sequence >= m.sequence) return prev;
+          const game = games.find((g) => g.id === m.gameId);
+          // A game as the page drew it (a snapshot asked for while the channel is not open,
+          // step 2.124) changes nothing: its card keeps the pill it was drawn with.
+          if (before === undefined && game !== undefined && sameAsDrawn(game, status, m)) {
+            return prev;
+          }
+          if (game !== undefined) {
+            const word =
+              status === 'live' ? labels.live : status === 'scheduled' ? '' : labels[status];
+            setSpoken(
+              announcement
+                .replace('{away}', game.away.name)
+                .replace('{awayScore}', String(m.score.away))
+                .replace('{home}', game.home.name)
+                .replace('{homeScore}', String(m.score.home))
+                .replace('{status}', word),
+            );
+          }
+          return {
+            ...prev,
+            [m.gameId]: {
+              sequence: m.sequence,
+              status,
+              home: m.score.home,
+              away: m.score.away,
+              period: m.period,
+              leftFinal: before?.leftFinal === true || status !== 'final',
+            },
+          };
+        });
+      },
+      snapshotsOf(games, snapshotAddresses),
+    );
+  }, [leagueId, games, watched, labels, announcement, snapshotAddresses]);
   const shown = games.map((raw) => applyUpdate(raw, updates[raw.id], overtimeWords));
   // "Score this game" for the person signed in here, once the read says they may (step 2.153).
   // A game the live channel has since ended offers nothing.
