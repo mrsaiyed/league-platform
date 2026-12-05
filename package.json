@@ -67,7 +67,7 @@
     "vitest": "3.2.7"
   },
   "dependencies": {
-    "@electric-sql/pglite": "0.5.12",
+    "@electric-sql/pglite": "0.6.0",
     "kysely": "0.29.7",
     "pg": "8.23.1",
     "pg-boss": "12.38.0",
