@@ -13,7 +13,7 @@ import {
 describe('contentSecurityPolicy', () => {
   it('runs scripts only from our address or with the nonce, and nothing inline otherwise', () => {
     expect(contentSecurityPolicy({ nonce: 'bm9uY2Utb2YtdGhpcy1hbnN3ZXI=' })).toBe(
-      "script-src 'self' 'nonce-bm9uY2Utb2YtdGhpcy1hbnN3ZXI='; object-src 'none'; base-uri 'none'; frame-src 'none'; frame-ancestors 'none'",
+      "default-src 'self'; script-src 'self' 'nonce-bm9uY2Utb2YtdGhpcy1hbnN3ZXI='; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self'; form-action 'self'; object-src 'none'; base-uri 'none'; frame-src 'none'; frame-ancestors 'none'",
     );
   });
 
@@ -23,7 +23,18 @@ describe('contentSecurityPolicy', () => {
       contentSecurityPolicy({ nonce: 'abc' }),
       contentSecurityPolicy({ nonce: 'abc', botCheckOrigin: 'https://challenges.cloudflare.com' }),
     ]) {
-      expect(policy).not.toMatch(/unsafe-inline|unsafe-eval|unsafe-hashes|\*|data:|http:/);
+      // Written by hand (T-983): only styles may be inline, only pictures from memory.
+      const directives = new Map(
+        policy.split('; ').map((part) => [part.split(' ')[0], part.split(' ').slice(1)]),
+      );
+      expect(directives.get('style-src')?.slice(0, 2)).toEqual(["'self'", "'unsafe-inline'"]);
+      expect(directives.get('img-src')).toEqual(["'self'", 'blob:', 'data:']);
+      directives.delete('style-src');
+      directives.delete('img-src');
+      expect([...directives.values()].flat().join(' ')).not.toMatch(
+        /unsafe-inline|unsafe-eval|unsafe-hashes|\*|data:|blob:|http:/,
+      );
+      expect(policy).toContain("default-src 'self'");
       expect(policy).toContain("frame-ancestors 'none'");
       expect(policy).toContain("object-src 'none'");
     }
@@ -36,6 +47,22 @@ describe('contentSecurityPolicy', () => {
     });
     expect(policy).toContain("script-src 'self' 'nonce-abc' https://challenges.cloudflare.com;");
     expect(policy).toContain('frame-src https://challenges.cloudflare.com;');
+    expect(policy).toContain("style-src 'self' 'unsafe-inline' https://challenges.cloudflare.com;");
+    expect(policy).toContain("connect-src 'self' https://challenges.cloudflare.com;");
+    expect(policy).toContain("form-action 'self';");
+  });
+
+  it('lets a form post go on only to the origins it is given, our own address first', () => {
+    const policy = contentSecurityPolicy({
+      nonce: 'abc',
+      formTargets: ['https://project.supabase.example', 'https://accounts.google.com'],
+    });
+    expect(policy).toContain(
+      "form-action 'self' https://project.supabase.example https://accounts.google.com;",
+    );
+    expect(contentSecurityPolicy({ nonce: 'abc', formTargets: [] })).toContain(
+      "form-action 'self';",
+    );
   });
 
   it('allows eval only for next dev', () => {
@@ -46,7 +73,7 @@ describe('contentSecurityPolicy', () => {
 
   it('keeps nothing inline in the fixed policy for what the proxy does not see', () => {
     expect(fixedContentSecurityPolicy).toBe(
-      "script-src 'self'; object-src 'none'; base-uri 'none'; frame-src 'none'; frame-ancestors 'none'",
+      "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self'; form-action 'self'; object-src 'none'; base-uri 'none'; frame-src 'none'; frame-ancestors 'none'",
     );
   });
 });

@@ -187,6 +187,7 @@ async function answer(request: NextRequest): Promise<NextResponse> {
     : contentSecurityPolicy({
         nonce: newNonce(),
         botCheckOrigin: widget?.kind === 'turnstile' ? widget.origin : undefined,
+        formTargets: ports?.formTargets,
         development: isDevelopmentServer(),
       });
   headers.set('content-security-policy', policy);

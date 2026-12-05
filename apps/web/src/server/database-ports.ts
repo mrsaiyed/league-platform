@@ -163,6 +163,8 @@ export type DatabasePortsOptions = {
    * there only. Absent, false: production, and the made-up database of local work and tests.
    */
   readonly testCopy?: boolean;
+  /** Where a sign-in form's post is sent on to besides our own address (WebPorts). */
+  readonly formTargets?: readonly string[];
   /**
    * The kept emails and "be this made-up person" (step 2.96): given only on the made-up
    * database (startup.ts), with the site's address (PUBLIC_BASE_URL). Ports that carry them
@@ -556,6 +558,7 @@ export function databasePorts(options: DatabasePortsOptions): WebPorts {
           }),
     madeUpWorld: false,
     testCopy: options.testCopy ?? false,
+    formTargets: options.formTargets ?? [],
     // The health check asks the database itself (health.ts).
     databaseCheck: () => database.databaseAnswers(db),
     // The worker's beat and the waiting jobs, through one owner-run function (0040).
