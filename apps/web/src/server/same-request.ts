@@ -7,7 +7,7 @@
 // request: a person who corrects a refused field and saves again is not given the old
 // refusal.
 //
-// Since step 2.251 (T-983, ending T-444's exception to T-9) the answers are kept in the
+// Since step 2.251 (T-986, ending T-444's exception to T-9) the answers are kept in the
 // database, where every copy of the web app reads them: a post answered by one copy is
 // answered the same by another, and a repeat sent to another copy while the first is still
 // being answered waits for it there. The made-up stand-in keeps them in its own memory,

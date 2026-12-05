@@ -1,5 +1,5 @@
 -- 0066: a form's one-time answers, kept where every copy of the web app reads them (step
--- 2.251; T-9, T-444, T-983).
+-- 2.251; T-9, T-444, T-986).
 --
 -- `public.form_answers`: what the web app said to a form, for a short while. Two kinds:
 -- `notice`, the one-time "Saved" or "refused" sentence a page says once after a save, with
@@ -49,7 +49,7 @@ create table public.form_answers (
 create index form_answers_by_expiry on public.form_answers (league_id, expires_at);
 
 comment on table public.form_answers is
-  'What the web app said to a form, for a short while, where every copy reads it (step 2.251, T-983): a one-time notice (a minute) or the kept answer to a form sent twice (ten minutes); removed when taken or past expires_at.';
+  'What the web app said to a form, for a short while, where every copy reads it (step 2.251, T-986): a one-time notice (a minute) or the kept answer to a form sent twice (ten minutes); removed when taken or past expires_at.';
 
 create trigger form_answers_on_update before update on public.form_answers
   for each row execute function public.on_row_update('kind', 'holder');

@@ -8,7 +8,7 @@
 // It is kept on the server, not in a cookie or the address: with scripts on, Next.js draws
 // the screen the browser is sent to inside the answer to the post, and that drawing does
 // not see a cookie the post has just set. A notice nobody takes is gone after a minute.
-// Since step 2.251 (T-983, ending T-444's exception to T-9) it is kept in the database,
+// Since step 2.251 (T-986, ending T-444's exception to T-9) it is kept in the database,
 // where every copy of the web app reads it, so a save posted to one copy is said by the
 // page another draws; the made-up stand-in keeps it in its own memory, behind the same
 // SavedNotices.

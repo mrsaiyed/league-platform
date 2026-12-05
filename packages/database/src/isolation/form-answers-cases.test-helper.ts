@@ -1,4 +1,4 @@
-// The two-league harness's cases for a form's one-time answers (step 2.251, T-983): its five
+// The two-league harness's cases for a form's one-time answers (step 2.251, T-986): its five
 // queries, run in one league against the other's. Each league holds a notice under the
 // same holder (the two-league seed), naming its own team; another league must find, take
 // and change none of the target's. Imported by isolation-cases.test-helper.ts.

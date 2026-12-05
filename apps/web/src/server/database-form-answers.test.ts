@@ -1,4 +1,4 @@
-// Step 2.251 (T-983): a form's one-time answers on the database, read by a second copy of
+// Step 2.251 (T-986): a form's one-time answers on the database, read by a second copy of
 // the web app. Two copies are two stores over the made-up database, each with its own
 // memory: what one leaves only the database can give the other.
 import * as database from '@srleagues/database';
@@ -123,6 +123,29 @@ describe('a doubled post on the database (step 2.251)', () => {
       }),
     ).toEqual({ said: 'saved', at });
     expect(runs).toBe(1);
+  });
+
+  it('never waits on an ordinary single post: one claim, no sleep, and answered at once', async () => {
+    const sleeps = { count: 0 };
+    let claims = 0;
+    const counted: FormAnswerStore = {
+      ...one,
+      claim: (...args) => {
+        claims += 1;
+        return one.claim(...args);
+      },
+    };
+    const started = performance.now();
+    const answer = await copy(counted, sleeps).once(keyOf('c'.repeat(64)), async () => ({
+      said: 'saved once',
+      at: new Date(Date.UTC(2026, 11, 5)),
+    }));
+    const took = performance.now() - started;
+    expect(answer.said).toBe('saved once');
+    expect({ claims, sleeps: sleeps.count }).toEqual({ claims: 1, sleeps: 0 });
+    // A look waits 20 ms here (100 ms in the app); a second is room for a slow machine,
+    // while a post that waited would take the whole wait (20 s here).
+    expect(took).toBeLessThan(1000);
   });
 
   it('runs again after one that threw, or one whose answer no longer holds', async () => {

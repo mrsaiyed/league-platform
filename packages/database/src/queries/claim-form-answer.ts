@@ -1,4 +1,4 @@
-// Claims the answer to one form post in the scope's league (step 2.251, T-983), or reads
+// Claims the answer to one form post in the scope's league (step 2.251, T-986), or reads
 // the claim another copy holds. `mine`: no live row was there and this one is now, with
 // its own claim, kept `claimSeconds` while it is answered. `running`: another post of it
 // is being answered. `kept`: its answer, with the claim it was given under.

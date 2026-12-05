@@ -1,5 +1,5 @@
 // Takes the one-time notice left for one person in the scope's league on one screen (step
-// 2.251, T-983): it is removed as it is read, so a second read, by any copy, finds nothing.
+// 2.251, T-986): it is removed as it is read, so a second read, by any copy, finds nothing.
 // Given `place`, a notice for another place (its `place`, else its `thing`) is neither
 // read nor removed. One past its time is never given.
 import { sql } from 'kysely';

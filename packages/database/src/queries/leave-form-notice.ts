@@ -1,5 +1,5 @@
 // Leaves a one-time notice for one person in the scope's league, in place of any before it
-// (step 2.251, T-983): kept `keepSeconds` by the database's own clock. The league's notices
+// (step 2.251, T-986): kept `keepSeconds` by the database's own clock. The league's notices
 // and answers already past their time go first.
 import type { JsonObject } from '../db/schema-types.ts';
 import { sql } from 'kysely';

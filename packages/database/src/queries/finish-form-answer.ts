@@ -1,5 +1,5 @@
 // Keeps the answer to a form post under the claim it was answered under (step 2.251,
-// T-983), for `keepSeconds` by the database's clock. A claim no longer there (it ran past
+// T-986), for `keepSeconds` by the database's clock. A claim no longer there (it ran past
 // its time and another copy answered) keeps nothing.
 import { sql } from 'kysely';
 import type { JsonObject } from '../db/schema-types.ts';
