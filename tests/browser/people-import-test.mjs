@@ -18,6 +18,7 @@
 import { demoLeague } from '../../packages/database/src/seed/demo-league-data.ts';
 import {
   accessibilityProblems,
+  axeProblems,
   answerNameScreen,
   buildNext,
   freePort,
@@ -138,7 +139,7 @@ async function checkPage(page, label) {
   await page
     .waitForFunction(() => document.title.trim() !== '', null, { timeout: 5000 })
     .catch(() => {});
-  const problems = await accessibilityProblems(page);
+  const problems = [...(await accessibilityProblems(page)), ...(await axeProblems(page))];
   note(`accessibility: ${label}`, problems.length === 0, problems.join('; '));
   const [width, inner] = await page.evaluate(() => [
     document.documentElement.scrollWidth,

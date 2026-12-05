@@ -253,6 +253,11 @@ export type LeaguesStore = {
   readonly deleteLeague: (version: number, accountId: string) => Promise<number | undefined>;
   /** The league's profile (step 2.125), or undefined if it is in the bin or out of sight. */
   readonly leagueProfile: () => Promise<LeagueProfile | undefined>;
+  /**
+   * How many of the league's games have a time entered, not in the bin (step 2.328): each
+   * is shown in the league's zone, so a new zone moves its shown hour.
+   */
+  readonly timedGames: () => Promise<number>;
   /** Sets the profile at `version`: the new version, or undefined if it moved. */
   readonly setProfile: (
     profile: LeagueProfileChange,
@@ -429,6 +434,8 @@ export type SiteReleaseEntry = {
   readonly publishedByAccountId: string;
   /** Null when the publisher holds no role in the league now, or gave no name. */
   readonly publishedByName: string | null;
+  /** True when the publisher, unnamed here, is our staff (step 2.328, S-360). */
+  readonly publishedByStaff: boolean;
 };
 
 /** A published version of a league's site: today its design only (T3 §10, record 073). */

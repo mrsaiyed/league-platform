@@ -699,11 +699,12 @@ describe("Edit site's History on the database (step 2.324, T-972, C-3)", () => {
 
     const listed = await listSiteReleases(owner, {}, deps);
     expect(listed.ok && listed.value.live).toBe(3);
-    expect(listed.ok && listed.value.releases.map((r) => [r.number, r.byYou])).toEqual([
-      [3, true],
-      [2, true],
-      // The league's first release was written when our staff made it.
-      [1, false],
+    expect(listed.ok && listed.value.releases.map((r) => [r.number, r.byYou, r.byStaff])).toEqual([
+      [3, true, false],
+      [2, true, false],
+      // The league's first release was written when our staff made it: named as staff
+      // (step 2.328, S-360), never as someone who no longer has a role here.
+      [1, false, true],
     ]);
 
     const before = await counts(made.leagueId);

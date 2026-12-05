@@ -40,7 +40,15 @@ import {
   starters,
   trackerPath,
 } from './tracker-driver.mjs';
-import { buildNext, freePort, launch, startNext, waitFor } from './web-browser-kit.mjs';
+import {
+  accessibilityProblems,
+  axeProblems,
+  buildNext,
+  freePort,
+  launch,
+  startNext,
+  waitFor,
+} from './web-browser-kit.mjs';
 
 /** How long a tap may take to show, a page to answer, or the game to be saved as ended. */
 const tapLimit = 10_000;
@@ -444,6 +452,12 @@ try {
   let teams = [];
   await step('the foul is moved to the right player in the grid and saved', async () => {
     teams = await teamsOf(page);
+    const problems = [...(await accessibilityProblems(page)), ...(await axeProblems(page))];
+    note(
+      'accessibility: the grid of a reopened tracked game',
+      problems.length === 0,
+      problems.join('; '),
+    );
     const from = await boxOf(page, 7, 'Fouls');
     const to = await boxOf(page, 9, 'Fouls');
     seven = from.heading;

@@ -18,6 +18,7 @@ import {
   answered,
   saysNothingOf,
   accessibilityProblems,
+  axeProblems,
   buildNext,
   freePort,
   launch,
@@ -90,7 +91,7 @@ if (built) {
       note(`no way back promised that no screen offers: ${label}`, found === null, found?.[0]);
     };
     const accessible = async (label) => {
-      const problems = await accessibilityProblems(page);
+      const problems = [...(await accessibilityProblems(page)), ...(await axeProblems(page))];
       note(`accessibility: ${label}`, problems.length === 0, problems.join('; '));
       const wide = await page.evaluate(
         () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,

@@ -13,6 +13,8 @@
 //   typed in it;
 // - the list of games to keep is folded round by round, and nothing scrolls sideways.
 import {
+  accessibilityProblems,
+  axeProblems,
   buildNext,
   freePort,
   launch,
@@ -281,6 +283,62 @@ await step('a refused request keeps what was typed', async () => {
     'refused: nothing new was asked for',
     (await second.locator('[data-generation="done"]').count()) === 1,
   );
+});
+
+await step('a generated schedule is adjusted by hand and published', async () => {
+  // Scripts off: plain forms. The public page shows no game before "Publish this schedule".
+  const publicPage = await signedIn({ javaScriptEnabled: false });
+  await publicPage.goto(`${origin}/${league}/schedule`);
+  const before = await publicPage.locator('main').innerText();
+  note(
+    'before publishing, the public schedule shows no generated team',
+    !before.includes('Beeches'),
+  );
+  await off.goto(scheduleAt);
+  // axe runs in a page with scripts on (its engine is a script): the same address, read by
+  // a second browser window, so the plain-forms window above is left alone.
+  const looking = await signedIn();
+  const accessible = async (label) => {
+    await looking.goto(scheduleAt);
+    await looking.locator('section[data-round]').first().waitFor();
+    const problems = [...(await accessibilityProblems(looking)), ...(await axeProblems(looking))];
+    note(`accessibility: ${label}`, problems.length === 0, problems.join('; '));
+  };
+  await accessible('the generated schedule, report and keep list');
+  const game = off.locator('section[data-round] li[data-game]').first();
+  const id = await game.getAttribute('data-game');
+  await game.locator('summary', { hasText: 'Edit this game' }).click();
+  const line = off.locator(`li[data-game="${id}"]`);
+  const time = line.locator('form').first().locator('input[name=time]');
+  note('the generated game has its own time box', (await time.count()) === 1);
+  await time.fill('21:30');
+  await Promise.all([
+    off.waitForEvent('load'),
+    line.locator('form').first().getByRole('button', { name: 'Save' }).click(),
+  ]);
+  note(
+    'the adjusted time is kept in the draft',
+    (await off.locator(`li[data-game="${id}"] input[name=time]`).first().inputValue()) === '21:30',
+  );
+  await accessible('the generated schedule after an adjustment');
+  await Promise.all([
+    off.waitForEvent('load'),
+    off.locator('button', { hasText: 'Publish this schedule' }).click(),
+  ]);
+  note(
+    'the page says the schedule is published',
+    (await off.locator('[data-notice=done]', { hasText: 'The schedule is published' }).count()) ===
+      1,
+  );
+  await publicPage.goto(`${origin}/${league}/schedule`);
+  const after = await publicPage.locator('main').innerText();
+  note(
+    'after publishing, the public schedule shows the generated games',
+    after.includes('Beeches'),
+  );
+  await looking.goto(`${origin}/${league}/schedule`);
+  const problems = [...(await accessibilityProblems(looking)), ...(await axeProblems(looking))];
+  note('accessibility: the published schedule', problems.length === 0, problems.join('; '));
 });
 
 await browser?.close();

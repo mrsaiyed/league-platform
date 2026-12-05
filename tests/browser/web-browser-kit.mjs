@@ -245,13 +245,62 @@ export async function axeProblems(page) {
     .waitForFunction(() => document.title.trim() !== '', null, { timeout: 5000 })
     .catch(() => {});
   axeSource ??= readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
-  // A page evaluation, not a script tag: a page's own content rules cannot refuse it.
-  await page.evaluate(axeSource);
-  return page.evaluate(async () => {
+  // A page opened with scripts off cannot run the engine (its timers never fire, so the
+  // run never ends). Its HTML, as drawn, is then read in a window of its own with scripts
+  // on: the scripts taken out of it, its address as the base so its styles load (step 2.81).
+  const answers = await Promise.race([
+    page.evaluate(() => new Promise((done) => setTimeout(() => done(true), 0))).catch(() => false),
+    new Promise((resolve) => setTimeout(() => resolve(false), 2000)),
+  ]);
+  let target = page;
+  let window;
+  if (!answers) {
+    const html = (await page.content()).replace(/<script\b[\s\S]*?<\/script>/gi, '');
+    window = await page.context().browser().newContext({ viewport: page.viewportSize() });
+    target = await window.newPage();
+    await target.setContent(
+      html.replace(/<head\b[^>]*>/i, (m) => `${m}<base href="${page.url()}">`),
+      {
+        waitUntil: 'load',
+      },
+    );
+  }
+  try {
+    // Colours are judged as they stay, not halfway through a fade: a sheet that fades in
+    // over 160 ms read its words at a fraction of their contrast once (step 2.81). Each
+    // animation that ends is let end, for 3 seconds at most; one that never ends (a mark
+    // that breathes) is judged as it is. Axe runs either way.
+    await target.evaluate(() =>
+      Promise.race([
+        Promise.all(
+          document
+            .getAnimations()
+            .filter((a) => a.effect?.getComputedTiming().endTime !== Infinity)
+            // A cancelled one rejects: it is gone, and nothing is left to wait for.
+            .map((a) => a.finished.catch(() => undefined)),
+        ),
+        new Promise((done) => setTimeout(done, 3000)),
+      ]),
+    );
+    // A page evaluation, not a script tag: a page's own content rules cannot refuse it.
+    await target.evaluate(axeSource);
+    return await runAxe(target);
+  } finally {
+    await window?.close();
+  }
+}
+
+function runAxe(target) {
+  return target.evaluate(async () => {
     const result = await window.axe.run(document, { resultTypes: ['violations'] });
-    return result.violations
-      .filter((v) => v.impact === 'serious' || v.impact === 'critical')
-      .map((v) => `axe ${v.id} (${v.impact}): ${v.nodes[0]?.target?.join(' ') ?? ''}`);
+    return (
+      result.violations
+        .filter((v) => v.impact === 'serious' || v.impact === 'critical')
+        // Every element a rule finds, not only its first: one fixed must not hide the next.
+        .flatMap((v) =>
+          v.nodes.map((node) => `axe ${v.id} (${v.impact}): ${node.target?.join(' ') ?? ''}`),
+        )
+    );
   });
 }
 

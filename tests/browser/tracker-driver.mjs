@@ -491,6 +491,29 @@ export function court(page) {
         (await root.locator('[data-undo] [data-undo-play] .court-turn-full').textContent()) ?? ''
       ).trim(),
     /**
+     * Undo's name as a screen reader or voice control hears it (step 2.81): the words it
+     * shows, then, where the short play is shown, the full play after a comma. The name is
+     * worked out from what is drawn and then looked for by role, so a button not named so
+     * gives back "not named ..." and the check that uses it fails.
+     */
+    undoName: async () => {
+      const said = await root.locator('[data-undo]').evaluate((el) => {
+        const play = el.querySelector('[data-undo-play]');
+        if (play === null) return el.getAttribute('aria-label') ?? '';
+        const shown = [...play.children].find((s) => s.getClientRects().length > 0);
+        const full = play.querySelector('.court-turn-full')?.textContent ?? '';
+        const word = el.querySelector('.court-turn-word')?.textContent ?? '';
+        return shown?.classList.contains('court-turn-full')
+          ? `${word} ${full}`
+          : `${word} ${shown?.textContent ?? ''}, ${full}`;
+      });
+      // A space a browser puts before the comma (the hidden words are a box of their own)
+      // is not heard: the name is matched with or without it, and otherwise exactly.
+      const pattern = said.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/, /g, '\\s?, ');
+      const named = await root.getByRole('button', { name: new RegExp(`^${pattern}$`) }).count();
+      return named === 1 ? said : `not named "${said}"`;
+    },
+    /**
      * Takes the latest play back with Undo, and waits until the game on the screen holds
      * one play fewer. Undo rests for a moment after each tap taken and takes no tap then
      * (it is marked `data-resting`): it is tapped once it is ready, as a person would.

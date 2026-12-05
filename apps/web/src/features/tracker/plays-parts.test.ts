@@ -77,12 +77,18 @@ describe('Undo and Redo (checklist I1, I3)', () => {
   it('Undo names the play it takes back on the button itself: shortest, in full, and in full for a screen reader', () => {
     const html = drawn(game);
     const undo = button(html, 'data-undo=""');
-    expect(tagWith(undo, 'data-undo=""')).toContain('aria-label="Undo Foul on #3 Sol Bearsley"');
+    // Named by what it shows (step 2.81): no label of its own that a phone's short play
+    // would not match, so the name starts with exactly the words on the screen.
+    expect(tagWith(undo, 'data-undo=""')).not.toContain('aria-label');
     expect(tagWith(undo, 'data-undo=""')).not.toContain('aria-disabled');
-    // The word, then the play: what happened first, then the number and first name.
-    expect(words(undo)).toBe('Undo Foul #3 Sol Foul on #3 Sol Bearsley');
+    expect(undo).not.toContain('aria-hidden="true">Foul');
+    // The word, then the play: what happened first, then the number and first name; the
+    // short and the full play are never both shown, and after the short one the full one
+    // follows after a comma in words that draw nothing.
+    expect(words(undo)).toBe('Undo Foul #3 Sol Foul on #3 Sol Bearsley , Foul on #3 Sol Bearsley');
     expect(undo).toContain('<span class="court-turn-short">Foul #3 Sol</span>');
     expect(undo).toContain('<span class="court-turn-full">Foul on #3 Sol Bearsley</span>');
+    expect(undo).toContain('<span class="court-turn-more">, Foul on #3 Sol Bearsley</span>');
     // Not a plain word alone: it has a mark of its own, drawn, which no reader is given.
     expect(undo).toMatch(/<svg[^>]*aria-hidden="true"/);
   });
@@ -99,7 +105,7 @@ describe('Undo and Redo (checklist I1, I3)', () => {
 
   it('after an undo, Undo names the play before it and Redo the one it brings back', () => {
     const html = drawn(played([{ type: 'undo' }], game));
-    expect(tagWith(html, 'data-undo=""')).toContain('aria-label="Undo #7 Uma Bearsley +3"');
+    expect(html).toContain('<span class="court-turn-more">, #7 Uma Bearsley +3</span>');
     expect(html).toContain('<span class="court-turn-short">+3 #7 Uma</span>');
     const redo = tagWith(html, 'data-redo=""');
     expect(redo).toContain('aria-label="Redo Foul on #3 Sol Bearsley"');
