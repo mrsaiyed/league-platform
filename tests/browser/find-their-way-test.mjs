@@ -302,6 +302,9 @@ if (browser) {
         );
         // Two taps: the menu, then "My games to score".
         await openMenu(page);
+        // Step 2.176: the person's entries come with the read after the page.
+        const who = page.getByText('Signed in as scorekeeper@example.test').first();
+        await who.waitFor({ state: 'attached', timeout: 10_000 });
         note(
           'the menu says who is signed in',
           (await page.getByText('Signed in as scorekeeper@example.test').count()) >= 1,
@@ -631,8 +634,8 @@ if (browser) {
           'owner@example.test',
           'Signed in as',
           'site-account',
-          'My games to score',
-          'Your account menu',
+          // Step 2.176: the menu's words ride with every page, the same for everyone; only
+          // the read after the page says who is signed in.
         ].filter((trace) => html.includes(trace));
         note(
           `a visitor's ${path} holds no trace of anyone signed in`,
@@ -848,13 +851,22 @@ if (browser) {
         }
         await signIn(page, people.owner);
       }
-      // With scripts off, on a phone: the menu opens and "Admin" leads to the admin.
+      // Step 2.176: with scripts off, on a phone, the page is everyone's: the menu holds the
+      // plain sign-in link and nobody's address, and the account page says who is signed in.
+      await off.page.goto(`${origin}/north-valley`);
       await openMenu(off.page);
-      await Promise.all([
-        off.page.waitForURL((url) => url.pathname === '/north-valley/admin'),
-        link(off.page, 'Admin').click(),
-      ]);
-      note('with scripts off the account entries open and lead on', true);
+      const offHtml = await off.page.content();
+      note(
+        'with scripts off the account button is the plain sign-in link',
+        (await link(off.page, 'Sign in or create an account').count()) === 1 &&
+          !offHtml.includes('owner@example.test') &&
+          (await off.page.locator('.site-account').count()) === 0,
+      );
+      await off.page.goto(`${origin}/account`);
+      note(
+        'with scripts off the account page shows who is signed in',
+        (await off.page.content()).includes('Signed in as owner@example.test'),
+      );
       // By keyboard, on a laptop: the account button opens with Enter, and Tab goes into it.
       const button = wide.page.locator('.site-account > summary');
       await button.focus();

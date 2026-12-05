@@ -308,7 +308,8 @@ const cases = [
     '/north-valley',
     200,
     ['Sign in or create an account'],
-    ['Signed in as', 'site-account', 'My games to score', 'local-owner-token'],
+    // The menu's words are the same for everyone and ride with the page; nobody's are.
+    ['Signed in as', 'site-account', 'local-owner-token'],
   ],
   [
     'owner',
@@ -328,7 +329,7 @@ const cases = [
     '/north-valley',
     200,
     ['Sign in or create an account', 'href="/signin?next=%2Fnorth-valley"'],
-    ['Signed in as', 'site-account', 'My games to score', 'local-owner-token'],
+    ['Signed in as', 'site-account', 'local-owner-token'],
   ],
   // The sign-in screens (step 1.14).
   ['visitor', '/account', 307, [], [], '/signin?next=%2Faccount'],
