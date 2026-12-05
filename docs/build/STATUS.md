@@ -46,7 +46,7 @@ Numbers given out by this lead: steps 2.325; T-987 to T-998, S-340 to S-350 (S-3
 
 ## The twenty-ninth Opus lead (`session_01GUxQEj46mvku6wnEArcmU3`, depth 5, started 22:23 UTC on 2026-12-05 by the twenty-eighth)
 
-THE METER 1% at 22:24 UTC. Waiting for GitHub on 2.176 part 3 (c31a699). OPENED at 22:35: 2.326 the schedule keeps what an admin did (`lane/2.326-schedule-keeps`; T-999-T-1002, S-351-S-353, migration 0070), 2.327 the box score's sheet and grid (`lane/2.327-box-score-truth`; T-1003-T-1006, S-354-S-356, migration 0071), 2.100 the spec catch-up (`lane/2.100-spec-catch-up`; T-1007-T-1010, S-357-S-359): one builder each in this lead's session. 2.300 ticked (part b no longer wanted). Next free: STEP 2.328, T-1011, S-360, migration 0072.
+THE METER 1% at 22:24 UTC. Waiting for GitHub on 2.176 part 3 (c31a699). OPENED at 22:26: 2.326 the schedule keeps what an admin did (`lane/2.326-schedule-keeps`; T-999-T-1002, S-351-S-353, migration 0070), 2.327 the box score's sheet and grid (`lane/2.327-box-score-truth`; T-1003-T-1006, S-354-S-356, migration 0071), 2.100 the spec catch-up (`lane/2.100-spec-catch-up`; T-1007-T-1010, S-357-S-359): one builder each in this lead's session. 2.300 ticked (part b no longer wanted). Next free: STEP 2.328, T-1011, S-360, migration 0072.
 
 ## The twenty-eighth Opus lead (`session_01GUxQEgHDyUG6PGkoz1ZVqp`, depth 4, started about 07:00 UTC on 2026-12-05 by the twenty-seventh)
 
