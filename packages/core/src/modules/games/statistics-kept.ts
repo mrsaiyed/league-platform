@@ -15,3 +15,17 @@ import { rulesOfGame } from './season-rules-of.ts';
 export function statisticsKept(named: readonly string[], rules: unknown): readonly string[] {
   return named.length > 0 ? named : boxScoreColumns(rulesOfGame(null, rules).statistics).statKeys;
 }
+
+/**
+ * The statistics a public page may show as columns (step 2.197, the numbers audit's M1):
+ * "Statistics kept", and minutes first where the season keeps them. A season that names
+ * its statistics keeps minutes when it names them (in its own place); one that names none
+ * keeps them when its set does (P7 §5.3: the standard and full sets have minutes; points
+ * only, and points and fouls, have none). Minutes are a player's time on the court, kept
+ * apart from the statistic keys in every saved line, so a page asks for them by this key.
+ */
+export function statisticsShown(named: readonly string[], rules: unknown): readonly string[] {
+  const kept = statisticsKept(named, rules);
+  if (named.length > 0 || kept.includes('minutes')) return kept;
+  return boxScoreColumns(rulesOfGame(null, rules).statistics).minutes ? ['minutes', ...kept] : kept;
+}

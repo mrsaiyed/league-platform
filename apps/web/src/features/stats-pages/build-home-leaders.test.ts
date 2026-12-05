@@ -99,14 +99,12 @@ describe('the home page’s leaders', () => {
     const season = (await stats.seasonsOf(adult))[0];
     if (season === undefined) throw new Error('no season');
     const store = stats.readStoreOf(adult);
-    const keys = (await store.seasonStatKeys(season.id)) ?? [];
+    // The made-up fall season names no statistics of its own (step 2.197), so its rules'
+    // standard set with minutes is what it shows: here with fouls, turnovers and minutes first.
+    expect(await store.seasonStatKeys(season.id)).toEqual([]);
     const fouled: StandingsReadStore = {
       ...store,
-      seasonStatKeys: async () => [
-        'fouls',
-        'turnovers',
-        ...keys.filter((key) => key !== 'fouls' && key !== 'turnovers'),
-      ],
+      seasonStatKeys: async () => ['fouls', 'turnovers', 'minutes', 'points', 'fg3', 'fg1'],
     };
     const leaders = await loadHomeLeaders(fouled, await stats.settingsOf(adult), {
       leagueId: adult,

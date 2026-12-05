@@ -45,3 +45,12 @@ export function formatClock(remainingMs: number): string {
   const s = seconds % 60;
   return `${m}:${String(s).padStart(2, '0')}`;
 }
+
+/**
+ * A player's time on the court as it is saved (step 2.197): minutes and seconds, "27:00",
+ * "43:10", the way a coach reads it off the scoreboard. Whole seconds, never rounded up.
+ */
+export function playedTime(seconds: number): string {
+  const whole = Math.max(0, Math.floor(seconds));
+  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
+}

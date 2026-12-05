@@ -529,8 +529,26 @@ describe('readGamePage', () => {
       const r = await readGamePage(s, { gameId }, viewing(publicViewer(leagueId)));
       return r.ok ? r.value.game.statKeys : undefined;
     };
-    expect(await keysWith(defaultSeasonRules(), [])).toEqual(['points', 'fg3', 'fg1', 'fouls']);
+    // Minutes first where the season's set keeps them (step 2.197); none in points only.
+    expect(await keysWith(defaultSeasonRules(), [])).toEqual([
+      'minutes',
+      'points',
+      'fg3',
+      'fg1',
+      'fouls',
+    ]);
     expect(await keysWith(full, [])).toContain('turnovers');
+    // Points only is a season of box scores or final scores (a live game records fouls).
+    const pointsOnly = {
+      ...defaultSeasonRules(),
+      recording: 'box-score' as const,
+      statistics: 'points-only' as const,
+    };
+    expect(await keysWith(pointsOnly, [])).toEqual(['points']);
+    expect(await keysWith({ ...pointsOnly, statistics: 'points-fouls' }, [])).toEqual([
+      'points',
+      'fouls',
+    ]);
     expect(await keysWith(null, ['points', 'rebounds'])).toEqual(['points', 'rebounds']);
   });
 
@@ -548,6 +566,32 @@ describe('readGamePage', () => {
     expect(r.value.scoreboard.home.score).toBe(2);
     expect(r.value.boxScores[0].totals['points']).toBe(2);
     expect(r.value.boxScores[1].totals['points']).toBe(3);
+  });
+
+  it("gives the foul limit the game was judged by: its engine's, else its season's, none when off (T-128, step 2.197)", async () => {
+    const limitWith = async (state: unknown, seasonRules: unknown) => {
+      const s = store({
+        state: async () => state,
+        seasonStatistics: async () => ({ statKeys: [], rules: seasonRules }),
+      });
+      const r = await readGamePage(s, { gameId }, viewing(publicViewer(leagueId)));
+      return r.ok ? r.value.game.playerFoulLimit : 'not read';
+    };
+    const six = {
+      ...defaultSeasonRules(),
+      fouls: { ...defaultSeasonRules().fouls, playerFoulLimit: 6 },
+    };
+    const off = { ...six, fouls: { ...six.fouls, playerFoulLimit: null } };
+    // The engine's own rules win (S-1): the season may have changed since.
+    expect(
+      await limitWith({ status: 'final', rules: { periods: 2, playerFoulLimit: 4 } }, six),
+    ).toBe(4);
+    // The engine leaves the limit out when it is off (T-265).
+    expect(await limitWith({ status: 'final', rules: { periods: 2 } }, six)).toBeNull();
+    // A game with no engine state (a box score typed in): the season's.
+    expect(await limitWith(undefined, six)).toBe(6);
+    expect(await limitWith(undefined, off)).toBeNull();
+    expect(await limitWith(undefined, null)).toBe(5);
   });
 
   it('shows a game with no live state and no lines as a score only', async () => {

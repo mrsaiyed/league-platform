@@ -145,13 +145,17 @@ export function BoxScoreTable({
                 <tr key={p.id}>
                   <td className="ui-num">{p.jersey ?? ''}</td>
                   <th scope="row" className="ui-team-cell">
-                    <span dir="auto">{p.name}</span>
-                    {p.mark === undefined ? null : (
-                      <span className="ui-mark" title={p.mark}>
-                        <span aria-hidden="true"> ●</span>
-                        <span className="ui-visually-hidden">{p.mark}</span>
-                      </span>
-                    )}
+                    {/* The mark inside the name's own box, so its dot stands right after the
+                        name and not after the room the name column keeps (step 2.197). */}
+                    <span dir="auto">
+                      {p.name}
+                      {p.mark === undefined ? null : (
+                        <span className="ui-mark" title={p.mark}>
+                          <span aria-hidden="true"> ●</span>
+                          <span className="ui-visually-hidden">{p.mark}</span>
+                        </span>
+                      )}
+                    </span>
                   </th>
                   {p.note === undefined ? (
                     columns.map((c) => (

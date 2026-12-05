@@ -91,9 +91,10 @@ describe("a finished game's box score with minutes and 2-pointers (step 2.273, S
     const named = ['minutes', 'points', 'fg3', 'fg2', 'fg1', 'fouls'];
     const table = tableOf(buildBoxScores(page(named)));
     expect(table.columns.map((c) => c.label)).toEqual(['MIN', 'PTS', '3PM', '2PM', 'FTM', 'PF']);
-    expect(table.players?.[0]?.cells['minutes']).toBe(25);
+    // Minutes and seconds, as saved (step 2.197).
+    expect(table.players?.[0]?.cells['minutes']).toBe('25:00');
     expect(table.players?.[0]?.cells['fg2']).toBe(4);
-    expect(table.totals['minutes']).toBe(25);
+    expect(table.totals['minutes']).toBe('25:00');
   });
 
   it('leaves both out when the season does not keep them, whatever the game recorded (M1)', () => {

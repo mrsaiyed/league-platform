@@ -17,12 +17,18 @@ export function fixedCellOf(row: Element | null): Element | null {
 }
 
 /** Marks with `data-cut` each cell that crosses its box's end edge, or its start edge: the
- *  box's own, or the name column's that stays over it. */
+ *  box's own, or the name column's that stays over it. A cell across several columns holds
+ *  words, never one number to misread ("Did not play" across a box score's numbers), and is
+ *  always wider than a phone's box, so it is never hidden (step 2.197). */
 export function markCutCells(wrap: Element): void {
   const box = wrap.getBoundingClientRect();
   for (const cell of wrap.querySelectorAll('td, th')) {
     const fixed = fixedCellOf(cell.parentElement);
     if (cell === fixed) continue;
+    if (Number(cell.getAttribute('colspan') ?? '1') > 1) {
+      cell.removeAttribute('data-cut');
+      continue;
+    }
     // A cell before the fixed one (the Place) scrolls out under the box's own edge; one
     // after it, under the fixed cell's far edge once that stays put.
     const after =
@@ -39,11 +45,32 @@ export function markCutCells(wrap: Element): void {
   }
 }
 
+/** Scrolls `wrap` so the cell holding `target` (a sort button the keyboard reached) stands
+ *  clear of the name column that stays put over the box's start. The box's own scroll
+ *  padding keeps half of it clear, but the name column can take more than half of a phone's
+ *  box (two fifths and what is left after the whole columns, `.ui-stats`). */
+export function scrollClearOfFixed(wrap: Element, target: Element): void {
+  const cell = target.closest('td, th');
+  const fixed = fixedCellOf(cell?.parentElement ?? null);
+  if (cell === null || fixed === null || cell === fixed || fixed.contains(target)) return;
+  if ((fixed.compareDocumentPosition(cell) & Node.DOCUMENT_POSITION_FOLLOWING) === 0) return;
+  const rtl = getComputedStyle(wrap).direction === 'rtl';
+  const name = fixed.getBoundingClientRect();
+  const r = cell.getBoundingClientRect();
+  const covered = rtl ? r.right - name.left : name.right - r.left;
+  if (covered > 0.5) wrap.scrollLeft += rtl ? covered : -covered;
+}
+
 export function TableEdge() {
   useEffect(() => {
     const markAll = () => document.querySelectorAll(wraps).forEach(markCutCells);
     const onScroll = (e: Event) => {
       if (e.target instanceof Element && e.target.matches(wraps)) markCutCells(e.target);
+    };
+    const onFocus = (e: FocusEvent) => {
+      if (!(e.target instanceof Element)) return;
+      const wrap = e.target.closest(wraps);
+      if (wrap !== null) scrollClearOfFixed(wrap, e.target);
     };
     const seen = new ResizeObserver(markAll);
     const watch = () => document.querySelectorAll(wraps).forEach((w) => seen.observe(w));
@@ -55,7 +82,9 @@ export function TableEdge() {
     markAll();
     added.observe(document.body, { childList: true, subtree: true });
     document.addEventListener('scroll', onScroll, { capture: true, passive: true });
+    document.addEventListener('focusin', onFocus);
     return () => {
+      document.removeEventListener('focusin', onFocus);
       seen.disconnect();
       added.disconnect();
       document.removeEventListener('scroll', onScroll, { capture: true });

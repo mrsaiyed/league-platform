@@ -369,6 +369,18 @@ export const tableCss = String.raw`
       min(calc(var(--name-room, 0) * 1ch), calc(45cqi - var(--step-6)))
   );
 }
+/* A player's dot (at the foul limit; on the floor) stands right after their name, and once
+   any of the box scores read together has one, every other name of them keeps the dot's
+   room: else a dot would widen only its own table's name column, and that table alone would
+   hide a column the other shows (step 2.197: the Hawks' table lost PF at 390 beside the
+   Lions'). */
+:has(> .ui-table-frame .ui-box-score .ui-mark)
+  > .ui-table-frame
+  .ui-box-score
+  .ui-team-cell
+  > [dir]:not(:has(> .ui-mark)) {
+  margin-inline-end: var(--step-4);
+}
 /* In a box as narrow as a phone's a box score's cells stand a step closer and the column of
    numbers worn is a step narrower, so one more statistic is in view in both tables. */
 @container (max-width: 30rem) {

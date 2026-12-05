@@ -16,7 +16,8 @@ import {
 import { isFinalScoreOnly } from '@srleagues/contracts';
 import { recordingOf } from '../game-fields.ts';
 import type { MarkResult } from '../corrected-mark.ts';
-import { statisticsKept } from '../statistics-kept.ts';
+import { rulesOfGame } from '../season-rules-of.ts';
+import { statisticsShown } from '../statistics-kept.ts';
 import { teamOwnCounts, unlinedCounts } from '../team-own-counts.ts';
 import type { PlayerKeyOf } from './read-game-snapshot.ts';
 import type {
@@ -166,9 +167,15 @@ export type GamePage = {
      * "Statistics kept" (P7 §1), in order: what the box score's columns may be. The
      * season's, as it is today, by the same function and from the same reads as the
      * statistics page (statisticsKept), so the two pages agree after a season's
-     * statistics change, for games decided before it too (step 2.196).
+     * statistics change, for games decided before it too (step 2.196). Minutes first
+     * where the season keeps them (statisticsShown, step 2.197).
      */
     readonly statKeys: readonly string[];
+    /**
+     * The personal foul limit this game is played under (T-128, step 2.197): the one its
+     * engine judged it by, else its season's. Null when off.
+     */
+    readonly playerFoulLimit: number | null;
   };
   readonly scoreboard: {
     readonly home: {
@@ -506,6 +513,14 @@ export async function readGamePage(
   const remaining = clockDoc === null ? null : count(clockDoc['remainingMs']);
   const anchor = clockDoc === null ? null : count(clockDoc['anchorAt']);
   const periodsRaw = isRecord(state) && isRecord(state['rules']) ? state['rules']['periods'] : null;
+  // The engine leaves the limit out of its rules when it is off (T-265).
+  const engineLimit = isRecord(state) && isRecord(state['rules']) ? state['rules'] : null;
+  const limitRaw =
+    engineLimit === null
+      ? rulesOfGame(null, season?.rules).fouls.playerFoulLimit
+      : engineLimit['playerFoulLimit'];
+  const playerFoulLimit =
+    typeof limitRaw === 'number' && Number.isInteger(limitRaw) && limitRaw > 0 ? limitRaw : null;
   return ok({
     game: {
       id: game.id,
@@ -521,7 +536,8 @@ export async function readGamePage(
       correctedOn: correctedOn ?? null,
       beingCorrected: stood ?? null,
       overtimePeriods: game.status === 'final' ? game.overtimePeriods : null,
-      statKeys: statisticsKept(season?.statKeys ?? [], season?.rules),
+      statKeys: statisticsShown(season?.statKeys ?? [], season?.rules),
+      playerFoulLimit,
     },
     scoreboard: {
       home: {

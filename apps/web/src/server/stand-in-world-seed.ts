@@ -1212,8 +1212,11 @@ function leagueOf(
     const { rules, ...rest } = spec.season;
     // The empty league's season keeps what a season made today keeps: no statistics of its
     // own, so its rules' set is shown (step 2.194: its pages showed rebounds, which no game
-    // there can record, and left 3-pointers and free throws out of its box scores).
-    const keeps = spec.season.id === standInSeasonIds.empty ? [] : [...statKeys];
+    // there can record, and left 3-pointers and free throws out of its box scores). The adult
+    // league's fall season does the same, so a made-up season shows the standard set with
+    // minutes on its game and statistics pages (step 2.197).
+    const ownSet: readonly string[] = [standInSeasonIds.empty, standInSeasonIds.adultFall];
+    const keeps = ownSet.includes(spec.season.id) ? [] : [...statKeys];
     s.seasons.push({ ...rest, rules, statKeys: keeps, version: 1 });
     spec.divisions.forEach((d, sort) =>
       s.divisions.push({

@@ -885,16 +885,32 @@ describe('a game page', () => {
       // The season's team totals count the same 2 (the made-up season's other games
       // recorded no turnovers).
       expect(await teamTurnoversOf(page.game.seasonId)).toMatchObject({ total: 2 });
-      // The page's own builder, in this season that keeps no turnovers (it names points,
-      // rebounds and fouls): no TO column, so every Total it shows is exactly its column
-      // added up and no sentence is wanted. The full-set case, where the sentence is
-      // required word for word, is box-score-totals.test.ts.
+      // The page's own builder, in this season that keeps no turnovers (it names no
+      // statistics, so its rules' standard set with minutes is shown, step 2.197): no TO
+      // column, so every Total it shows is exactly its column added up and no sentence is
+      // wanted. The full-set case, where the sentence is required word for word, is
+      // box-score-totals.test.ts.
+      const seconds = (cell: unknown) => {
+        const time = /^(\d+):(\d\d)$/.exec(String(cell));
+        return time === null ? 0 : Number(time[1]) * 60 + Number(time[2]);
+      };
+      const clock = (total: number) =>
+        `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
       for (const table of tables(buildBoxScores(page))) {
-        expect(table.columns.map((c) => c.key)).not.toContain('turnovers');
+        expect(table.columns.map((c) => c.key)).toEqual([
+          'minutes',
+          'points',
+          'fg3',
+          'fg1',
+          'fouls',
+        ]);
         expect(table.notes).toEqual([]);
         if (table.players === null) continue;
         for (const column of table.columns) {
-          const sum = table.players.reduce((n, p) => n + Number(p.cells[column.key] ?? 0), 0);
+          const sum =
+            column.key === 'minutes'
+              ? clock(table.players.reduce((n, p) => n + seconds(p.cells[column.key]), 0))
+              : table.players.reduce((n, p) => n + Number(p.cells[column.key] ?? 0), 0);
           expect(table.totals[column.key], `${table.teamName} ${column.key}`).toBe(sum);
         }
       }

@@ -1466,6 +1466,7 @@ async function scoreTrackedGames(origin) {
     score('home', hawks[1], 2),
     score('home', hawks[1], 1),
     ...clock(12, 8),
+    // No turnovers: the made-up seasons keep the standard set, which refuses them (S-93).
     score('away', away[2], 3),
     ...clock(9, 51),
     { type: 'timeout', side: 'home', seconds: 60 },
@@ -1489,7 +1490,15 @@ async function scoreTrackedGames(origin) {
   const live = await tablet(liveGame, 'local-scorekeeper-token');
   await live(...plays(bears));
   const done = await tablet(finalGame, 'local-owner-token');
-  await done(...plays(lions), ...clock(0, 4), score('home', hawks[2], 2), { type: 'end' });
+  // Four more fouls for the Hawks' 4 in the final game: five, the limit, marked (step 2.197).
+  const fouls = Array.from({ length: 4 }, () => ({
+    type: 'foul',
+    side: 'home',
+    playerId: hawks[3],
+  }));
+  await done(...plays(lions), ...fouls, ...clock(0, 4), score('home', hawks[2], 2), {
+    type: 'end',
+  });
 }
 
 /**
