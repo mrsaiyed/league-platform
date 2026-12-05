@@ -4,6 +4,8 @@ Moved out of `STATUS.md` on 2026-11-22 so that the status stays short (USAGE.md,
 
 ## Entries
 
+- 2026-12-05 09:19 UTC — part 2: a missing game, the tracker's 403 and words of ours with no route draw with scripts off (T-988; reviewed: a live game's refresh no longer reads the game twice, fixed); left: a missing team or player, a hidden season, a missing page, /admin/<no area>
+
 - 2026-12-05 08:21 UTC — an email address with a letter outside plain ASCII gets an account of its own and is never joined to another mailbox's (migration 0067, T-987; reviewed: erase_account compared with the wider lower(), fixed)
 
 - 2026-12-05 06:22 UTC — Step 2.251 landed (2026-12-05): a form's one-time saved/refused answer and a doubled post's kept answer live in the database (form_answers, migration 0066, fenced by league and holder, 1 and 10 minutes), so two copies of the app over one database answer alike (browser test two-copies-test). T-986.
