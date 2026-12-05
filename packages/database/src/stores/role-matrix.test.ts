@@ -109,6 +109,7 @@ import {
   getBoxScoreSheet,
   getFixtureImport,
   getPeopleImport,
+  listFixtureImports,
   getPerson,
   getBracket,
   getScheduleDraft,
@@ -3269,6 +3270,16 @@ const fixtureImportRows: readonly Row[] = [
     async (s, league) => ({ importId: await importIn(league, s, 'ready') }),
     (c, i) => getFixtureImport(c, i, importsDeps),
   ),
+  ...scheduleRows(
+    'imports.list_fixture_imports',
+    'list the past imports with their undo',
+    'schedule.import',
+    async (s, league) => {
+      await importIn(league, s, 'applied');
+      return { seasonId: s.seasonId };
+    },
+    (c, i) => listFixtureImports(c, i, importsDeps),
+  ),
 ];
 
 /** A people import (step 2.75) of the default program's season, its file's rows given; its id. */
@@ -4807,6 +4818,7 @@ const readCommands: ReadonlySet<string> = new Set([
   'games.list_scoring_offers',
   'imports.get_fixture_import',
   'imports.get_people_import',
+  'imports.list_fixture_imports',
   'leagues.get_season',
   'leagues.list_bin',
   'leagues.list_bin_part',

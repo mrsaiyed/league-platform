@@ -11,6 +11,7 @@ import {
   discardPeopleImport,
   getFixtureImport,
   getPeopleImport,
+  listFixtureImports,
   recordImportedScores,
   startFixtureImport,
   startPeopleImport,
@@ -24,6 +25,7 @@ import {
   findImport,
   insertImport,
   erasePeoplePreviews,
+  listPastFixtureImports,
   listSeasonNames,
   removeImportedPeople,
   updateImport,
@@ -39,6 +41,12 @@ registerIsolationCase({
   subject: findImport,
   name: "find the target's applied import",
   run: (scope, target) => findImport(scope, target.importId),
+});
+
+registerIsolationCase({
+  subject: listPastFixtureImports,
+  name: "list the target's season's past fixtures imports",
+  run: (scope, target) => listPastFixtureImports(scope, target.seasonId),
 });
 
 registerIsolationCase({
@@ -174,6 +182,11 @@ registerCommandCase(recordImportedScores, harnessTx, {
 registerCommandCase(getFixtureImport, harnessTx, {
   name: "read the target's ready import",
   input: (target) => ({ importId: target.readyImportId }),
+});
+
+registerCommandCase(listFixtureImports, harnessTx, {
+  name: "list the past imports of the target's season",
+  input: (target) => ({ seasonId: target.seasonId }),
 });
 
 registerCommandCase(discardFixtureImport, harnessTx, {

@@ -65,7 +65,11 @@ export type {
   NewOldSitePlays,
   OldSitePlaysStore,
   OldSitePlaysTx,
+  PastImportRecord,
 } from './ports.ts';
+export { pastImportLimit } from './ports.ts';
+export { listFixtureImports, type PastFixtureImport } from './list-fixture-imports.ts';
+export { fixtureUndoState, type FixtureUndoState } from './fixture-undo-state.ts';
 export {
   bringOldSitePlays,
   oldSitePlayPeople,

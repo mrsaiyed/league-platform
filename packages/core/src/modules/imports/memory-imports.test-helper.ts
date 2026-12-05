@@ -10,7 +10,7 @@ import type { ActivityEntry, Grant } from '../access/index.ts';
 import type { GameRecord } from '../games/index.ts';
 import type { DraftRecord } from '../scheduling/index.ts';
 import type { ScheduleState } from '../scheduling/index.ts';
-import type { ImportRecord, ImportScoresTx } from './ports.ts';
+import { pastImportLimit, type ImportRecord, type ImportScoresTx } from './ports.ts';
 import type { SeasonNames } from './read-fixtures.ts';
 
 export type MemoryImports = {
@@ -167,6 +167,16 @@ export function memoryImports(state: Partial<MemoryImports> = {}) {
           return { id, version: 1 };
         },
         find: async (id) => s.imports.find((x) => x.id === id),
+        listPastFixtureImports: async (season) =>
+          s.imports
+            .filter(
+              (x) =>
+                x.seasonId === season &&
+                x.kind === 'fixtures' &&
+                (x.status === 'applied' || x.status === 'undone'),
+            )
+            .sort((a, b) => (b.appliedAt ?? '').localeCompare(a.appliedAt ?? ''))
+            .slice(0, pastImportLimit),
         save: async (id, change, version) => {
           const at = s.imports.findIndex((x) => x.id === id);
           const found = s.imports[at];

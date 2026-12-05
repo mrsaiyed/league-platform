@@ -8,6 +8,7 @@ import {
   applyFixtureImport,
   getFixtureImport,
   getScheduleDraft,
+  listFixtureImports,
   maxDraftBytes,
   maxReportBytes,
   moveDraftGames,
@@ -419,4 +420,72 @@ describe('a fixtures file’s rounds (step 2.237)', () => {
       expect(row.bytes).toBeLessThan(maxDraftBytes * (count === 300 ? 0.35 : 0.65));
     });
   }
+});
+
+describe('an import that keeps its promises (step 2.166)', () => {
+  it('lists a past import with its undo, names a file added again before anything is added, and undoes from the list', async () => {
+    const w = await season();
+    const file = csvWithRounds(4, (n) => (n < 2 ? 'Week 1' : 'Week 2'));
+    const first = await uploaded(w, file);
+    expect(first.view.alreadyScheduled).toEqual([]);
+    await applyFixtureImport(w.as, { importId: first.importId, version: first.view.version }, deps);
+
+    const again = await uploaded(w, file);
+    expect(again.view.status).toBe('ready');
+    expect(again.view.alreadyScheduled).toEqual([2, 3, 4, 5]);
+    const draft = await getScheduleDraft(w.as, { seasonId: w.seasonId }, deps);
+    if (!draft.ok) throw new Error('no draft');
+    expect(draft.value.result.games).toHaveLength(4);
+
+    // Another league sees none of this season's imports.
+    const other = await season();
+    expect(await listFixtureImports(other.as, { seasonId: w.seasonId }, deps)).toEqual({
+      ok: true,
+      value: [],
+    });
+
+    const listed = await listFixtureImports(w.as, { seasonId: w.seasonId }, deps);
+    if (!listed.ok) throw new Error('list refused');
+    expect(listed.value).toEqual([
+      {
+        id: first.importId,
+        fileName: 'fixtures.csv',
+        appliedAt: expect.any(String),
+        undoneAt: null,
+        version: first.view.version + 1,
+        gamesAdded: 4,
+        undo: 'possible',
+      },
+    ]);
+    const [past] = listed.value;
+    if (past === undefined) throw new Error('not listed');
+    expect(
+      await undoFixtureImport(w.as, { importId: past.id, version: past.version }, deps),
+    ).toEqual({ ok: true, value: { gamesRemoved: 4 } });
+    expect(await listFixtureImports(w.as, { seasonId: w.seasonId }, deps)).toMatchObject({
+      ok: true,
+      value: [{ id: first.importId, undo: 'undone', undoneAt: expect.any(String) }],
+    });
+  });
+
+  it('says the undo no longer works once the draft it went into was changed', async () => {
+    const w = await season();
+    const { importId, view } = await uploaded(
+      w,
+      csvWithRounds(2, () => 'Week 1'),
+    );
+    await applyFixtureImport(w.as, { importId, version: view.version }, deps);
+    await pglite.query('update schedule_drafts set version = version + 1 where season_id = $1', [
+      w.seasonId,
+    ]);
+    expect(await listFixtureImports(w.as, { seasonId: w.seasonId }, deps)).toMatchObject({
+      ok: true,
+      value: [{ id: importId, undo: 'draft-edited' }],
+    });
+    await pglite.query('delete from schedule_drafts where season_id = $1', [w.seasonId]);
+    expect(await listFixtureImports(w.as, { seasonId: w.seasonId }, deps)).toMatchObject({
+      ok: true,
+      value: [{ id: importId, undo: 'draft-gone' }],
+    });
+  });
 });
