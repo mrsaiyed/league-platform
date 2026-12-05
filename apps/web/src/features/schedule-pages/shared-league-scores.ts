@@ -11,14 +11,14 @@
 // of each game its lists watch, as a game's page does (T-119), and stops when it opens.
 import { GameSnapshotReading, LeagueScoreMessage, type GameSnapshot } from '@srleagues/contracts';
 import {
-  serverSentEventsSubscriber,
-  supabaseRealtimeSubscriber,
-  webLiveAddress,
+  subscriberOnThisPage,
   type LiveConnection,
   type LiveSubscriber,
   type LiveSubscription,
 } from '../live-updates/index.ts';
-import { liveServiceOnPage, type LiveServiceOnPage } from './live-service-on-page.ts';
+
+// The choice of service is live-updates' own, shared with the game page (step 2.116).
+export { subscriberFor } from '../live-updates/index.ts';
 
 type Listener = (message: LeagueScoreMessage) => void;
 
@@ -32,13 +32,6 @@ export type OpenLeagueScores = (
   onConnection?: (state: LiveConnection) => void,
 ) => LiveSubscription;
 
-/** The subscriber a page uses: the real service where the page names one, else the local hub. */
-export function subscriberFor(service: LiveServiceOnPage | null): LiveSubscriber {
-  return service === null
-    ? serverSentEventsSubscriber({ address: webLiveAddress })
-    : supabaseRealtimeSubscriber({ url: service.url, publishableKey: service.publishableKey });
-}
-
 /** Opens through the subscriber chosen once, when the page first listens. */
 export function openThrough(choose: () => LiveSubscriber): OpenLeagueScores {
   let subscriber: LiveSubscriber | undefined;
@@ -51,9 +44,7 @@ export function openThrough(choose: () => LiveSubscriber): OpenLeagueScores {
   };
 }
 
-const openOnThisPage: OpenLeagueScores = openThrough(() =>
-  subscriberFor(typeof document === 'undefined' ? null : liveServiceOnPage(document)),
-);
+const openOnThisPage: OpenLeagueScores = openThrough(() => subscriberOnThisPage());
 
 /** A game's score as its snapshot says it, in the league channel's shape; null if unreadable. */
 export function scoreFromSnapshot(snapshot: GameSnapshot): LeagueScoreMessage | null {

@@ -4,6 +4,8 @@ Moved out of `STATUS.md` on 2026-11-22 so that the status stays short (USAGE.md,
 
 ## Entries
 
+- 2026-12-05 21:08 UTC — part 1: the game page on the real service's live channel when configured, stand-in locally, 5 s fallback (T-996); the game page shrank to 204.2 KB; the hosted check waits for a founder's session
+
 - 2026-12-05 20:11 UTC — stand-ins in a reopened tracked game numbered (Not listed 1, 2, ...); a corrected foul or turnover keeps the period of the play it corrects (T-993); half-typed player names forgotten at sign-out; an exit-test check now waits for the keyboard's scroll
 
 - 2026-12-05 20:00 UTC — part 1: listening rules (migration 0069, T-991) and the home and schedule pages on the real service with a 5 s fallback; reviewed: four Mediums fixed; GitHub fix round: may_listen on the reviewed definers; the hosted check waits for a founder's session
