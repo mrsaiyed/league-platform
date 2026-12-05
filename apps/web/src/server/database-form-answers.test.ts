@@ -169,6 +169,61 @@ describe('a doubled post on the database (step 2.251)', () => {
     ).toEqual({ said: 'ran again', at });
   });
 
+  it('gives a done save its answer when it cannot be kept, and lets a repeat run at once (review)', async () => {
+    const key = keyOf('d'.repeat(64));
+    const at = new Date(0);
+    const failing: FormAnswerStore = {
+      ...one,
+      finish: async () => {
+        throw new Error('the database went away');
+      },
+    };
+    expect(
+      await copy(failing, { count: 0 }).once(key, async () => ({ said: 'saved', at })),
+    ).toEqual({ said: 'saved', at });
+    const sleeps = { count: 0 };
+    expect(await copy(two, sleeps).once(key, async () => ({ said: 'ran again', at }))).toEqual({
+      said: 'ran again',
+      at,
+    });
+    expect(sleeps.count).toBe(0);
+  });
+
+  it('a claim taken over after its time keeps the newer answer, not the late one (review)', async () => {
+    const key = keyOf('e'.repeat(64));
+    const at = new Date(0);
+    const short = (store: FormAnswerStore, sleeps: { count: number }) =>
+      sharedSameRequests<{ readonly said: string; readonly at: Date }>(store, {
+        keepMs: 600_000,
+        claimMs: 1000,
+        waitMs: 20_000,
+        pollMs: 50,
+        sleep: (ms) => {
+          sleeps.count += 1;
+          return new Promise((done) => setTimeout(done, ms));
+        },
+      });
+    let finishFirst: () => void = () => {};
+    const first = short(one, { count: 0 }).once(key, async () => {
+      await new Promise<void>((done) => {
+        finishFirst = done;
+      });
+      return { said: 'late', at };
+    });
+    await new Promise((done) => setTimeout(done, 200));
+    const sleeps = { count: 0 };
+    // Waits on the first's claim, takes it over once it is past its time, and runs.
+    const second = await short(two, sleeps).once(key, async () => ({ said: 'newer', at }));
+    if (sleeps.count === 0) throw new Error('did not race: the second copy never waited');
+    expect(second).toEqual({ said: 'newer', at });
+    finishFirst();
+    expect(await first).toEqual({ said: 'late', at });
+    expect(await short(one, { count: 0 }).once(key, async () => ({ said: 'third', at }))).toEqual({
+      said: 'newer',
+      at,
+    });
+  });
+
   it('keeps each league to itself: the same digest in another league is its own', async () => {
     const digest = 'c'.repeat(64);
     const at = new Date(0);

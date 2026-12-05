@@ -176,7 +176,15 @@ export function sharedSameRequests<T>(
           await store.drop(leagueId, digest, found.claim);
           throw error;
         }
-        await store.finish(leagueId, digest, found.claim, answered, keepSeconds);
+        try {
+          await store.finish(leagueId, digest, found.claim, answered, keepSeconds);
+        } catch {
+          // The save is done: its answer is given even when it cannot be kept (the database
+          // went away, or the answer is past the table's size check). Its claim goes, so a
+          // repeat runs at once, refused by the command's own checks, instead of waiting
+          // for a claim that will never be answered; if that fails too, it ends at claimMs.
+          await store.drop(leagueId, digest, found.claim).catch(() => undefined);
+        }
         return answered;
       }
       if (found.kind === 'kept') {
