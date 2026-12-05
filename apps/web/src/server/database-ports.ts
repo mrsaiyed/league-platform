@@ -214,9 +214,11 @@ const unseenCharacter =
 /**
  * What an address may never hold to be linked or given an account (T-987): a space or
  * separator, a control character, or one that is not seen (format, private use, not
- * assigned), as before for plain ASCII; any other character is allowed (step 2.218).
+ * assigned) or one Unicode says may be shown as nothing at all (a combining grapheme
+ * joiner, a variation selector, a Hangul filler), as before for plain ASCII; any other
+ * character is allowed (step 2.218).
  */
-const unseen = /[\p{C}\p{Z}]/u;
+const unseen = /[\p{C}\p{Z}\p{Default_Ignorable_Code_Point}]/u;
 
 /** Lower-cases A to Z only, so no other character is folded into ASCII. */
 const asciiLowerCase = (text: string) =>

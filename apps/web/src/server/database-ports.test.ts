@@ -280,7 +280,9 @@ describe('databasePorts (record 055)', () => {
 
   it('still refuses an address with a space, a control or an unseen character (T-987)', async () => {
     const refused = fail({ code: 'account-problem', problem: 'address-refused' });
-    const characters = [0x20, 0x09, 0x7f, 0xa0, 0x200b, 0x202e, 0x2028, 0xe000];
+    const characters = [
+      0x20, 0x09, 0x7f, 0xa0, 0x200b, 0x202e, 0x2028, 0xe000, 0x034f, 0x3164, 0xfe0f, 0xffa0,
+    ];
     for (const code of characters) {
       const email = `odd${String.fromCharCode(code)}-${randomUUID()}@example.test`;
       const signInId = randomUUID();
