@@ -17,12 +17,18 @@ export function fixedCellOf(row: Element | null): Element | null {
 }
 
 /** Marks with `data-cut` each cell that crosses its box's end edge, or its start edge: the
- *  box's own, or the name column's that stays over it. */
+ *  box's own, or the name column's that stays over it. A cell across several columns holds
+ *  words, never one number to misread ("Did not play" across a box score's numbers), and is
+ *  always wider than a phone's box, so it is never hidden (step 2.197). */
 export function markCutCells(wrap: Element): void {
   const box = wrap.getBoundingClientRect();
   for (const cell of wrap.querySelectorAll('td, th')) {
     const fixed = fixedCellOf(cell.parentElement);
     if (cell === fixed) continue;
+    if (cell instanceof HTMLTableCellElement && cell.colSpan > 1) {
+      cell.removeAttribute('data-cut');
+      continue;
+    }
     // A cell before the fixed one (the Place) scrolls out under the box's own edge; one
     // after it, under the fixed cell's far edge once that stays put.
     const after =
