@@ -170,23 +170,47 @@ try {
         const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
         const plays = Number(await page.locator('[data-scoring]').getAttribute('data-plays'));
         await page.mouse.click(x, y);
-        await notice(page).waitFor({ timeout: tapLimit });
         // At once, a second tap where "+2" was, or, where that is not one of the notice's
         // answers, on "Stop the clock on fouls again" itself: neither answer may take it.
-        const under = await page.evaluate(
-          ([px, py]) => {
-            const answer = document.elementFromPoint(px, py)?.closest('[data-mercy-notice] button');
-            if (answer === null || answer === undefined) return null;
-            return answer.hasAttribute('data-mercy-back') ? 'back' : 'keep';
-          },
-          [x, y],
+        // Found in the page as the notice comes, in one step, so the tap lands well inside
+        // the answers' rest (350 ms) on a slow machine too: since step 2.197 the made-up
+        // season keeps no rebounds, the pad is laid out otherwise, and at 820 x 1180 the
+        // "+2" spot is not an answer, so the tap goes to "Stop the clock" by its own box.
+        const { under, tap } = await page.evaluate(
+          ([px, py, ms]) =>
+            new Promise((resolve, reject) => {
+              const until = performance.now() + ms;
+              const look = () => {
+                const shown = document.querySelector('[data-scoring] [data-mercy-notice]');
+                if (shown === null) {
+                  if (performance.now() > until) reject(new Error('no mercy notice'));
+                  else requestAnimationFrame(look);
+                  return;
+                }
+                const answer = document
+                  .elementFromPoint(px, py)
+                  ?.closest('[data-mercy-notice] button');
+                if (answer !== null && answer !== undefined) {
+                  resolve({
+                    under: answer.hasAttribute('data-mercy-back') ? 'back' : 'keep',
+                    tap: [px, py],
+                  });
+                  return;
+                }
+                const back = shown.querySelector('[data-mercy-back]')?.getBoundingClientRect();
+                if (back === undefined) {
+                  reject(new Error('no "Stop the clock"'));
+                  return;
+                }
+                resolve({
+                  under: null,
+                  tap: [back.x + back.width / 2, back.y + back.height / 2],
+                });
+              };
+              look();
+            }),
+          [x, y, tapLimit],
         );
-        let tap = [x, y];
-        if (under === null) {
-          const back = await notice(page).locator('[data-mercy-back]').boundingBox();
-          if (back === null) throw new Error(`no "Stop the clock" at ${named}`);
-          tap = [back.x + back.width / 2, back.y + back.height / 2];
-        }
         const hit = under ?? 'back, where "+2" was is not an answer';
         await page.mouse.click(tap[0], tap[1]);
         await page.waitForTimeout(500);
