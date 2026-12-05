@@ -109,15 +109,15 @@ with a note.
 | A white or pale team in a light design gets a gray bar; the game page's play rows share the fitted colors with no test of their own (2.272).                                      | team colors                | No step yet                        |
 | Inline styles stay allowed by the script policy, a meter refresh cannot be stopped by it, and there is no report address (2.235, T-984, T-985).                                   | script policy              | No step yet                        |
 | `/find` and a sitemap do not exist; when built they must leave out demo and test-copy leagues (2.60).                                                                             | platform pages             | No step yet (a later stage)        |
-| A player on two teams with different name settings could get a link to a page that refuses them (untested; no made-up league has the case) (2.131).                               | player pages               | No step yet                        |
+| A player on two teams with different name settings could get a link to a page that refuses them (untested; no made-up league has the case) (2.131).                               | player pages               | 2.329                              |
 
 ## 7. Children's names and privacy
 
 | Shortcut                                                                                                                                                                     | Where                | Ends it     |
 | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- | ----------- |
 | An adult league that already had a child and an old yes before step 2.243 keeps both; no one-off check (2.243). Worth one check of the test copy.                            | name policy          | No step yet |
-| A youth league whose rule hides surnames, and a kept page after the setting turns off, were not tried for the awards page (2.305).                                           | awards pages         | No step yet |
-| Old-site award notes are shown to every holder of "content.edit", though names now need "people.read" (T-921).                                                               | awards, transfer     | No step yet |
+| A youth league whose rule hides surnames, and a kept page after the setting turns off, were not tried for the awards page (2.305).                                           | awards pages         | 2.329       |
+| Old-site award notes are shown to every holder of "content.edit", though names now need "people.read" (T-921).                                                               | awards, transfer     | 2.329       |
 | A record entered just before an erasure commits can still record the address key (narrow, not tested) (2.137); erasing a person keeps `email_deliveries.address_key` (2.63). | erasure, kept emails | No step yet |
 
 ## 8. Accounts, settings and sign-in
