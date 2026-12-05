@@ -124,7 +124,7 @@ The founder agreed on November 12 to engage a lawyer and an accountant, after ou
 
 The founder's direction (November 12): every league can have its own sponsors, some leagues will let their teams have sponsors too, our own brand is always present, and we take a cut.
 
-**B-13 (new, recommended; needs the founder's yes): showing sponsors is free, and our cut applies only to sponsor money that is paid through us.**
+**B-13 (decided for you): showing sponsors is free, and our cut applies only to sponsor money that is paid through us.**
 
 - We can only take a share of money that passes through us. Most small-league sponsorships are a handshake and a cheque. Charging for those cannot be enforced, and trying would push organizers to hide their sponsors or leave.
 - So sponsor **display** is part of the product at no extra charge: league sponsors in tiers, division sponsors, and team sponsors where the league allows them ([P5](P5-site-customization.md) section 4).
