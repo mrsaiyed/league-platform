@@ -417,3 +417,5 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 - 2.317: where an undated award-only week sorts on the schedule page is not checked; two non-current undated seasons still sort by name (2.316) — done in 2.322
 
 - 2.190: a team's page tab reads 'Team · League', not the team's own name (needs generateMetadata on the team page); the right-to-left box score and the pencil were not pictured
+
+- 2.88: other browser tests still use only the hand-written accessibility checks; moderate and minor axe findings not looked at
