@@ -223,7 +223,8 @@ export function ClockControls(props: {
       {/* The one way to both teams' timeouts carries how many each has left, home first as
           on the scoreboard ("Timeouts 2 · 1"): a coach asks, and on a phone a team's
           heading has no room to say it. A team with none is marked, in red; a screen
-          reader is told both in full. */}
+          reader is told both in full, after the words it shows ("Timeouts 2 1: ..."), so a
+          person who says what they see reaches it by voice (axe label-content-name-mismatch). */}
       <button
         type="button"
         className="court-timeouts-button"
@@ -231,6 +232,8 @@ export function ClockControls(props: {
         aria-expanded={props.timeoutsOpen}
         aria-controls={props.padId}
         aria-label={t('tracker.timeouts.buttonLabel', {
+          homeCount: view.teams.home.timeouts.left,
+          awayCount: view.teams.away.timeouts.left,
           home: view.teams.home.name,
           homeLeft: leftText(view.teams.home.timeouts.left, t),
           away: view.teams.away.name,
@@ -240,13 +243,21 @@ export function ClockControls(props: {
         onClick={on.timeouts}
       >
         <span className="court-timeouts-word">{t('tracker.timeouts.title')}</span>
+        {/* The spaces between the words and numbers draw nothing (a flex or grid box drops
+            them) but keep "Timeouts 2 1" three words, not "Timeouts21", for whatever reads
+            the words shown, as axe and voice control do. */}{' '}
         <span className="court-timeouts-left" aria-hidden="true">
           {sides.map((side, place) => {
             const left = view.teams[side].timeouts.left;
             return (
               <Fragment key={side}>
                 {/* The dot between the two numbers, drawn. */}
-                {place === 0 ? null : <span className="court-timeouts-dot" />}
+                {place === 0 ? null : (
+                  <>
+                    {' '}
+                    <span className="court-timeouts-dot" />{' '}
+                  </>
+                )}
                 <span
                   className="court-timeouts-count"
                   data-timeouts-left={side}

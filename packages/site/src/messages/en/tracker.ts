@@ -797,6 +797,7 @@ export const enTracker = {
   'tracker.tile.foulsCount_other': '{count} fouls',
   'tracker.tile.label': '{player}, {where}, {points}, {fouls}',
   'tracker.tile.labelOut': '{label}, fouled out',
+  'tracker.tile.more': ', {label}',
   'tracker.tile.noNumber': '–',
   'tracker.tile.out': 'Out',
   'tracker.tile.points': '{count} pts',
@@ -810,13 +811,14 @@ export const enTracker = {
   'tracker.timeouts.ask.yes': 'Record it anyway',
   // The button's name for a screen reader: "Timeouts: Hawks 2 left, Bears none left".
   // On the screen it reads "Timeouts 2 · 1", home first as on the scoreboard.
-  'tracker.timeouts.buttonLabel': 'Timeouts: {home} {homeLeft}, {away} {awayLeft}',
+  'tracker.timeouts.buttonLabel':
+    'Timeouts {homeCount} {awayCount}: {home} {homeLeft}, {away} {awayLeft}',
   'tracker.timeouts.call.full': 'Full timeout for {team}, {left}',
   'tracker.timeouts.call.short': '30-second timeout for {team}, {left}',
   'tracker.timeouts.chip': 'Timeouts {count}',
-  'tracker.timeouts.chipLabel_one': '{team}: {count} timeout left',
-  'tracker.timeouts.chipLabel_other': '{team}: {count} timeouts left',
-  'tracker.timeouts.chipNone': '{team}: no timeouts left',
+  'tracker.timeouts.chipLabel_one': 'Timeouts {count}: {team} has {count} left',
+  'tracker.timeouts.chipLabel_other': 'Timeouts {count}: {team} has {count} left',
+  'tracker.timeouts.chipNone': 'Timeouts 0: {team} has none left',
   'tracker.timeouts.earlier_one': 'and {count} earlier',
   'tracker.timeouts.earlier_other': 'and {count} earlier',
   'tracker.timeouts.full': 'Full',
@@ -874,7 +876,7 @@ export const enTracker = {
   'tracker.undo.doneStoppedShort': '{play} undone · clock stopped',
   'tracker.undo.doneSub': 'Undone: {out} is back on the court and {in} is on the bench.',
   'tracker.undo.doneSubShort': '{out} back on · {in} off',
-  'tracker.undo.label': 'Undo {play}',
+  'tracker.undo.more': ', {play}',
   'tracker.undo.nothing': 'Undo: nothing to take back',
   'tracker.unknownGame': 'We could not find that game.',
   // The upload page of a copy of a game (step 2.70): any phone or computer, signed in.

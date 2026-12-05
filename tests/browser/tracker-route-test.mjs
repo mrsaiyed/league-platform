@@ -278,7 +278,7 @@ if (browser) {
           }),
           // Named with how many each team has left: two full a half in this league.
           'the way to both teams’ timeouts': page.getByRole('button', {
-            name: 'Timeouts: Hawks 2 left, Bears 2 left',
+            name: 'Timeouts 2 2: Hawks 2 left, Bears 2 left',
             exact: true,
           }),
         };

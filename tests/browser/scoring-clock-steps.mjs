@@ -582,7 +582,8 @@ export async function clockSteps(kit) {
       const fouled = c.root.locator(
         `[data-teams] [data-player="${await notOut.getAttribute('data-player')}"]`,
       );
-      const fouledName = (await fouled.getAttribute('aria-label')).split(',')[0];
+      // Its name is the words it shows, then the player in full after a comma (step 2.81).
+      const fouledName = ((await fouled.locator('.court-sr').textContent()) ?? '').split(', ')[1];
       await foul(c, 'home', fouled);
       await c.root.locator('[data-clock-toggle][data-state="start"]').waitFor();
       await said(c, `Foul on ${fouledName}. Clock stopped.`);
@@ -1521,14 +1522,17 @@ export async function clockSteps(kit) {
         note(
           'on a tablet each team’s heading says how many it has left, named in full for a screen reader',
           (await chip('home').innerText()).trim() === 'Timeouts 2' &&
-            (await page.getByRole('button', { name: 'Hawks: 2 timeouts left' }).isVisible()),
+            (await page.getByRole('button', { name: 'Timeouts 2: Hawks has 2 left' }).isVisible()),
           await chip('home').innerText(),
         );
         note(
           'the Timeouts button says how many each team has left, home first, and is named in full for a screen reader',
           /^Timeouts\s*2\s*2$/.test((await c.timeoutsButton.innerText()).trim()) &&
             (await page
-              .getByRole('button', { name: 'Timeouts: Hawks 2 left, Bears 2 left', exact: true })
+              .getByRole('button', {
+                name: 'Timeouts 2 2: Hawks 2 left, Bears 2 left',
+                exact: true,
+              })
               .isVisible()) &&
             (await c.timeoutsButton.locator('[data-none]').count()) === 0,
           await c.timeoutsButton.innerText(),
@@ -1576,7 +1580,9 @@ export async function clockSteps(kit) {
           'with none left the heading says so',
           (await chip('home').innerText()).trim() === 'Timeouts 0' &&
             (await chip('home').getAttribute('data-none')) !== null &&
-            (await page.getByRole('button', { name: 'Hawks: no timeouts left' }).isVisible()),
+            (await page
+              .getByRole('button', { name: 'Timeouts 0: Hawks has none left' })
+              .isVisible()),
         );
         await c.timeoutsButton.click();
         await c.timeoutsPad.waitFor();
@@ -1940,7 +1946,7 @@ export async function clockSteps(kit) {
               .isVisible()) &&
             (await page
               .getByRole('button', {
-                name: 'Timeouts: Hawks none left, Bears none left',
+                name: 'Timeouts 0 0: Hawks none left, Bears none left',
                 exact: true,
               })
               .isVisible()) &&
