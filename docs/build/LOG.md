@@ -4,6 +4,8 @@ Moved out of `STATUS.md` on 2026-11-22 so that the status stays short (USAGE.md,
 
 ## Entries
 
+- 2026-12-05 05:43 UTC — Step 2.235 landed (2026-12-05): every page's policy now limits form posts to our own address (plus the sign-in service and Google's sign-in page only where Google is set up), and everything else (styles, pictures, fetches) to our own address; proved in a browser with six pieces of markup on the sign-in page; T-983-T-985.
+
 - 2026-12-05 04:58 UTC — Step 2.217 part 1 landed (2026-12-05): refusals and the gate's Page not found drawn by the server with scripts off (record 108).
 
 - 2026-12-05 04:32 UTC — Step 2.89 landed (2026-12-05): a browser test enters a final score and a forfeit in Games and sees exactly the teams that played move in the standings. The rest was already done by later steps (database games port 2.93, the standings handler, the league's time zone 2.33/2.103, page-step rows).
