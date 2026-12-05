@@ -42,7 +42,7 @@ import {
   type LeagueWant,
   type ResolvedLeagueRequest,
 } from './league-gate.ts';
-import { gameOfPath, refusalOfResolved, type Refusal } from './refusal-status.ts';
+import { publicPageOf, refusalOfResolved, type Refusal } from './refusal-status.ts';
 import { pathHeader, refusalHeader } from './request-facts-header.ts';
 import { thisRequestFacts } from './this-request.ts';
 
@@ -264,11 +264,13 @@ export async function leagueViewAndRefusal(
   if (!addressMatchesRoute(path, routeLeague)) return { view: null, refusal: null };
   const outcome = leaguePageOutcome(resolved, page === 'admin' ? { page, area } : { page });
   const set = (await headers()).get(refusalHeader);
-  // A page's own "not found" the proxy found (a missing game, part 2, T-988): the gate shows
-  // the league, and only the proxy's own read knows; its header alone draws the screen.
+  // A page's own "not found" the proxy found (a missing game, part 2, T-988; a missing team
+  // or player, a season not shown, an address that is no page, part 3, T-992): the gate
+  // shows the league (to the admin layout: its admin), and only the proxy's own reads know;
+  // its header alone draws the screen.
   const refusal =
     refusalOfResolved(path, resolved) ??
-    (outcome.kind === 'show' && page === 'site' && gameOfPath(path) !== null ? 404 : null);
+    (outcome.kind === 'show' && publicPageOf(path) !== null ? 404 : null);
   return {
     view: outcome.kind === 'show' ? outcome.view : null,
     refusal: refusal !== null && set === String(refusal) ? refusal : null,

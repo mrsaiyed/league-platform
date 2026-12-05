@@ -80,6 +80,7 @@ export {
   type PlayerTotals,
   type ReadPlayerPageError,
 } from './queries/read-player-page.ts';
+export { readPlayerShown } from './queries/read-player-shown.ts';
 export {
   readStatLeaders,
   statLeadersInput,
