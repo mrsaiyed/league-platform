@@ -33,6 +33,11 @@ export function DocumentShown() {
   return null;
 }
 
+/** Whether this document's first page has come into view (refusal-after.tsx asks). */
+export function documentWasShown(): boolean {
+  return documentShown;
+}
+
 /** Whether a refusal coming into view now is a copy kept from an earlier load. */
 function keptFromEarlier(): boolean {
   if (!documentShown) return false;

@@ -1,6 +1,6 @@
 // The read after the page of who is signed in on this device (step 2.176, T-989), shared by
 // every slot of the page that shows it: the header's account button (account-slot.tsx) and
-// the refusal screen's line (signed-in-line.tsx). A file of its own, so the refusal screen
+// "You are signed out." (signed-out-notice.tsx). A file of its own, so the refusal screen
 // Next.js draws into every page does not bring the account button's code with it (the
 // public-page size budget, T-161).
 //
