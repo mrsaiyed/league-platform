@@ -4,9 +4,8 @@
 // live-service-mark.tsx). No mark, or one that does not read as an https address and a key:
 // the page listens to the app's own local hub, and asks for snapshots again every 5 seconds
 // while that is not open (T-119). The one choice for every page that listens.
-import type { LiveSubscriber } from './live-subscriber.ts';
+import type { LiveHandlers, LiveSubscriber, LiveSubscription } from './live-subscriber.ts';
 import { serverSentEventsSubscriber, webLiveAddress } from './server-sent-events-subscriber.ts';
-import { supabaseRealtimeSubscriber } from './supabase-realtime-subscriber.ts';
 
 /** The mark's own id: one a page. */
 export const liveServiceMarkId = 'live-service';
@@ -51,7 +50,50 @@ export function subscriberFor(
 ): LiveSubscriber {
   return service === null
     ? serverSentEventsSubscriber({ address })
-    : supabaseRealtimeSubscriber({ url: service.url, publishableKey: service.publishableKey });
+    : laterSubscriber(() =>
+        import('./supabase-realtime-subscriber.ts').then(({ supabaseRealtimeSubscriber }) =>
+          supabaseRealtimeSubscriber({ url: service.url, publishableKey: service.publishableKey }),
+        ),
+      );
+}
+
+/**
+ * A subscriber whose code is fetched when it is first used (step 2.116, T-996): the real
+ * service's code reaches only a page that carries its mark, so no page grows by it. Until it
+ * arrives the channel is "connecting"; if it cannot be had, "unavailable", and the page asks
+ * for snapshots as it does whenever the connection is not open (T-119).
+ */
+export function laterSubscriber(load: () => Promise<LiveSubscriber>): LiveSubscriber {
+  let loading: Promise<LiveSubscriber> | undefined;
+  const through = <M>(
+    handlers: LiveHandlers<M>,
+    start: (subscriber: LiveSubscriber) => LiveSubscription,
+  ): LiveSubscription => {
+    let closed = false;
+    let inner: LiveSubscription | undefined;
+    loading ??= load();
+    loading.then(
+      (subscriber) => {
+        if (!closed) inner = start(subscriber);
+      },
+      () => {
+        loading = undefined;
+        if (!closed) handlers.onConnection?.('unavailable');
+      },
+    );
+    return {
+      close: () => {
+        closed = true;
+        inner?.close();
+      },
+    };
+  };
+  return {
+    subscribeGame: (leagueId, gameId, handlers) =>
+      through(handlers, (s) => s.subscribeGame(leagueId, gameId, handlers)),
+    subscribeLeagueScores: (leagueId, handlers) =>
+      through(handlers, (s) => s.subscribeLeagueScores(leagueId, handlers)),
+  };
 }
 
 /** The subscriber for this page as it is drawn on the device; the local hub off the device. */
