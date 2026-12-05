@@ -527,6 +527,35 @@ export function memoryLeagues(state: Partial<MemoryLeagues> = {}) {
           };
           return true;
         },
+        siteReleases: async () =>
+          [...s.siteReleases].reverse().map((r) => ({
+            number: r.number,
+            publishedAt: new Date(Date.UTC(2026, 0, r.number)),
+            publishedByAccountId: r.publishedByAccountId,
+            publishedByName: null,
+          })),
+        siteRelease: async (number) => {
+          const release = s.siteReleases.find((r) => r.number === number);
+          return release === undefined
+            ? undefined
+            : {
+                number,
+                startingDesign: release.startingDesign,
+                design: release.design,
+                pages: release.pages ?? { version: 1 },
+              };
+        },
+        saveSiteDraft: async (draft, version) => {
+          if (s.site === undefined || (s.site.version ?? 1) !== version) return false;
+          s.site = {
+            ...s.site,
+            startingDesign: draft.startingDesign,
+            designDraft: draft.design,
+            pagesDraft: draft.pages,
+            version: version + 1,
+          };
+          return true;
+        },
         publishSiteRelease: async (release) => {
           if (
             s.takenReleaseNumbers.includes(release.number) ||

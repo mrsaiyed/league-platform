@@ -124,6 +124,11 @@ export {
 } from './commands/publish-site-design.ts';
 export { publishSitePages, type PublishSitePagesError } from './commands/publish-site-pages.ts';
 export { readSiteDraft, type SiteDraftView } from './commands/read-site-draft.ts';
+export { listSiteReleases, type SiteHistoryView } from './commands/list-site-releases.ts';
+export {
+  restoreSiteReleaseToDraft,
+  type RestoreSiteReleaseError,
+} from './commands/restore-site-release-to-draft.ts';
 export { saveSitePages, type SaveSitePagesError } from './commands/save-site-pages.ts';
 export {
   saveSiteDesignDraft,

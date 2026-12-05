@@ -846,6 +846,19 @@ export const readFields: Readonly<Record<string, ReadFields>> = {
       'refused',
       'sinceRelease',
       'startingDesign',
+      // Whether the draft differs from what visitors see (step 2.324).
+      'unpublished',
+    ],
+  },
+  // Edit site's History (step 2.324): each release's number, when, the publisher's name where
+  // the league still names them, and whether it was the reader; never an account's id.
+  'leagues.list_site_releases': {
+    all: [
+      'live',
+      'releases[].byYou',
+      'releases[].number',
+      'releases[].publishedAt',
+      'releases[].publishedBy',
     ],
   },
   'leagues.read_league_settings': {

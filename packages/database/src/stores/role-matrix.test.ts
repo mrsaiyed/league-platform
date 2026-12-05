@@ -150,6 +150,8 @@ import {
   publishSiteDesign,
   publishSitePages,
   readSiteDraft,
+  listSiteReleases,
+  restoreSiteReleaseToDraft,
   saveSitePages,
   saveSiteDesignDraft,
   putBackDraftGame,
@@ -3673,6 +3675,28 @@ const rows: readonly Row[] = [
     },
     run: (c, i) => readSiteDraft(c, i, leaguesDeps),
   },
+  // Edit site's History (step 2.324, S-329): listing the published versions and restoring
+  // one to the draft are both `site.publish`, the permission that makes a draft live.
+  {
+    command: 'leagues.list_site_releases',
+    name: "list the site's published versions",
+    needs: 'site.publish',
+    prepare: async (league) => {
+      await withSite(league);
+      return { input: {} };
+    },
+    run: (c, i) => listSiteReleases(c, i, leaguesDeps),
+  },
+  {
+    command: 'leagues.restore_site_release_to_draft',
+    name: 'restore a published version of the site to its draft',
+    needs: 'site.publish',
+    prepare: async (league) => {
+      await withSite(league);
+      return { input: { number: 1, draftVersion: 1 } };
+    },
+    run: (c, i) => restoreSiteReleaseToDraft(c, i, leaguesDeps),
+  },
   // Seasons are checked at their program (P4 §4): the default program's rows refuse
   // the admin of another program; the program's rows let that program's admin in.
   {
@@ -4785,6 +4809,7 @@ const readCommands: ReadonlySet<string> = new Set([
   'leagues.list_bin',
   'leagues.list_bin_part',
   'leagues.list_divisions',
+  'leagues.list_site_releases',
   'leagues.read_league_settings',
   'leagues.read_setup',
   'leagues.read_site_draft',

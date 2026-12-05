@@ -389,6 +389,46 @@ export type LeaguesStore = {
     draft: { readonly startingDesign: StartingDesignKey; readonly design: DesignDocument },
     version: number,
   ) => Promise<boolean>;
+  /**
+   * The league's published releases for Edit site's History (step 2.324, T-972), newest
+   * first: number, when, and the publisher's name where the league still names them.
+   */
+  readonly siteReleases: () => Promise<readonly SiteReleaseEntry[]>;
+  /**
+   * One release by its number as the database holds it (unchecked: the caller checks it
+   * against the written schemas), or undefined when the league has none of that number.
+   */
+  readonly siteRelease: (number: number) => Promise<
+    | {
+        readonly number: number;
+        readonly startingDesign: string;
+        readonly design: unknown;
+        readonly pages: unknown;
+      }
+    | undefined
+  >;
+  /**
+   * Replaces the whole draft (design, its starting design and pages, already checked) in
+   * one write if the site is still at `version` (T-949, T-972); false when the league has
+   * no site or its site moved on since.
+   */
+  readonly saveSiteDraft: (
+    draft: {
+      readonly startingDesign: StartingDesignKey;
+      readonly design: DesignDocument;
+      readonly pages: PagesDocument;
+    },
+    version: number,
+  ) => Promise<boolean>;
+};
+
+/** One line of Edit site's History (step 2.324). */
+export type SiteReleaseEntry = {
+  readonly number: number;
+  readonly publishedAt: Date;
+  readonly publishedByAccountId: string;
+  /** Null when the publisher holds no role in the league now, or gave no name. */
+  readonly publishedByName: string | null;
 };
 
 /** A published version of a league's site: today its design only (T3 §10, record 073). */

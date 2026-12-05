@@ -34,6 +34,11 @@ export type SiteDraftView =
       /** The design the next Publish would publish, and the starting design it began from. */
       readonly design: DesignDocument;
       readonly startingDesign: StartingDesignKey;
+      /**
+       * True when the draft differs from what visitors see: its pages, its design or its
+       * starting design (the "unpublished changes" badge, P5 §5 item 7, step 2.324).
+       */
+      readonly unpublished: boolean;
     };
 
 export const readSiteDraft = defineCommand({
@@ -46,15 +51,24 @@ export const readSiteDraft = defineCommand({
     const stored = await tx.leagues.sitePagesDraft();
     if (latest === undefined || stored === undefined) return ok({ kind: 'no-site' });
     const parsed = parsePagesDocument(stored.pages);
-    const drafted = draftDesignOf(await tx.leagues.siteDesignDraft()) ?? publishedDesignOf(latest);
+    const published = publishedDesignOf(latest);
+    const drafted = draftDesignOf(await tx.leagues.siteDesignDraft()) ?? published;
+    const pages: PagesDocument = parsed.ok ? parsed.pages : { version: 1 };
+    const live = parsePagesDocument(await tx.leagues.latestSitePages());
+    // Both sides checked the same way, so a document is compared as it would be drawn.
+    const unpublished =
+      sameShape(pages, live.ok ? live.pages : { version: 1 }) === false ||
+      sameShape(drafted.design, published.design) === false ||
+      drafted.startingDesign !== published.startingDesign;
     return ok({
       kind: 'draft',
-      pages: parsed.ok ? parsed.pages : { version: 1 },
+      pages,
       refused: !parsed.ok,
       sinceRelease: latest.number,
       draftVersion: stored.version,
       design: drafted.design,
       startingDesign: drafted.startingDesign,
+      unpublished,
     });
   },
 });
@@ -74,4 +88,24 @@ function publishedDesignOf(latest: { readonly startingDesign: string; readonly d
     design: design.success ? design.data : startingDesignOf(startingDesign),
     startingDesign,
   };
+}
+
+/** Whether two plain documents hold the same values, whatever order their keys were written in. */
+function sameShape(a: unknown, b: unknown): boolean {
+  if (Array.isArray(a) || Array.isArray(b)) {
+    return (
+      Array.isArray(a) &&
+      Array.isArray(b) &&
+      a.length === b.length &&
+      a.every((item, at) => sameShape(item, b[at]))
+    );
+  }
+  if (typeof a === 'object' && a !== null && typeof b === 'object' && b !== null) {
+    const left = Object.entries(a).filter(([, value]) => value !== undefined);
+    const right = new Map(Object.entries(b).filter(([, value]) => value !== undefined));
+    return (
+      left.length === right.size && left.every(([key, value]) => sameShape(value, right.get(key)))
+    );
+  }
+  return a === b;
 }
