@@ -302,6 +302,9 @@ if (browser) {
         );
         // Two taps: the menu, then "My games to score".
         await openMenu(page);
+        // Step 2.176: the person's entries come with the read after the page.
+        const who = page.getByText('Signed in as scorekeeper@example.test').first();
+        await who.waitFor({ state: 'attached', timeout: 10_000 });
         note(
           'the menu says who is signed in',
           (await page.getByText('Signed in as scorekeeper@example.test').count()) >= 1,
@@ -597,9 +600,33 @@ if (browser) {
           );
         }
       }
+      // Step 2.176: the page names nobody; its script asks a private read who is signed in.
+      const signedInHtml = await signedIn.text();
       note(
-        'the signed-in page does hold the account button',
-        (await signedIn.text()).includes('Signed in as owner@example.test'),
+        'the signed-in page holds no trace of the person: the account button comes after it',
+        !signedInHtml.includes('owner@example.test') && !signedInHtml.includes('Signed in as'),
+      );
+      const menuAddress = signedInHtml.match(
+        /\/api\/v1\/leagues\/[0-9a-f-]{36}\/account-menu\?from=[^"\\]+/,
+      )?.[0];
+      const menuRead =
+        menuAddress === undefined
+          ? null
+          : await owner.context.request.get(`${origin}${menuAddress}`);
+      note(
+        'the read after the page says who is signed in, privately',
+        menuRead !== null &&
+          (await menuRead.text()).includes('Signed in as owner@example.test') &&
+          menuRead.headers()['cache-control'] === 'private, no-store',
+        menuAddress ?? 'no account-menu address in the page',
+      );
+      await owner.page.goto(`${origin}/north-valley`);
+      await openMenu(owner.page);
+      note(
+        'the menu still opens with the person a moment after the page',
+        (await owner.page.getByText('Signed in as owner@example.test').first().textContent({
+          timeout: 10_000,
+        })) !== null,
       );
       for (const path of ['/north-valley', '/north-valley/schedule', '/']) {
         const html = await (await visitor.context.request.get(`${origin}${path}`)).text();
@@ -607,8 +634,8 @@ if (browser) {
           'owner@example.test',
           'Signed in as',
           'site-account',
-          'My games to score',
-          'Your account menu',
+          // Step 2.176: the menu's words ride with every page, the same for everyone; only
+          // the read after the page says who is signed in.
         ].filter((trace) => html.includes(trace));
         note(
           `a visitor's ${path} holds no trace of anyone signed in`,
@@ -619,6 +646,46 @@ if (browser) {
     } finally {
       await owner.context.close();
       await visitor.context.close();
+    }
+  });
+
+  // Review of step 2.176: signing out again from a page that already says "You are signed
+  // out." comes back to the very same address, so the header is not drawn anew by the
+  // browser; the button of the person who left must still go.
+  await step('signing out to the same address takes the account button off', async () => {
+    const { context, page } = await fresh({ viewport: { width: 1280, height: 900 } });
+    try {
+      const again = '/north-valley?notice=signedOut';
+      await page.goto(`${origin}/signin?next=${encodeURIComponent(again)}`);
+      await signIn(page, people.owner);
+      const button = page.locator('.site-header .site-account');
+      await button.first().waitFor({ state: 'attached', timeout: 10_000 });
+      note(
+        'signed in, back on the page that says "signed out"',
+        page.url() === `${origin}${again}`,
+      );
+      await page.locator('.site-account > summary').click();
+      await Promise.all([
+        page.waitForResponse((r) => r.request().method() === 'POST', { timeout: 15_000 }),
+        page.locator('.site-header .site-account-sign-out').filter({ visible: true }).click(),
+      ]);
+      const gone = await button
+        .first()
+        .waitFor({ state: 'detached', timeout: 10_000 })
+        .then(
+          () => true,
+          () => false,
+        );
+      note(
+        'after signing out to the same address, no button of the person who left',
+        gone &&
+          page.url() === `${origin}${again}` &&
+          !(await context.cookies()).find((c) => c.name === 'srl_session')?.value &&
+          (await link(page, 'Sign in or create an account').count()) >= 1,
+        page.url(),
+      );
+    } finally {
+      await context.close();
     }
   });
 
@@ -824,13 +891,22 @@ if (browser) {
         }
         await signIn(page, people.owner);
       }
-      // With scripts off, on a phone: the menu opens and "Admin" leads to the admin.
+      // Step 2.176: with scripts off, on a phone, the page is everyone's: the menu holds the
+      // plain sign-in link and nobody's address, and the account page says who is signed in.
+      await off.page.goto(`${origin}/north-valley`);
       await openMenu(off.page);
-      await Promise.all([
-        off.page.waitForURL((url) => url.pathname === '/north-valley/admin'),
-        link(off.page, 'Admin').click(),
-      ]);
-      note('with scripts off the account entries open and lead on', true);
+      const offHtml = await off.page.content();
+      note(
+        'with scripts off the account button is the plain sign-in link',
+        (await link(off.page, 'Sign in or create an account').count()) === 1 &&
+          !offHtml.includes('owner@example.test') &&
+          (await off.page.locator('.site-account').count()) === 0,
+      );
+      await off.page.goto(`${origin}/account`);
+      note(
+        'with scripts off the account page shows who is signed in',
+        (await off.page.content()).includes('Signed in as owner@example.test'),
+      );
       // By keyboard, on a laptop: the account button opens with Enter, and Tab goes into it.
       const button = wide.page.locator('.site-account > summary');
       await button.focus();

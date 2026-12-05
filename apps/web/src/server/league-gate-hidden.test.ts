@@ -164,6 +164,7 @@ const endpoints: readonly (readonly string[])[] = [
   ['scoring'],
   ['staff-numbers'],
   ['my-team'],
+  ['account-menu'],
   ...[
     'commands',
     'not-started',

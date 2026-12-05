@@ -274,3 +274,12 @@ export async function leagueViewAndRefusal(
     refusal: refusal !== null && set === String(refusal) ? refusal : null,
   };
 }
+
+/**
+ * Whether the proxy answered this request 403 (record 108): the refusal screen is then the
+ * whole answer, never kept, and may name the person; inside any other page it names no one
+ * (step 2.176). Only the proxy writes the header; it deletes any the browser sent.
+ */
+export async function proxyAnswered403(): Promise<boolean> {
+  return (await headers()).get(refusalHeader) === '403';
+}

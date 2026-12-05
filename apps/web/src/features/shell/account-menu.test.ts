@@ -14,7 +14,8 @@ import {
   signInHrefFrom,
   waitingQuestionWords,
 } from './account-menu.ts';
-import { SiteHeader } from './site-header.tsx';
+import { AccountPlace } from './account-slot.tsx';
+import { AccountButton, accountWords, shownAccountMenuOf } from './site-header.tsx';
 
 const league = { id: '01900000-0000-7000-8000-000000000001', slug: 'north-valley', status: 'live' };
 const signedIn = {
@@ -151,12 +152,8 @@ describe('signing out on the scoring page', () => {
   );
   it('is a link to the account page, as the tracker’s own way out is, with scripts off', () => {
     const html = renderToStaticMarkup(
-      createElement(SiteHeader, {
-        league,
-        name: 'North Valley League',
-        account: scorer,
-        signInHref: '/signin',
-      }),
+      // The tracker's own frame draws the button by the server (AccountButton).
+      createElement(AccountButton, { account: scorer! }),
     );
     expect(html).toContain(
       `<a class="site-account-sign-out" href="/account">${en['account.signOut']}</a>`,
@@ -178,18 +175,28 @@ describe('signing out on the scoring page', () => {
 describe('the account button in the header', () => {
   const owner = accountMenuOf(viewOf(everyArea, true), 'olive@example.test', '/north-valley');
   const signInHref = '/signin?next=%2Fnorth-valley';
-  const header = (account: typeof owner) =>
-    renderToStaticMarkup(
-      createElement(SiteHeader, { league, name: 'North Valley League', account, signInHref }),
-    );
+  // Step 2.176: the header holds a visitor's link for everyone, and each of its two places
+  // draws the person's menu once the read after the page answers (account-slot.tsx).
+  const header = (account: typeof owner) => {
+    const menu = account === null ? null : shownAccountMenuOf(account);
+    const place = (where: 'row' | 'panel') =>
+      renderToStaticMarkup(
+        createElement(AccountPlace, {
+          menu,
+          place: where,
+          signInLink: createElement('a', { href: signInHref }, en['account.signInOrCreate']),
+          words: accountWords(),
+          waitingQuestion: waitingQuestionWords(),
+        }),
+      );
+    return { phone: place('panel'), wide: place('row') };
+  };
 
   it('shows a signed-in person who they are, and their four ways on, in both places', () => {
-    const html = header(owner);
-    const phone = html.slice(html.indexOf('class="site-menu-panel"'), html.indexOf('</details>'));
-    const wide = html.slice(
-      html.indexOf('class="site-account"'),
-      html.indexOf('class="site-tabs"'),
-    );
+    const { phone, wide } = header(owner);
+    const html = phone + wide;
+    expect(phone).toMatch(/^<div class="site-menu-account">/);
+    expect(wide).toMatch(/^<details class="site-account" data-account="">/);
     for (const part of [phone, wide]) {
       expect(part).toContain('Signed in as olive@example.test');
       expect(part).toContain(`href="/north-valley/admin">${en['account.menu.admin']}</a>`);
@@ -208,23 +215,18 @@ describe('the account button in the header', () => {
 
   it('leads a person with a team to it first, in both places', () => {
     const coach = accountMenuOf(viewOf([], false), 'cat@example.test', '/north-valley', 1);
-    const html = header(coach);
-    const phone = html.slice(html.indexOf('class="site-menu-panel"'), html.indexOf('</details>'));
-    const wide = html.slice(
-      html.indexOf('class="site-account"'),
-      html.indexOf('class="site-tabs"'),
-    );
+    const { phone, wide } = header(coach);
     for (const part of [phone, wide]) {
       const entries = part.slice(part.indexOf('<ul>', part.indexOf('Signed in as')));
       expect(entries).toMatch(
         new RegExp(`^<ul><li><a href="/north-valley/my">${en['account.menu.myTeam']}</a></li>`),
       );
     }
-    expect(header(owner)).not.toContain('/north-valley/my');
+    expect(Object.values(header(owner)).join('')).not.toContain('/north-valley/my');
   });
 
   it("holds nothing of a signed-in person in a visitor's header", () => {
-    const html = header(null);
+    const html = Object.values(header(null)).join('');
     expect(html).toContain(`href="${signInHref.replace(/&/g, '&amp;')}"`);
     for (const trace of [
       'olive@example.test',

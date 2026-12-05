@@ -25,6 +25,12 @@ export async function leagueEndpoint(
       readonly context: LeagueRequestContext;
       /** What the account holds in the league, read once by the gate; undefined for a visitor. */
       readonly holder: AccessHolder | undefined;
+      /**
+       * The address the sign-in service holds for the session, when the request was worked
+       * out as that person's (a session that no longer works is a visitor's: null). Only the
+       * account menu's read says it (account-menu-endpoint.ts, step 2.176).
+       */
+      readonly email: string | null;
       readonly ports: WebPorts;
     }
   | { readonly ok: false; readonly refusal: ApiRefusal }
@@ -40,9 +46,12 @@ export async function leagueEndpoint(
     },
     signedOut,
   );
-  return resolved.ok
-    ? { ok: true, context: resolved.context, holder: resolved.holder, ports }
-    : resolved;
+  if (!resolved.ok) return resolved;
+  const email =
+    resolved.context.account !== null && facts.session?.ok === true
+      ? facts.session.value.email
+      : null;
+  return { ok: true, context: resolved.context, holder: resolved.holder, email, ports };
 }
 
 /**

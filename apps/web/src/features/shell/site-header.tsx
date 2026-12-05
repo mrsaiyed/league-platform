@@ -5,8 +5,10 @@ import type { ReactNode } from 'react';
 import { t } from '../../server/messages.ts';
 import { signOutAction } from '../../server/sign-in/actions.ts';
 import { leagueHomeStayUrl } from '../team-pages/index.ts';
-import { SignOutForm, SignOutLink } from '../tracker/index.ts';
 import { waitingQuestionWords, type AccountMenu } from './account-menu.ts';
+import type { ShownAccountMenu } from './account-menu-reply.ts';
+import { AccountButtonView, MyTeamItem, type AccountWords } from './account-button-view.tsx';
+import { AccountSlot } from './account-slot.tsx';
 import { isOwnTextPage, menuPages, type MenuPage, type OwnTextPage } from './current-menu-page.ts';
 import type { HeaderSeason } from './header-season.ts';
 
@@ -71,79 +73,18 @@ function MenuLinks({
   );
 }
 
-/**
- * "My team" in the account menu (step 2.168), for someone with a team of the season; nothing
- * for anyone else.
- */
-export function MyTeamEntry({ entry }: { readonly entry: AccountMenu['myTeam'] }) {
-  if (entry === null) return null;
-  return (
-    <li>
-      <a href={entry.href}>{t(entry.several ? 'account.menu.myTeams' : 'account.menu.myTeam')}</a>
-    </li>
-  );
-}
-
-/**
- * What the account button holds for a signed-in person (U-8): who they are signed in as,
- * then their team (step 2.168), the admin, their games, their account, and signing out. Drawn twice, as the menu
- * and sign-in are: in the phone menu's panel and in the account button of the first row;
- * only one of the two is shown at any width. Signing out also clears the games the tracker
- * kept on this device (T-115), so a shared tablet can be signed out from any page. On the
- * scoring page it leaves the open game first, as the tracker's own way out does: it asks
- * when plays are waiting to be sent, releases the scoring session, and with scripts off is
- * a link to the account page (tracker-sign-out.ts).
- */
-function AccountEntries({
-  account,
-  myTeam,
-}: {
-  readonly account: AccountMenu;
-  readonly myTeam?: ReactNode;
-}) {
-  return (
-    <>
-      <p className="site-account-who">{t('account.signedInAs', { email: account.email })}</p>
-      <ul>
-        {myTeam ?? <MyTeamEntry entry={account.myTeam} />}
-        {account.adminHref === null ? null : (
-          <li>
-            <a href={account.adminHref}>{t('account.menu.admin')}</a>
-          </li>
-        )}
-        {account.gamesHref === null ? null : (
-          <li>
-            <a href={account.gamesHref}>{t('account.menu.myGames')}</a>
-          </li>
-        )}
-        <li>
-          <a href={account.accountHref}>{t('account.menu.account')}</a>
-        </li>
-      </ul>
-      {account.onScoringPage ? (
-        <SignOutLink
-          action={signOutAction}
-          waitingQuestion={waitingQuestionWords()}
-          fields={account.signOutFields}
-          href={account.accountHref}
-          className="site-account-sign-out"
-        >
-          {t('account.signOut')}
-        </SignOutLink>
-      ) : (
-        <SignOutForm
-          action={signOutAction}
-          waitingQuestion={waitingQuestionWords()}
-          accountId={account.accountId}
-        >
-          <SignOutFields fields={account.signOutFields} />
-          <button className="site-account-sign-out" type="submit">
-            {t('account.signOut')}
-          </button>
-        </SignOutForm>
-      )}
-    </>
-  );
+/** The account button's words, the same for everyone (account-button-view.tsx draws them). */
+export function accountWords(): AccountWords {
+  return {
+    menu: t('account.menu'),
+    myTeam: t('account.menu.myTeam'),
+    myTeams: t('account.menu.myTeams'),
+    admin: t('account.menu.admin'),
+    myGames: t('account.menu.myGames'),
+    account: t('account.menu.account'),
+    signOut: t('account.signOut'),
+    signOutAction,
+  };
 }
 
 /** What a sign-out form tells the server: where the person is (account-menu.ts). */
@@ -153,32 +94,41 @@ export function SignOutFields({ fields }: { readonly fields: Readonly<Record<str
   ));
 }
 
+/** The account menu as the account button draws it, its first line worded here. */
+export function shownAccountMenuOf(account: AccountMenu): ShownAccountMenu {
+  const { email, ...rest } = account;
+  return { ...rest, who: t('account.signedInAs', { email }) };
+}
+
 /**
- * The account button of a signed-in person: their initial, opening a small panel of their
- * account's entries. A plain disclosure, so it works with scripts switched off. In the
- * first row of a league's header, and in the scoring screen's own frame (step 2.35;
- * DESIGN.md section 7, line 11), which draws it in its own look.
+ * "My team" in the account menu (step 2.168), for someone with a team of the season; nothing
+ * for anyone else.
+ */
+export function MyTeamEntry({ entry }: { readonly entry: AccountMenu['myTeam'] }) {
+  return <MyTeamItem entry={entry} words={accountWords()} />;
+}
+
+/**
+ * The account button of a signed-in person, drawn by the server into a page that is the
+ * person's own and never kept: the scoring screen's own frame (step 2.35; DESIGN.md
+ * section 7, line 11) and the admin's. A league's public pages draw `AccountSlot` instead,
+ * which reads the same menu after the page (step 2.176).
  */
 export function AccountButton({
   account,
   myTeam,
 }: {
   readonly account: AccountMenu;
-  /** "My team" drawn in place of the account's own (SiteHeader's `myTeam`). */
+  /** "My team" drawn in place of the account's own. */
   readonly myTeam?: ReactNode;
 }) {
   return (
-    <details className="site-account" data-account="">
-      <summary>
-        <span className="site-account-initial" aria-hidden="true">
-          {account.initial}
-        </span>
-        <span className="ui-visually-hidden">{t('account.menu')}</span>
-      </summary>
-      <nav className="site-account-panel" aria-label={t('account.menu')}>
-        <AccountEntries account={account} myTeam={myTeam} />
-      </nav>
-    </details>
+    <AccountButtonView
+      menu={shownAccountMenuOf(account)}
+      words={accountWords()}
+      waitingQuestion={waitingQuestionWords()}
+      myTeam={myTeam}
+    />
   );
 }
 
@@ -199,11 +149,10 @@ export function AccountButton({
 export function SiteHeader({
   league,
   name,
-  account,
+  accountAddress,
   signInHref,
   current = null,
   season = null,
-  myTeam,
   crest = null,
   ownPages = [],
   statsKept = true,
@@ -213,8 +162,11 @@ export function SiteHeader({
   readonly name: string;
   /** The league's kept crest's address (step 2.274), drawn in place of its shield. */
   readonly crest?: string | null;
-  /** The signed-in person's account button (account-menu.ts), or null for a visitor. */
-  readonly account: AccountMenu | null;
+  /**
+   * Where the page's script asks for the account button of whoever is signed in on this
+   * device (account-menu-address.ts, step 2.176): the page itself holds a visitor's link.
+   */
+  readonly accountAddress: string;
   /** Where signing in leads: the sign-in screen, coming back to this page. */
   readonly signInHref: string;
   /** The page of the menu the visitor is on, if any. */
@@ -227,14 +179,11 @@ export function SiteHeader({
   readonly awardsShown?: boolean;
   /** The season picker, on a page that has one (header-season.ts). */
   readonly season?: HeaderSeason | null;
-  /**
-   * "My team" drawn in place of the account's own (`account.myTeam`): the layout gives it as
-   * a part that reads the person's teams itself, so the header is drawn without waiting for
-   * that read and the page under it is served the same to everyone (step 2.168).
-   */
-  readonly myTeam?: ReactNode;
 }) {
   const words = displayLabels(t);
+  const menuWords = accountWords();
+  const waiting = waitingQuestionWords();
+  const signInText = t('account.signInOrCreate');
   return (
     <header className="site-header">
       <div className="site-column site-header-top">
@@ -258,15 +207,17 @@ export function SiteHeader({
               statsKept={statsKept}
               awardsShown={awardsShown}
             />
-            {account === null ? (
-              <a className="site-menu-sign-in" href={signInHref}>
-                {t('account.signInOrCreate')}
-              </a>
-            ) : (
-              <div className="site-menu-account">
-                <AccountEntries account={account} myTeam={myTeam} />
-              </div>
-            )}
+            <AccountSlot
+              address={accountAddress}
+              place="panel"
+              words={menuWords}
+              waitingQuestion={waiting}
+              signInLink={
+                <a className="site-menu-sign-in" href={signInHref}>
+                  {signInText}
+                </a>
+              }
+            />
           </nav>
         </details>
         {season === null ? null : (
@@ -284,13 +235,17 @@ export function SiteHeader({
             </FilterToolbar>
           </div>
         )}
-        {account === null ? (
-          <a className="site-sign-in" href={signInHref}>
-            {t('account.signInOrCreate')}
-          </a>
-        ) : (
-          <AccountButton account={account} myTeam={myTeam} />
-        )}
+        <AccountSlot
+          address={accountAddress}
+          place="row"
+          words={menuWords}
+          waitingQuestion={waiting}
+          signInLink={
+            <a className="site-sign-in" href={signInHref}>
+              {signInText}
+            </a>
+          }
+        />
       </div>
       <nav className="site-tabs" aria-label={t('nav.menu')}>
         <div className="site-column">
