@@ -20,6 +20,7 @@ export async function GET(request: Request): Promise<Response> {
     // What the gate read already (league-api.ts), not read a second time.
     accessOf: async () => holder,
     publicStats: ports.publicStats,
+    publicSchedule: ports.publicSchedule,
     tracker: ports.tracker,
   };
   return respond(await staffNumbersRequest({ ok: true, context, ports: read }, question));

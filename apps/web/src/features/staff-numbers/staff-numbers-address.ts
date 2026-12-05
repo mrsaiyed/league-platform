@@ -21,7 +21,9 @@ export type StaffNumbersAsk =
       readonly team: string;
       readonly stage: SeasonStage;
     }
-  | { readonly page: 'game'; readonly game: string };
+  | { readonly page: 'game'; readonly game: string }
+  /** A player's page (step 2.176 part 3): its sealed address part and the games counted. */
+  | { readonly page: 'player'; readonly player: string; readonly stage: SeasonStage };
 
 export function staffNumbersAddress(league: { readonly id: string }, ask: StaffNumbersAsk): string {
   const query = new URLSearchParams(Object.entries(ask));

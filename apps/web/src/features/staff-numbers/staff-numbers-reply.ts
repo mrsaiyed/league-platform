@@ -26,10 +26,15 @@ export const staffNumbersReply = z.object({
         view: z.object({ kind: z.literal('numbers') }).loose(),
       }),
       z.object({ page: z.literal('game'), notice, view: z.object({}).loose() }),
+      z.object({
+        page: z.literal('player'),
+        notice,
+        view: z.object({ kind: z.literal('player') }).loose(),
+      }),
     ])
     .nullable(),
 });
-export type StaffNumbersPage = 'stats' | 'team' | 'game';
+export type StaffNumbersPage = 'stats' | 'team' | 'game' | 'player';
 export type StaffNotice = z.infer<typeof notice>;
 export type ParsedMore = NonNullable<z.infer<typeof staffNumbersReply>['more']>;
 

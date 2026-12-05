@@ -12,7 +12,10 @@
 import { z } from 'zod';
 
 /** Where a mark leads: an address on this site, never another's. */
-const ownAddress = z.string().refine((href) => href.startsWith('/') && !href.startsWith('//'));
+// This site's own address only: a browser reads `/\host` as `//host`, so no backslash.
+const ownAddress = z
+  .string()
+  .refine((href) => href.startsWith('/') && !href.startsWith('//') && !href.includes('\\'));
 
 /** The endpoint's answer. */
 export const myTeamReply = z.object({
@@ -20,6 +23,11 @@ export const myTeamReply = z.object({
   teams: z.array(z.string()),
   /** The one of them the league home opens on for them, if the league opens on a team. */
   startsOn: z.string().nullable(),
+  /**
+   * Where the league home sends this person or device (step 2.176 part 3): their team's
+   * page, or the one this device chose, where the league opens on a team; else null.
+   */
+  opensOn: ownAddress.nullable(),
   /** The teams a page marks "Your team": their own, or the one this device chose. */
   marked: z.array(
     z.object({

@@ -12,7 +12,7 @@ import { standInPublicStats } from '../../server/stand-in-public-stats.ts';
 import { standInPublicTeams } from '../../server/stand-in-public-teams.ts';
 import { testWorld } from '../../server/stand-in-world.test-helper.ts';
 import { myTeamStart } from './my-team-start.ts';
-import { myTeamsOf, myTeamWay } from './my-teams.ts';
+import { chosenTeamOf, myTeamsOf, myTeamWay } from './my-teams.ts';
 
 const adult = '01900000-0000-7000-8000-000000000001';
 const youth = '01900000-0000-7000-8000-000000000002';
@@ -76,6 +76,31 @@ describe('myTeamsOf on the stand-in', () => {
     expect(adultTeams.teams.map((t) => t.slug)).toEqual(['herons']);
     // The adult league opens on its home for everyone.
     expect(adultTeams.startsOn).toBeUndefined();
+  });
+
+  it('never gives, opens on or follows a device to a team in the bin (no page there)', async () => {
+    // The Rockets binned in the youth league, listed in the standings for their results.
+    const binned = {
+      ...ports,
+      publicStats: {
+        ...ports.publicStats,
+        readStoreOf: (leagueId: string) => {
+          const store = ports.publicStats.readStoreOf(leagueId);
+          return {
+            ...store,
+            teams: async (seasonId: string) =>
+              (await store.teams(seasonId)).map((team) =>
+                team.slug === 'rockets' ? { ...team, removed: true } : team,
+              ),
+          };
+        },
+      },
+    };
+    expect(await chosenTeamOf(ports, youth, 'rockets')).toMatchObject({ slug: 'rockets' });
+    expect(await chosenTeamOf(binned, youth, 'rockets')).toBeUndefined();
+    expect(
+      await myTeamsOf(binned, { leagueId: youth, accountId: coach, holder: noGrants }),
+    ).toEqual({ teams: [], startsOn: undefined });
   });
 
   it('gives a member of no team nothing', async () => {

@@ -117,9 +117,25 @@ export function TeamMark({ address, slug }: { readonly address: string; readonly
   );
 }
 
-/** On the league home, at the top of its column: "Your team" and the way to it, one tap. */
-export function YourTeamLine({ address }: { readonly address: string }) {
+/**
+ * On the league home, at the top of its column: "Your team" and the way to it, one tap.
+ * Where `follow` (the address did not ask to stay on the home, start=league) and the read
+ * names where the league opens for this person or device (U-5), it sends them there in
+ * place of the home, as the server's redirect did before step 2.176 part 3 (T-997), so the
+ * home page is the same for everyone. With scripts off the page's "My team" link is the way.
+ */
+export function YourTeamLine({
+  address,
+  follow = false,
+}: {
+  readonly address: string;
+  readonly follow?: boolean;
+}) {
   const reply = useMyTeam(address);
+  const opensOn = follow ? (reply?.opensOn ?? null) : null;
+  useEffect(() => {
+    if (opensOn !== null) window.location.replace(opensOn);
+  }, [opensOn]);
   if (reply?.words === undefined || reply.marked.length === 0) return null;
   const { mark } = reply.words;
   return (

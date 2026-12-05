@@ -42,7 +42,12 @@ import {
   type LeagueWant,
   type ResolvedLeagueRequest,
 } from './league-gate.ts';
-import { publicPageOf, refusalOfResolved, type Refusal } from './refusal-status.ts';
+import {
+  keptPublicPageOf,
+  publicPageOf,
+  refusalOfResolved,
+  type Refusal,
+} from './refusal-status.ts';
 import { pathHeader, refusalHeader } from './request-facts-header.ts';
 import { thisRequestFacts } from './this-request.ts';
 
@@ -54,11 +59,30 @@ const resolvedRequest = cache(
     readonly email: string | null;
   }> => {
     const ports = await webPorts();
+    const deps = { ...ports, siteOrigin: getConfig().PUBLIC_BASE_URL };
+    // Step 2.176 part 3 (T-997): a public league page is worked out as a visitor's first,
+    // without reading the session, as the proxy does (refusalOf): a league open to a visitor
+    // is open to anyone signed in (mayOpenLeague), so the page, its layouts and its title do
+    // the same server work for every caller, and its HTML (and the order its streamed parts
+    // come in) is the same for everyone. The signed-in parts come from the private reads
+    // after the page. Only a league hidden from a visitor reads the session, as before, and
+    // so do "my" pages (`/{league}/my`), which are the signed-in person's and never kept.
+    const given = await headers();
+    const path = given.get(pathHeader) ?? '';
+    // An address that is no page ("missing") reads the session as before: under the admin
+    // its "not found" leads staff back to the admin (admin/not-found.tsx), and it is never kept.
+    const kept = keptPublicPageOf(path);
+    if (kept !== null && kept !== 'missing') {
+      const asVisitor = await resolveLeagueRequest(
+        { host: given.get('host') ?? '', path, session: null },
+        deps,
+      );
+      if (leaguePageOutcome(asVisitor, { page: 'site' }).kind === 'show') {
+        return { path, resolved: asVisitor, email: null };
+      }
+    }
     const facts = await thisRequestFacts();
-    const resolved = await resolveLeagueRequest(facts, {
-      ...ports,
-      siteOrigin: getConfig().PUBLIC_BASE_URL,
-    });
+    const resolved = await resolveLeagueRequest(facts, deps);
     // The address the sign-in service holds for the session, only when the request was
     // worked out as that person's (a session that ran out is drawn as a visitor's).
     const signedIn = resolved.kind === 'league' && resolved.context.account !== null;

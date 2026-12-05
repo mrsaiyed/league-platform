@@ -36,6 +36,10 @@ import { z } from 'zod';
 import { buildBoxScores, buildPlays, gameWords } from '../features/live-game/build-game.ts';
 import { gameNumbersView, type GameNumbersView } from '../features/live-game/game-numbers-view.ts';
 import { staffNumbersParts } from '../features/staff-numbers/index.ts';
+import {
+  loadPlayerPage,
+  type PlayerPageDrawnView,
+} from '../features/player-pages/load-player-page.ts';
 import { loadStatsPage, parseBy } from '../features/stats-pages/build-stats.ts';
 import { parseStage } from '../features/stats-pages/season-stage.ts';
 import {
@@ -47,7 +51,9 @@ import { teamStatsView, type TeamStatsDrawnView } from '../features/team-pages/t
 import { commandContextOf, type LeagueRequestContext } from './context.ts';
 import { refusalAnswer, type ApiAnswer, type ApiRefusal } from './league-api.ts';
 import { t } from './messages.ts';
+import { playerAddress } from './player-address.ts';
 import { publicPlayerKey } from './player-key.ts';
+import type { PublicSchedulePorts } from './public-schedule.ts';
 import type { PublicStatsPorts } from './public-stats.ts';
 import type { TrackerPorts } from './tracker-ports.ts';
 
@@ -69,6 +75,7 @@ export type StaffNumbersMore = {
   | { readonly page: 'stats'; readonly view: StatsTablesView }
   | { readonly page: 'team'; readonly view: TeamStatsDrawnView }
   | { readonly page: 'game'; readonly view: GameNumbersView }
+  | { readonly page: 'player'; readonly view: PlayerPageDrawnView }
 );
 
 export type StaffNumbersReply = { readonly more: StaffNumbersMore | null };
@@ -105,6 +112,12 @@ export const staffNumbersQuestion = z.discriminatedUnion('page', [
   }),
   z.object({ page: z.literal('team'), season: id, team: id, stage }),
   z.object({ page: z.literal('game'), game: id }),
+  // A player's page (step 2.176 part 3): its sealed address part, opened by the server.
+  z.object({
+    page: z.literal('player'),
+    player: z.string().regex(/^[A-Za-z0-9_-]{1,200}$/),
+    stage,
+  }),
 ]);
 export type StaffNumbersQuestion = z.output<typeof staffNumbersQuestion>;
 
@@ -118,7 +131,9 @@ export function askedStaffNumbers(query: URLSearchParams): StaffNumbersQuestion 
 export type StaffNumbersPorts = {
   /** What the account holds in the league, read fresh (T-75). */
   readonly accessOf: (context: CommandContext) => Promise<AccessHolder | undefined>;
-  readonly publicStats: Pick<PublicStatsPorts, 'seasonsOf' | 'statisticsOf'>;
+  readonly publicStats: Pick<PublicStatsPorts, 'seasonsOf' | 'statisticsOf' | 'playerPageOf'>;
+  /** The league's time zone, a player page's game days are told in. */
+  readonly publicSchedule: Pick<PublicSchedulePorts, 'clockOf'>;
   readonly tracker: Pick<TrackerPorts, 'gameReadsOf' | 'clock'>;
 };
 
@@ -172,6 +187,7 @@ async function moreFor(
   ports: StaffNumbersPorts,
 ): Promise<StaffNumbersMore | null> {
   if (question.page === 'game') return gameMore(league, viewer, question.game, ports);
+  if (question.page === 'player') return playerMore(league, viewer, question, ports);
   // Only a season the public may pick, as the page itself shows.
   const seasons = await ports.publicStats.seasonsOf(league.id);
   if (!seasons.some((season) => season.id === question.season)) return null;
@@ -288,4 +304,33 @@ async function gameMore(
       }),
     };
   });
+}
+
+/**
+ * A player's page for a league admin or a team's staff (step 2.176 part 3, T-997): their
+ * copy, only where it differs from the visitor's the page holds (a staff-only team's lines,
+ * a name the public is not shown, a page the public does not find).
+ */
+async function playerMore(
+  league: LeagueRequestContext['league'],
+  viewer: Viewer,
+  question: Extract<StaffNumbersQuestion, { page: 'player' }>,
+  ports: StaffNumbersPorts,
+): Promise<StaffNumbersMore | null> {
+  const personId = playerAddress.personOf(league.id, question.player);
+  if (personId === undefined) return null;
+  const { timeZone } = await ports.publicSchedule.clockOf(league.id);
+  const load = (who: Viewer) =>
+    loadPlayerPage(ports, timeZone, league, personId, who, question.stage);
+  const [theirs, everyones] = await Promise.all([load(viewer), load(publicViewer(league.id))]);
+  if (theirs === undefined) return null;
+  // The public finds no page here: the page is the league's "not found", drawn over for them.
+  if (everyones !== undefined && JSON.stringify(theirs) === JSON.stringify(everyones)) {
+    return null;
+  }
+  return {
+    page: 'player',
+    notice: { title: t('stats.staffNumbers.title'), text: t('stats.staffNumbers.player') },
+    view: theirs,
+  };
 }

@@ -58,8 +58,11 @@ export async function myTeamsOf(
   // A grant is the account's own only when the holder read is for this account.
   const grantTeamIds = holder?.accountId === accountId ? teamIdsFromGrants(holder) : [];
   const mine = new Set([...grantTeamIds, ...rosterTeamIds].map((id) => id.toLowerCase()));
+  // A team in the bin, listed in the standings for its results, has no page to open on or
+  // to lead to (as myTeamStart skips it): the league home's after-page redirect follows
+  // these (step 2.176 part 3), and must never send someone to a page that is not there.
   const own = [...teams]
-    .filter((team) => mine.has(team.id.toLowerCase()))
+    .filter((team) => !team.removed && mine.has(team.id.toLowerCase()))
     .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id))
     .map(({ id, slug, name, color }) => ({ id, slug, name, color }));
   return { teams: own, startsOn: startPage === 'myTeam' ? own[0]?.slug : undefined };
@@ -81,8 +84,9 @@ export async function chosenTeamOf(
   if ((await ports.publicTeams.startPageOf(leagueId)) !== 'myTeam') return undefined;
   const season = chooseSeason(await ports.publicStats.seasonsOf(leagueId), undefined);
   if (season === undefined) return undefined;
+  // Never a team in the bin (no page to open on, as myTeamStart skips it).
   const team = (await ports.publicStats.readStoreOf(leagueId).teams(season.id)).find(
-    (row) => row.slug === slug,
+    (row) => row.slug === slug && !row.removed,
   );
   return team === undefined
     ? undefined

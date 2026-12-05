@@ -209,7 +209,12 @@ async function ask(who: string | 'visitor', query: Record<string, string>) {
     { ...ports, siteOrigin: 'http://localhost:3000' },
     'visitor',
   );
-  const read = { accessOf: ports.accessOf, publicStats: ports.publicStats, tracker: ports.tracker };
+  const read = {
+    accessOf: ports.accessOf,
+    publicStats: ports.publicStats,
+    publicSchedule: ports.publicSchedule,
+    tracker: ports.tracker,
+  };
   return staffNumbersRequest(
     resolved.ok ? { ...resolved, ports: read } : resolved,
     askedStaffNumbers(new URLSearchParams(query)),

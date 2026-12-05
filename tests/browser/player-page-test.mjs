@@ -363,15 +363,25 @@ if (browser !== null) {
         links.some((l) => l.href === trackedPath),
       );
       const coach = await signedInAs('otters-coach@lakeside.example.test');
+      // Since step 2.176 part 3 (T-997) the address answers the public's "not found" to
+      // everyone (the page names nobody); the coach's copy is drawn after it by the
+      // staff-numbers read, so the heading is waited for, not counted at once.
       const shown = await coach.page.goto(`${origin}${otterPath}`);
+      const raw = (await shown?.text()) ?? '';
       note(
-        "the Otters' coach is shown the page (200)",
-        shown?.status() === 200,
+        'the Otters player\'s address is the same "not found" for the coach, naming nobody',
+        shown?.status() === 404 && !raw.includes(otter.name),
         String(shown?.status()),
       );
+      const heading = coach.page.getByRole('heading', { level: 1, name: otter.name });
+      const drawn = await heading.waitFor({ timeout: 15_000 }).then(
+        () => true,
+        () => false,
+      );
+      note("the Otters' coach is shown the page, headed with the player's name", drawn);
       note(
-        "the coach's page is headed with the player's name",
-        (await coach.page.getByRole('heading', { level: 1, name: otter.name }).count()) === 1,
+        'the coach is told it is not public',
+        (await coach.page.getByText('Not public: shown to you as staff').count()) === 1,
       );
       await coach.context.close();
       await setPages(owner, 'off', "Lakeside's owner switches player pages off");

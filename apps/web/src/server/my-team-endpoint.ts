@@ -6,6 +6,9 @@
 //   captain role on the team, or a roster place), by short name;
 // - `startsOn`: the one of them the league home opens on for them, when the league starts
 //   members on their team's page;
+// - `opensOn`: the address the league home sends this person or device to, after the page
+//   (step 2.176 part 3, T-997): `startsOn`'s page, or, for someone with no team here, the
+//   team this device chose (offered only where the league starts on a team); else null;
 // - `marked`: the teams a page marks "Your team": the person's own, or, for someone with
 //   none here, the team this device chose ("Make this my team"), while the league offers
 //   that choice;
@@ -41,7 +44,7 @@ const notFound: ApiAnswer = {
 };
 
 /** Nothing to mark: a visitor with no team chosen, a member of no team. */
-export const nothingMine: MyTeamReply = { teams: [], startsOn: null, marked: [] };
+export const nothingMine: MyTeamReply = { teams: [], startsOn: null, opensOn: null, marked: [] };
 
 /** What the read needs from the web app's ports, bound to the request's league by the route. */
 export type MyTeamReadPorts = {
@@ -108,9 +111,13 @@ export async function myTeamRequest(
   const marked = own.teams.length > 0 ? own.teams : chosen === undefined ? [] : [chosen];
   if (marked.length === 0) return answer(nothingMine);
   const logos = logoAddresses(league, await ports.logosOf(league.id));
+  // The league home's member redirect, once a server 307 by session and cookie, so the
+  // home page is the same for everyone (home-redirect.tsx follows it).
+  const opensOn = own.startsOn ?? chosen?.slug;
   return answer({
     teams: own.teams.map((team) => team.slug),
     startsOn: own.startsOn ?? null,
+    opensOn: opensOn === undefined ? null : leagueUrl(league, 'team', { team: opensOn }),
     marked: marked.map((team) => markOf(league, team, logos)),
     words: {
       yours: t('team.yours'),
