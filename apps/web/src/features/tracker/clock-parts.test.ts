@@ -39,6 +39,19 @@ const words = (html: string): string =>
     .replace(/&#x27;/g, '’')
     .replace(/\s+/g, ' ')
     .trim();
+/** The words drawn, without those that only a screen reader is given. */
+const shown = (html: string): string =>
+  words(html.replace(/<span class="court-sr">[^<]*<\/span>/g, ''));
+/**
+ * What a screen reader names the first button drawn with `attribute`: its words, those it
+ * shows first (T-998). Only for a button with no `aria-label`, which it checks.
+ */
+const named = (html: string, attribute: string): string => {
+  const found = new RegExp(`<button [^>]*${attribute}[^>]*>[\\s\\S]*?</button>`).exec(html);
+  if (found === null) throw new Error(`no button drawn with ${attribute}`);
+  if (/^<button [^>]*aria-label=/.test(found[0])) throw new Error(`${attribute} has a label`);
+  return words(found[0]);
+};
 /** The opening tag of the first element drawn with `attribute`. */
 const tag = (html: string, attribute: string): string => {
   const found = new RegExp(`<[a-z0-9]+ [^>]*${attribute}[^>]*>`).exec(html);
@@ -336,12 +349,12 @@ describe('timeouts (G3 to G7)', () => {
 
   it('offers a button for each length saying how many are left, and the rule in one line', () => {
     const html = padOf(tippedOff());
-    expect(words(teamOf(html, 'home'))).toContain('Hawks Full 3 left 30-second 2 left None taken.');
-    expect(tag(teamOf(html, 'away'), 'data-seconds="60"')).toContain(
-      'aria-label="Full timeout for Bears, 3 left"',
+    expect(shown(teamOf(html, 'home'))).toContain('Hawks Full 3 left 30-second 2 left None taken.');
+    expect(named(teamOf(html, 'away'), 'data-seconds="60"')).toBe(
+      'Full 3 left , full timeout for Bears',
     );
-    expect(tag(teamOf(html, 'away'), 'data-seconds="30"')).toContain(
-      'aria-label="30-second timeout for Bears, 2 left"',
+    expect(named(teamOf(html, 'away'), 'data-seconds="30"')).toBe(
+      '30-second 2 left , 30-second timeout for Bears',
     );
     expect(tag(html, 'data-timeout-rule')).toContain('class="court-timeout-rule"');
     expect(words(html)).toContain(
@@ -352,7 +365,7 @@ describe('timeouts (G3 to G7)', () => {
   it('leaves out the 30-second button where the format has none', () => {
     const html = padOf(tippedOff(basketball.HALVES));
     expect(html).not.toContain('data-seconds="30"');
-    expect(words(teamOf(html, 'home'))).toContain('Hawks Full 2 left None taken.');
+    expect(shown(teamOf(html, 'home'))).toContain('Hawks Full 2 left None taken.');
   });
 
   it('lists those taken with period and clock time, the latest first, and − for the latest', () => {
@@ -363,7 +376,7 @@ describe('timeouts (G3 to G7)', () => {
     });
     const game = played([{ type: 'period', period: 2 }, call('home', 30)], first);
     const home = teamOf(padOf(game), 'home');
-    expect(words(home)).toContain(
+    expect(shown(home)).toContain(
       'Full 2 left 30-second 1 left Q2 8:00 · 30-second Q1 7:30 · Full',
     );
     expect(tag(home, 'data-act="untimeout"')).toContain(
@@ -398,7 +411,7 @@ describe('timeouts (G3 to G7)', () => {
       expect(padOf(game)).toContain(`data-timeouts-of="${side}" data-taken-count="6"`);
       // The latest two whole, with no "Full" where every timeout is one: then a count.
       expect(team.match(/<li>/g)).toHaveLength(2);
-      expect(words(team)).toContain('none left H2 20:00 H2 20:00 and 4 earlier');
+      expect(shown(team)).toContain('none left H2 20:00 H2 20:00 and 4 earlier');
       expect(words(team)).not.toMatch(/· Full/);
       expect(tag(team, 'class="court-timeout-taken"')).not.toContain('data-lengths');
     }
@@ -426,8 +439,8 @@ describe('timeouts (G3 to G7)', () => {
     const game = played([call('home', 30), call('home', 30)], tippedOff());
     const home = teamOf(padOf(game), 'home');
     expect(tag(home, 'data-seconds="30"')).toContain('data-none=""');
-    expect(tag(home, 'data-seconds="30"')).toContain(
-      'aria-label="30-second timeout for Hawks, none left"',
+    expect(named(home, 'data-seconds="30"')).toBe(
+      '30-second none left , 30-second timeout for Hawks',
     );
     expect(tag(home, 'data-seconds="60"')).not.toContain('data-none');
   });
@@ -623,15 +636,14 @@ describe('the form that sets the clock and picks the period (T5, T6)', () => {
       played([{ type: 'period', period: 2 }], tippedOff()),
     );
     const periods = html.slice(html.indexOf('data-periods=""'), html.indexOf('court-clock-help'));
-    expect(words(periods)).toContain('Q1 Q2 now Q3 next Q4 OT1 OT2 OT3');
+    expect(shown(periods)).toContain('Q1 Q2 now Q3 next Q4 OT1 OT2 OT3');
     expect(tag(periods, 'data-period-pick="2"')).toContain('aria-pressed="true"');
     expect(tag(periods, 'data-period-pick="2"')).toMatch(/\sdisabled=""/);
-    expect(tag(periods, 'data-period-pick="2"')).toContain(
-      'aria-label="Q2, the period being played"',
-    );
+    expect(named(periods, 'data-period-pick="2"')).toBe('Q2 now , the period being played');
+    expect(named(periods, 'data-period-pick="3"')).toBe('Q3 next , go to Q3');
     // The next period is marked; once the clock has run out it is the next step.
     expect(tag(periods, 'data-period-pick="3"')).toContain('data-next="later"');
     expect(tag(form(sheetOf(''), over), 'data-period-pick="2"')).toContain('data-next="due"');
-    expect(tag(periods, 'data-period-pick="5"')).toContain('aria-label="Go to OT1"');
+    expect(named(periods, 'data-period-pick="5"')).toBe('OT1 , go to OT1');
   });
 });

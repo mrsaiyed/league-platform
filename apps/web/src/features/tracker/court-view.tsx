@@ -500,10 +500,13 @@ function Team(props: CourtViewProps & { readonly team: TeamPanel }) {
               type="button"
               className="court-tile court-chip-tile court-more-tile"
               data-more-bench={team.side}
-              aria-label={t('tracker.bench.showAll', { team: team.name })}
               onClick={() => on.bench(team.side, null)}
             >
-              <span className="court-more-count" aria-hidden="true" />
+              {/* Named by what it shows ("3 more", T-998), then what it does. */}
+              <span className="court-more-count" />
+              <span className="court-sr">
+                {t('tracker.bench.showAllMore', { team: team.name })}
+              </span>
             </button>
             {team.bench.length === 0 ? (
               <p className="court-quiet">{t('tracker.bench.everyoneOn')}</p>
@@ -898,10 +901,12 @@ function PlayerPad(props: CourtViewProps & { readonly tile: PlayerTile }) {
               type="button"
               className="court-opt court-opt-sub court-more-tile"
               data-more-bench={tile.side}
-              aria-label={t('tracker.bench.showAll', { team: team.name })}
               onClick={() => on.bench(tile.side, tile.id)}
             >
-              <span className="court-more-count" aria-hidden="true" />
+              <span className="court-more-count" />
+              <span className="court-sr">
+                {t('tracker.bench.showAllMore', { team: team.name })}
+              </span>
             </button>
           ) : null}
           {others.length === 0 ? (
@@ -916,16 +921,19 @@ function PlayerPad(props: CourtViewProps & { readonly tile: PlayerTile }) {
                   className="court-opt court-opt-sub"
                   data-act="sub"
                   data-other={other.id}
-                  aria-label={t('tracker.pad.inForPlayer', {
-                    in: tileLabel(coming, t),
-                    out: tileLabel(going, t),
-                  })}
                   onClick={(event) => on.substitute(coming, going, event)}
                 >
+                  {/* Named by what it shows ("13 Ray", T-998), then who comes in for whom. */}
                   <span className="court-opt-number">
                     {other.number ?? t('tracker.tile.noNumber')}
-                  </span>
+                  </span>{' '}
                   <span className="court-opt-name">{tileShort(other, t)}</span>
+                  <span className="court-sr">
+                    {t('tracker.pad.inForMore', {
+                      in: tileLabel(coming, t),
+                      out: tileLabel(going, t),
+                    })}
+                  </span>
                 </button>
               );
             })
@@ -939,14 +947,17 @@ function PlayerPad(props: CourtViewProps & { readonly tile: PlayerTile }) {
             type="button"
             className="court-opt court-opt-points"
             data-act={`p${points}`}
-            aria-label={t('tracker.pad.scoreFor', {
-              points: t('tracker.pad.points', { points }),
-              player: name,
-            })}
             onClick={(event) => on.action(tile, `p${points}`, event)}
           >
-            <span className="court-opt-big">{t('tracker.pad.points', { points })}</span>
+            {/* Named by what it shows ("+2 2 points", T-998), then for whom. */}
+            <span className="court-opt-big">{t('tracker.pad.points', { points })}</span>{' '}
             <span className="court-opt-small">{t(`tracker.pad.pointsLabel.${points}`)}</span>
+            <span className="court-sr">
+              {t('tracker.pad.scoreMore', {
+                points: t('tracker.pad.points', { points }),
+                player: name,
+              })}
+            </span>
           </button>
         ))}
       </div>
@@ -1026,20 +1037,21 @@ function BenchPad(
               type="button"
               className="court-opt court-opt-sub"
               data-bench-pick={player.id}
-              aria-label={
-                going === undefined
-                  ? tileLabel(player, t)
-                  : t('tracker.pad.inForPlayer', {
-                      in: tileLabel(player, t),
-                      out: tileLabel(going, t),
-                    })
-              }
               onClick={(event) => on.benchPick(player.id, event)}
             >
+              {/* Named by what it shows ("7 Oz", T-998), then the player in full. */}
               <span className="court-opt-number">
                 {player.number ?? t('tracker.tile.noNumber')}
-              </span>
+              </span>{' '}
               <span className="court-opt-name">{tileShort(player, t)}</span>
+              <span className="court-sr">
+                {going === undefined
+                  ? t('tracker.tile.more', { label: tileLabel(player, t) })
+                  : t('tracker.pad.inForMore', {
+                      in: tileLabel(player, t),
+                      out: tileLabel(going, t),
+                    })}
+              </span>
             </button>
           ))}
         </div>

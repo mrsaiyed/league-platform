@@ -13,7 +13,7 @@ export const enTracker = {
   'tracker.bench.more_other': '{count} more',
   'tracker.bench.of': '{team} bench',
   'tracker.bench.open': 'Bench {count}',
-  'tracker.bench.showAll': 'Show all of the {team} bench',
+  'tracker.bench.showAllMore': ', show all of the {team} bench',
   'tracker.bench.title': 'Bench',
   'tracker.bonus.1': 'Bonus',
   // In a box too narrow for both words (a phone whose letters are wide) the badge shows
@@ -62,10 +62,10 @@ export const enTracker = {
   'tracker.clockSheet.next': 'next',
   'tracker.clockSheet.now': 'now',
   'tracker.clockSheet.period': 'Period',
-  'tracker.clockSheet.periodGo': 'Go to {period}',
+  'tracker.clockSheet.periodGoMore': ', go to {period}',
   'tracker.clockSheet.periodHelp':
     'Picking a period stops the clock and sets it to that period’s length.',
-  'tracker.clockSheet.periodNow': '{period}, the period being played',
+  'tracker.clockSheet.periodNowMore': ', the period being played',
   // What a time that puts time back on the clock takes off the minutes: the engine's own
   // figure, which is never more than the period being played has run. The second says
   // that it is all of it (a time put back above where the period started; or, in a game
@@ -496,13 +496,13 @@ export const enTracker = {
   'tracker.pad.foul': 'Foul',
   'tracker.pad.foulFor': 'Foul on {player}',
   'tracker.pad.inFor': 'In for',
-  'tracker.pad.inForPlayer': '{in} in for {out}',
+  'tracker.pad.inForMore': ', {in} in for {out}',
   'tracker.pad.optionsFor': 'Options for {player}',
   'tracker.pad.points': '+{points}',
   'tracker.pad.pointsLabel.1': 'Free throw',
   'tracker.pad.pointsLabel.2': '2 points',
   'tracker.pad.pointsLabel.3': '3 points',
-  'tracker.pad.scoreFor': '{points} for {player}',
+  'tracker.pad.scoreMore': ', {points} for {player}',
   'tracker.pad.subIn': 'Sub in',
   'tracker.pad.turnover': 'Turnover',
   'tracker.pad.turnoverFor': 'Turnover by {player}',
@@ -813,8 +813,8 @@ export const enTracker = {
   // On the screen it reads "Timeouts 2 · 1", home first as on the scoreboard.
   'tracker.timeouts.buttonLabel':
     'Timeouts {homeCount} {awayCount}: {home} {homeLeft}, {away} {awayLeft}',
-  'tracker.timeouts.call.full': 'Full timeout for {team}, {left}',
-  'tracker.timeouts.call.short': '30-second timeout for {team}, {left}',
+  'tracker.timeouts.callMore.full': ', full timeout for {team}',
+  'tracker.timeouts.callMore.short': ', 30-second timeout for {team}',
   'tracker.timeouts.chip': 'Timeouts {count}',
   'tracker.timeouts.chipLabel_one': 'Timeouts {count}: {team} has {count} left',
   'tracker.timeouts.chipLabel_other': 'Timeouts {count}: {team} has {count} left',

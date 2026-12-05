@@ -1541,7 +1541,12 @@ export async function clockSteps(kit) {
         await watchScrolling(page);
         await tapWhereItIs(page, c.timeoutsButton, 'Timeouts');
         await c.timeoutsPad.waitFor();
-        const padWords = (await c.timeoutsPad.innerText()).replace(/\s+/g, ' ');
+        // The words the pad shows: those only a screen reader is given are taken out (T-998).
+        const padWords = await c.timeoutsPad.evaluate((pad) =>
+          [...pad.querySelectorAll('.court-sr')]
+            .reduce((text, sr) => text.replace(sr.textContent ?? '', ' '), pad.innerText)
+            .replace(/\s+/g, ' '),
+        );
         note(
           'the pad holds both teams’ timeouts, how many are left by length, and the rule in one line',
           /Timeouts 2 full a half · 1 more each overtime · none carried over/.test(padWords) &&
@@ -1590,7 +1595,11 @@ export async function clockSteps(kit) {
         note(
           'the button says "none left", and is named so',
           /none left/.test(await none.innerText()) &&
-            (await none.getAttribute('aria-label')) === 'Full timeout for Hawks, none left',
+            // Named by its shown words first, whose timeout after (T-998).
+            (await none.getAttribute('aria-label')) === null &&
+            (await c.timeoutsPad
+              .getByRole('button', { name: /^Full none left ?, full timeout for Hawks$/ })
+              .count()) === 1,
         );
         const taken = c.timeoutsPad.locator('[data-timeouts-taken="home"] li');
         /** How many the home team has taken in all: the pad writes out the latest two. */
@@ -2253,6 +2262,8 @@ export async function clockSteps(kit) {
               (el) => el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1,
             )
             .filter((el) => /auto|scroll|hidden/.test(getComputedStyle(el).overflow))
+            // Words only a screen reader is given are clipped by design: they draw nothing.
+            .filter((el) => !el.classList.contains('court-sr'))
             .map((el) => el.className || el.tagName),
         );
         note(
