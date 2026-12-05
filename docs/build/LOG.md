@@ -4,6 +4,8 @@ Moved out of `STATUS.md` on 2026-11-22 so that the status stays short (USAGE.md,
 
 ## Entries
 
+- 2026-12-05 02:06 UTC — 2.184 part 2 landed: the removal answer counts the team's roster; harmful-text opens a roster line.
+
 - 2026-12-05 02:04 UTC — 2.174 landed: League settings has a Features section (player pages, live stats, awards page, sponsors page), every switch on as before; a part switched off is not found and its data kept; live stats off offers no new game for live scoring (S-331, T-974, S-234 change).
 
 - 2026-12-05 01:37 UTC — 2.184 part 1 landed: a team's page opens on its roster with Roster, Details, Who sees the numbers and Remove as parts; each roster line opens its own form and a save returns to it (S-330, T-973).
