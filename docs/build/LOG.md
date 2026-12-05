@@ -4,6 +4,8 @@ Moved out of `STATUS.md` on 2026-11-22 so that the status stays short (USAGE.md,
 
 ## Entries
 
+- 2026-12-05 21:40 UTC — T10 places every row of the 2.105 audit's section 4 in its stage or after stage 6; stage 4 holds the agreement record and per-league email counts before the first outside league; help articles written with each feature (T-994); each league's email allowance is written in its agreement record (S-347, decided for you); a second reader found ten of ten
+
 - 2026-12-05 21:08 UTC — part 1: the game page on the real service's live channel when configured, stand-in locally, 5 s fallback (T-996); the game page shrank to 204.2 KB; the hosted check waits for a founder's session
 
 - 2026-12-05 20:11 UTC — stand-ins in a reopened tracked game numbered (Not listed 1, 2, ...); a corrected foul or turnover keeps the period of the play it corrects (T-993); half-typed player names forgotten at sign-out; an exit-test check now waits for the keyboard's scroll
