@@ -74,7 +74,11 @@ type Deps = {
   readonly teams: CommandDeps<TeamsTx>;
 };
 
-async function accountId(pglite: PGlite, email: string, displayName: string): Promise<string> {
+export async function accountId(
+  pglite: PGlite,
+  email: string,
+  displayName: string,
+): Promise<string> {
   const found = await pglite.query<{ id: string }>(
     'select id from accounts where lower(email) = lower($1)',
     [email],

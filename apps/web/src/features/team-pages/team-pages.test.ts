@@ -453,7 +453,7 @@ describe('a team page', () => {
       expect(team?.playerLinesShown, slug).toBe(false);
       const staffAddress = staffNumbersAddress(
         { id: adult },
-        { page: 'team', season: s.id, team: teamId },
+        { page: 'team', season: s.id, team: teamId, stage: 'regular' },
       );
       const part = team === undefined ? null : TeamStatsPart({ stats: team, staffAddress });
       return { text: JSON.stringify(part), staffAddress };

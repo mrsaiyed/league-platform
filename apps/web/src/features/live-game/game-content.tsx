@@ -44,6 +44,8 @@ export type GameView = {
   readonly dayNotRecorded?: string | null;
   /** "The old site kept a score of 50–48…" (S-218), or absent. */
   readonly forfeitOldScore?: string | null;
+  /** "Ruled a forfeit by the league; the numbers count as played" (S-300), or nothing. */
+  readonly ruledForfeitCounted?: string | null;
   readonly snapshot: GameSnapshot;
   readonly snapshotAddress: string;
   /** This page's own address, to show newer plays. */
@@ -55,6 +57,8 @@ export type GameView = {
   readonly finalScoreOnly?: true;
   /** The play-by-play, newest first, a period at a time. */
   readonly plays: readonly PlayPeriodView[];
+  /** The plays were brought from the old site (step 2.284): the section says so. */
+  readonly playsFromOldSite?: true;
   /**
    * The two teams, away team first as on the board, each with the address of its page:
    * the way back to a team whose page the game was reached from (step 2.164). A team in
@@ -67,6 +71,8 @@ export type GameView = {
   readonly scheduleAddress?: string | undefined;
   /** "Game 8", for a game the schedule numbers. */
   readonly numberText?: string | undefined;
+  /** "Playoffs", for a game of the season's playoff stage (step 2.303, S-298). */
+  readonly stageText?: string | undefined;
   /** The teams' colors, and when and where the game is played. */
   readonly board?: GameBoard | undefined;
   /**
@@ -117,6 +123,7 @@ export function GameContent({ view }: { readonly view: GameView }) {
         live: initial.status === 'live',
         selfAddress: view.selfAddress,
         liveGameId: view.snapshot.gameId,
+        fromOldSite: view.playsFromOldSite === true,
       })}
     />
   );
@@ -139,6 +146,11 @@ export function GameContent({ view }: { readonly view: GameView }) {
         </nav>
       )}
       <header className="ui-page-head">
+        {view.stageText === undefined ? null : (
+          <p className="ui-kicker" data-stage="playoff">
+            {view.stageText}
+          </p>
+        )}
         {view.numberText === undefined ? null : <p className="ui-kicker">{view.numberText}</p>}
         {/* The board under this head says the two names at title size, so the title is
             kept for screen readers and the browser's tab and not drawn. */}
@@ -160,6 +172,9 @@ export function GameContent({ view }: { readonly view: GameView }) {
         )}
         {view.forfeitOldScore === undefined || view.forfeitOldScore === null ? null : (
           <p className="ui-page-sub game-forfeit-old-score">{view.forfeitOldScore}</p>
+        )}
+        {view.ruledForfeitCounted === undefined || view.ruledForfeitCounted === null ? null : (
+          <p className="ui-page-sub game-ruled-forfeit-counted">{view.ruledForfeitCounted}</p>
         )}
         {view.corrected === null ? null : (
           <p className="ui-page-sub game-corrected">{view.corrected}</p>

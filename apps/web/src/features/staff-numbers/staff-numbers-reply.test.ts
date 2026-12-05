@@ -13,8 +13,10 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe('the staff numbers address', () => {
   it("is the league's endpoint, built by the one helper, with the page's question", () => {
-    expect(staffNumbersAddress(league, { page: 'stats', season, by: 'total' })).toBe(
-      `/api/v1/leagues/${league.id}/staff-numbers?page=stats&season=${season}&by=total`,
+    expect(
+      staffNumbersAddress(league, { page: 'stats', season, by: 'total', stage: 'playoff' }),
+    ).toBe(
+      `/api/v1/leagues/${league.id}/staff-numbers?page=stats&season=${season}&by=total&stage=playoff`,
     );
     expect(staffNumbersAddress(league, { page: 'game', game: season })).toBe(
       `/api/v1/leagues/${league.id}/staff-numbers?page=game&game=${season}`,

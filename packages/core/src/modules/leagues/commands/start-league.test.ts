@@ -35,6 +35,15 @@ describe('startLeague', () => {
     ]);
   });
 
+  it('gives the new league a site (its first release, in the first starting design) for the set-up to fill (step 2.320)', async () => {
+    const { db, deps, as } = memoryLeagues(none);
+    await startLeague(as(ownerId), input, deps);
+    expect(db.state.siteReleases).toMatchObject([
+      { number: 1, startingDesign: 'crest', publishedByAccountId: ownerId },
+    ]);
+    expect(db.state.site).toMatchObject({ startingDesign: 'crest' });
+  });
+
   it('takes no owner from the input: an owner given is not read', async () => {
     const { db, deps, as } = memoryLeagues(none);
     const other = '00000000-0000-4000-8000-0000000000ff';

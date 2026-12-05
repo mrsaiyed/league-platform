@@ -3,10 +3,12 @@ export {
   StandingsPage,
   StandingsTables,
   type SearchParams,
+  type StandingsBlockData,
   type StandingsFoot,
 } from './standings-page.tsx';
 export { StatsPage, StatsTables } from './stats-page.tsx';
 export { chooseSeason, firstValue, isPastSeason } from './choose-season.ts';
+export { parseStage, stageKeep, stageOptions, stageParam } from './season-stage.ts';
 export { buildStandingsViews, type StandingsTableView } from './build-standings.ts';
 export {
   hasStatLabel,

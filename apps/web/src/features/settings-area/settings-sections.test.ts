@@ -18,8 +18,11 @@ import { fewWords, SectionsNav, SettingRows } from './sections-nav.tsx';
 import { settingAddress, statusAnswerAddress } from './section-address.ts';
 import { SettingForms } from './setting-fields.tsx';
 import {
+  featureKeys,
+  featuresOn,
   leagueRowNamed,
   leagueRowPlaces,
+  movedRowSection,
   rowKeyOf,
   seasonRowPlaces,
   leaguePageSections,
@@ -102,9 +105,10 @@ const designed: readonly (readonly [string, string, string, string?])[] = [
     "Who sees a new team's statistics",
     'Until the team chooses',
   ],
-  ['site.playerPages', 'privacy', 'Player pages'],
-  ['site.awards', 'privacy', 'Awards page'],
-  ['site.sponsors', 'privacy', 'Sponsors page'],
+  ['site.playerPages', 'features', 'Player pages'],
+  ['site.liveStats', 'features', 'Live stats', 'Off: results entered in Games'],
+  ['site.awards', 'features', 'Awards page'],
+  ['site.sponsors', 'features', 'Sponsors page'],
   ['site.doNotIndex', 'privacy', 'Hide from search engines', 'Never shown if children play'],
   ['site.notice', 'privacy', 'The notice on public pages'],
   ['members.startPage', 'privacy', 'Where members land first'],
@@ -127,6 +131,7 @@ const rowKeys: Readonly<Record<string, string>> = {
   'site.playerPages': 'player-pages',
   'site.awards': 'awards-page',
   'site.sponsors': 'sponsors-page',
+  'site.liveStats': 'live-stats',
   'site.doNotIndex': 'do-not-index',
   'site.notice': 'site-notice',
   'members.startPage': 'start-page',
@@ -267,11 +272,11 @@ describe('league settings in six sections', () => {
       publish: 'privacy',
     });
     // Every section is drawn on one page or the other; only Scoring and stats is on both.
-    expect(leaguePageSections).toEqual(['league', 'scoring', 'privacy']);
+    expect(leaguePageSections).toEqual(['league', 'scoring', 'privacy', 'features']);
     expect(seasonPageSections).toEqual(['season', 'game', 'scoring', 'standings']);
   });
 
-  it('gives each section its name and hint in the message files, and lists all six', () => {
+  it('gives each section its name and hint in the message files, and lists all seven', () => {
     for (const section of settingsSections) {
       expect(has(`adminSettings.section.${section}`), section).toBe(true);
       expect(has(`adminSettings.section.${section}.hint`), section).toBe(true);
@@ -291,11 +296,64 @@ describe('league settings in six sections', () => {
       'Scoring and stats',
       'Standings',
       'Privacy and public site',
+      'Features',
       'Clock, fouls, timeouts',
+      'Player pages, live stats, sponsors',
     ]) {
       expect(html).toContain(`>${words.replace("'", '&#x27;')}<`);
     }
-    expect(html.match(/<li /g)).toHaveLength(6);
+    expect(html.match(/<li /g)).toHaveLength(7);
+  });
+
+  // Step 2.174 (P4 §6, S-331): Features holds every feature switch core declares and nothing
+  // else, written out here by hand, each on to begin with but player pages (A-15).
+  it('holds in Features exactly the feature switches, each with its part', () => {
+    const features = Object.keys(settingPlaces).filter(
+      (key) => settingPlaces[key]?.section === 'features',
+    );
+    expect(features.toSorted()).toEqual(
+      ['site.awards', 'site.liveStats', 'site.playerPages', 'site.sponsors'].toSorted(),
+    );
+    expect(featureKeys.toSorted()).toEqual(features.toSorted());
+    expect(
+      Object.fromEntries(
+        declaredSettings
+          .all()
+          .filter((s) => s.feature !== undefined)
+          .map((s) => [s.key, [s.feature, s.default]]),
+      ),
+    ).toEqual({
+      'site.playerPages': ['playerPages', 'byAudience'],
+      'site.liveStats': ['liveStats', true],
+      'site.awards': ['awards', true],
+      'site.sponsors': ['sponsors', true],
+    });
+  });
+
+  it('counts the switches that are on for Features on the list', () => {
+    const rows = [
+      { key: 'site.playerPages', value: 'byAudience' },
+      { key: 'site.liveStats', value: true },
+      { key: 'site.awards', value: false },
+      { key: 'site.sponsors', value: true },
+      { key: 'site.doNotIndex', value: true },
+    ];
+    expect(featuresOn(rows, 'adult')).toEqual({ on: 3, all: 4 });
+    expect(featuresOn(rows, 'youth')).toEqual({ on: 2, all: 4 });
+    expect(featuresOn([{ key: 'site.playerPages', value: 'off' }], 'adult')).toEqual({
+      on: 0,
+      all: 1,
+    });
+    expect(say('adminSettings.section.value.featuresOn', { on: 3, all: 4 })).toBe('3 of 4 on');
+  });
+
+  it('opens a row that moved to Features from its older address under Privacy', () => {
+    expect(movedRowSection('privacy', 'sponsors-page')).toBe('features');
+    expect(movedRowSection('privacy', 'player-pages')).toBe('features');
+    expect(movedRowSection('features', 'sponsors-page')).toBeUndefined();
+    expect(movedRowSection('privacy', 'public-names')).toBeUndefined();
+    expect(movedRowSection('privacy', undefined)).toBeUndefined();
+    expect(movedRowSection('privacy', 'publish')).toBeUndefined();
   });
 
   it('names a setting in a few words and keeps its full sentence folded under it', async () => {

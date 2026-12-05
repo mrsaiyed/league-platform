@@ -8,6 +8,7 @@ import { importInArchivedSeason } from './archived-season.ts';
 import { defineCommand, fail, ok, type Result } from '../../command/index.ts';
 import { recordActivity } from '../access/index.ts';
 import { parseDraftDocument } from '../scheduling/index.ts';
+import { fixtureUndoState } from './fixture-undo-state.ts';
 import { parseCreatedFixtures } from './import-documents.ts';
 import { mayImportInto } from './policy.ts';
 import type { ImportsTx } from './ports.ts';
@@ -46,20 +47,11 @@ export const undoFixtureImport = defineCommand({
 
     const store = tx.scheduling;
     const draft = await store.findDraft(found.seasonId);
-    if (
-      draft === undefined ||
-      draft.id !== created.draftId ||
-      draft.version !== created.draftVersion
-    ) {
+    if (draft === undefined || fixtureUndoState(draft, created) !== 'possible') {
       return fail({ code: 'draft-changed' });
     }
     const document = parseDraftDocument(draft.changes);
-    if (
-      document === undefined ||
-      document.changes.length !== created.changesBefore + created.changesAdded
-    ) {
-      return fail({ code: 'draft-changed' });
-    }
+    if (document === undefined) return fail({ code: 'draft-changed' });
 
     const kept = { version: 1 as const, changes: document.changes.slice(0, created.changesBefore) };
     if (created.draftStarted && kept.changes.length === 0) {

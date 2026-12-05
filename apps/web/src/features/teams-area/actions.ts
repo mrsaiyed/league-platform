@@ -8,6 +8,7 @@ import {
   changeRosterEntry,
   createTeam,
   getSeason,
+  listRoster,
   markLeft,
   markTeamLeft,
   putBackOnRoster,
@@ -45,6 +46,7 @@ import {
   done,
   entryAnchor,
   refused,
+  removedWith,
   teamDetailsAnchor,
   teamLogoAnchor,
   teamRosterShownAnchor,
@@ -67,6 +69,7 @@ import { findQuery, pickOf, pickQuery } from './person-pick.ts';
 import { addNewPerson, moveEntry } from './roster-changes.ts';
 import { runTeamsAction, type TeamsAction, type TeamsActionResult } from './run-teams-action.ts';
 import { teamFormRefusal, type TeamFormName } from './team-form-answer.ts';
+import { partOfAnchor, teamPartQuery } from './team-parts.ts';
 import { formSeasonId } from './teams-season.ts';
 import { logoPngOf } from '../../server/logo-upload.ts';
 import { isTaken, takenRefusal, type OtherTeam, type Taken } from './taken-name.ts';
@@ -152,7 +155,11 @@ async function answerTeamForm(
     ...(teamIdShape.test(teamId) ? { subpath: [teamId] } : {}),
     // The search and page "Someone already in the league" was on (step 2.90): with no
     // script this address is the answer, so the admin is back where they were.
-    ...(formName === 'fromList' ? { query: pickQuery(pickOf(fields)) } : {}),
+    // Every other form is back in the part of the page it was in (step 2.184).
+    query:
+      formName === 'fromList'
+        ? { ...pickQuery(pickOf(fields)), ...teamPartQuery('add') }
+        : teamPartQuery(partOfAnchor(anchor(result))),
   });
   return answerSaved(
     context,
@@ -350,9 +357,16 @@ export async function removeTeamAction(form: FormData): Promise<void> {
     if (fields['confirm'] === undefined) {
       return { answer: refused(removeTeam.commandName, 'not-confirmed'), teamId };
     }
+    // Counted before it goes, so the answer can say how many were on it (step 2.184 part 2).
+    const roster = await listRoster(context, { teamId }, ports.deps);
+    const people = roster.ok
+      ? roster.value.filter((line) => line.leftOn === null).length
+      : undefined;
     const result = await removeTeam(context, { teamId }, ports.deps);
     // Gone, so back to the list; a refusal stays on the team's own page.
-    return result.ok ? { answer: done('removed') } : settle(removeTeam, result, 'removed', teamId);
+    return result.ok
+      ? { answer: removedWith(people) }
+      : settle(removeTeam, result, 'removed', teamId);
   });
 }
 
@@ -369,7 +383,8 @@ export async function findPersonAction(form: FormData): Promise<void> {
   const page = leagueUrl(view.context.league, 'admin-area', {
     area: 'teams',
     ...(teamIdShape.test(teamId) ? { subpath: [teamId] } : {}),
-    query: findQuery(fields['q'] ?? ''),
+    // Back in "Add a player", where the search is (step 2.184).
+    query: { ...findQuery(fields['q'] ?? ''), ...teamPartQuery('add') },
   });
   redirect(`${page}#${fromListAnchor}`);
 }
@@ -390,7 +405,10 @@ export async function addToRosterAction(form: FormData): Promise<void> {
   });
 }
 
-/** "Add to the roster" from the league list (step 2.155): said on the new roster line. */
+/**
+ * "Add to the roster" from the league list (step 2.155): said in "Add a player", naming
+ * the new line's player, so the next one is added from there (step 2.184, S-330).
+ */
 export async function addFromListAction(_state: FormState, form: FormData): Promise<FormState> {
   return answerTeamForm(
     'fromList',
@@ -406,7 +424,7 @@ export async function addFromListAction(_state: FormState, form: FormData): Prom
         : { answer: refused(addToRoster.commandName, result.error.code) };
     },
     savedOnLine('added'),
-    (result) => anchorOfLine(result, addPlayerAnchor),
+    () => addPlayerAnchor,
   );
 }
 
@@ -448,8 +466,8 @@ export async function addNewPersonAction(_state: FormState, form: FormData): Pro
     async ({ context, ports, seasonId, fields }) =>
       addNewPerson(context, ports.deps, fields, await rosterRulesHere(context, seasonId)),
     savedOnLine('added'),
-    // The new line's own place, where it is said.
-    (result) => anchorOfLine(result, addPlayerAnchor),
+    // Said in "Add a player", where the next player is added (step 2.184, S-330).
+    () => addPlayerAnchor,
   );
 }
 
@@ -466,7 +484,7 @@ export async function changeEntryAction(_state: FormState, form: FormData): Prom
         : { answer: refused(changeRosterEntry.commandName, result.error.code) };
     },
     savedOnLine('entrySaved'),
-    (result) => anchorOfLine(result, teamDetailsAnchor),
+    (result) => anchorOfLine(result, addPlayerAnchor),
   );
 }
 

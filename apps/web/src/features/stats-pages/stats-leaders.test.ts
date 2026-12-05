@@ -510,11 +510,19 @@ describe('the review of step 2.169: the wait and the switch hold everywhere (S-2
     expect(JSON.stringify(home)).not.toMatch(/fouls/iu);
     // The home page leads with points, though fouls come first in the season's statistics.
     expect(home.leaders[0]?.label).toContain('Points');
+    // Switched on, the statistics page leads with fouls too; the home page still leads with
+    // points (fix round 1 of 2.313).
+    const onData = await loadStatsPage(foulsFirst(), settingsOf(0, true), {
+      leagueId,
+      seasonId,
+      by: 'total',
+    });
+    expect(JSON.stringify('code' in onData ? onData : onData.leaders)).toMatch(/fouls/iu);
     const on = await loadHomeLeadersState(foulsFirst(), settingsOf(0, true), {
       leagueId,
       seasonId,
     });
-    expect(JSON.stringify(on)).toMatch(/fouls/iu);
+    expect(on.leaders[0]?.label).toContain('Points');
   });
 });
 

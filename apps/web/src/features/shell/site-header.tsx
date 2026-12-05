@@ -16,6 +16,7 @@ const labels = {
   standings: 'nav.standings',
   stats: 'nav.stats',
   teams: 'nav.teams',
+  awards: 'nav.awards',
   about: 'nav.about',
   rules: 'nav.rules',
 } as const;
@@ -27,6 +28,7 @@ function MenuLinks({
   season,
   ownPages,
   statsKept,
+  awardsShown,
 }: {
   readonly league: LeagueAddressee;
   readonly current: MenuPage | null;
@@ -36,10 +38,15 @@ function MenuLinks({
   readonly ownPages: readonly OwnTextPage[];
   /** The season shown keeps statistics: false for a sport with no tracker (step 2.291). */
   readonly statsKept: boolean;
+  /** The league's awards switch is on: its Awards page exists (fix round 1 of 2.313). */
+  readonly awardsShown: boolean;
 }) {
   const kept = season === undefined ? {} : { season };
   const shown = menuPages.filter(
-    (page) => (!isOwnTextPage(page) || ownPages.includes(page)) && (page !== 'stats' || statsKept),
+    (page) =>
+      (!isOwnTextPage(page) || ownPages.includes(page)) &&
+      (page !== 'stats' || statsKept) &&
+      (page !== 'awards' || awardsShown),
   );
   return (
     <ul>
@@ -200,6 +207,7 @@ export function SiteHeader({
   crest = null,
   ownPages = [],
   statsKept = true,
+  awardsShown = false,
 }: {
   readonly league: LeagueAddressee;
   readonly name: string;
@@ -215,6 +223,8 @@ export function SiteHeader({
   readonly ownPages?: readonly OwnTextPage[];
   /** The season shown keeps statistics (step 2.291): no "Stats" in the menu otherwise. */
   readonly statsKept?: boolean;
+  /** The league's awards switch is on (fix round 1 of 2.313): "Awards" in the menu. */
+  readonly awardsShown?: boolean;
   /** The season picker, on a page that has one (header-season.ts). */
   readonly season?: HeaderSeason | null;
   /**
@@ -246,6 +256,7 @@ export function SiteHeader({
               season={season?.past?.slug}
               ownPages={ownPages}
               statsKept={statsKept}
+              awardsShown={awardsShown}
             />
             {account === null ? (
               <a className="site-menu-sign-in" href={signInHref}>
@@ -289,6 +300,7 @@ export function SiteHeader({
             season={season?.past?.slug}
             ownPages={ownPages}
             statsKept={statsKept}
+            awardsShown={awardsShown}
           />
         </div>
       </nav>

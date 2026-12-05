@@ -11,7 +11,11 @@ import type { loadLeaguePage } from '../../server/load-league-page.ts';
 import { t } from '../../server/messages.ts';
 import { requestTokenField } from '../../server/same-request.ts';
 import { ListForm } from '../list-forms/index.ts';
-import { clearAwardNoteAction, renameAwardAction } from './awards-actions.ts';
+import {
+  clearAwardNoteAction,
+  removeAwardTypeAction,
+  renameAwardAction,
+} from './awards-actions.ts';
 import { settingAddress } from './section-address.ts';
 
 type LeaguePageView = Awaited<ReturnType<typeof loadLeaguePage>>;
@@ -45,30 +49,45 @@ export function AwardsPanel({
       {shown.types.length === 0 ? <p>{t('adminSettings.awards.none')}</p> : null}
       {shown.types.map((type) =>
         mayChange ? (
-          <ListForm
-            key={type.id}
-            action={renameAwardAction}
-            permalink={address}
-            hidden={{
-              league: league.slug,
-              awardType: type.id,
-              version: String(type.version),
-              [requestTokenField]: randomUUID(),
-            }}
-            name={`award-type-${type.id}`}
-            label={type.name}
-            button={t('adminSettings.awards.rename')}
-            fields={[
-              {
-                kind: 'text',
-                name: 'name',
-                label: t('adminSettings.awards.field'),
-                value: type.name,
-                required: true,
-                maxLength: 80,
-              },
-            ]}
-          />
+          <div key={type.id} data-award-type={type.cadence}>
+            <ListForm
+              action={renameAwardAction}
+              permalink={address}
+              hidden={{
+                league: league.slug,
+                awardType: type.id,
+                version: String(type.version),
+                [requestTokenField]: randomUUID(),
+              }}
+              name={`award-type-${type.id}`}
+              label={type.name}
+              button={t('adminSettings.awards.rename')}
+              fields={[
+                {
+                  kind: 'text',
+                  name: 'name',
+                  label: t('adminSettings.awards.field'),
+                  value: type.name,
+                  required: true,
+                  maxLength: 80,
+                },
+              ]}
+            />
+            {/* Refused, with its reason, while the award has been given (S-306). */}
+            <ListForm
+              action={removeAwardTypeAction}
+              permalink={address}
+              hidden={{
+                league: league.slug,
+                awardType: type.id,
+                version: String(type.version),
+                [requestTokenField]: randomUUID(),
+              }}
+              name={`award-type-remove-${type.id}`}
+              label={t('adminSettings.awards.removeType')}
+              button={t('adminSettings.awards.removeType')}
+            />
+          </div>
         ) : (
           <p key={type.id} dir="auto">
             {type.name}
@@ -91,20 +110,21 @@ export function AwardsPanel({
                   award: note.typeName,
                   note: note.note,
                 })}
-                {mayChange ? (
-                  <ListForm
-                    action={clearAwardNoteAction}
-                    permalink={address}
-                    hidden={{
-                      league: league.slug,
-                      award: note.awardId,
-                      [requestTokenField]: randomUUID(),
-                    }}
-                    name={`award-note-${note.awardId}`}
-                    label={t('adminSettings.awards.clearNote')}
-                    button={t('adminSettings.awards.clearNote')}
-                  />
-                ) : null}
+                {note.seasonInBin ? ` ${t('adminSettings.awards.noteInBin')}` : null}
+                {/* Cleared whatever the league's or season's state (T-921, 2.299): a name
+                    taken away changes no result; it is how a removal request is honoured. */}
+                <ListForm
+                  action={clearAwardNoteAction}
+                  permalink={address}
+                  hidden={{
+                    league: league.slug,
+                    award: note.awardId,
+                    [requestTokenField]: randomUUID(),
+                  }}
+                  name={`award-note-${note.awardId}`}
+                  label={t('adminSettings.awards.clearNote')}
+                  button={t('adminSettings.awards.clearNote')}
+                />
               </li>
             ))}
           </ul>

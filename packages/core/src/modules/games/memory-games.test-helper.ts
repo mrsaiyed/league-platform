@@ -176,6 +176,11 @@ export const scoringRule = (value: 'anyScorekeeper' | 'assignedOnly') => ({
   'games.whoMayScore': [{ level: 'league' as const, document: { version: 1, value } }],
 });
 
+/** The league's stored live stats switch (step 2.174, S-331), as setting_values keeps it. */
+export const liveStatsSwitch = (value: boolean) => ({
+  'site.liveStats': [{ level: 'league' as const, document: { version: 1, value } }],
+});
+
 /** A league with two seasons and nothing else, in draft. */
 export const emptyGames = (): MemoryGames => ({
   status: 'draft',
@@ -287,6 +292,15 @@ export function gamesTxOf(s: MemoryGames, jobs: JobQueue): ScorekeepersTx {
       flagDayNotRecorded: async (id) => s.games.some((g) => g.id === id && !g.binned),
       storeForfeitOldScore: async (id) =>
         s.games.some((g) => g.id === id && !g.binned && g.status === 'forfeit'),
+      storeRuledForfeit: async (id, teamId) =>
+        s.games.some(
+          (g) =>
+            g.id === id &&
+            !g.binned &&
+            g.status === 'final' &&
+            (g.homeTeamId === teamId || g.awayTeamId === teamId),
+        ),
+      binRuledForfeitAdjustments: async () => [],
       addCorrection: async (correction) => void s.corrections.push(correction),
       correctionsNewestFirst: async (gameId) =>
         s.corrections.filter((c) => c.gameId === gameId).reverse(),

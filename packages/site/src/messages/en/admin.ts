@@ -12,7 +12,7 @@ export const enAdmin = {
   'admin.area.schedule': 'Schedule',
   'admin.area.season': 'Season settings',
   'admin.area.settings': 'League settings',
-  'admin.area.site': 'Site',
+  'admin.area.site': 'Edit site',
   'admin.area.standings': 'Standings and stats',
   'admin.area.teams': 'Teams',
   'admin.areasLabel': 'Admin areas',

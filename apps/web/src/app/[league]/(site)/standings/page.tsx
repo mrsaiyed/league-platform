@@ -2,6 +2,7 @@ import {
   LatestResults,
   StandingsBeingCorrected,
 } from '../../../../features/schedule-pages/index.ts';
+import { StandingsBlocks } from '../../../../features/site-blocks/index.ts';
 import { StandingsPage } from '../../../../features/stats-pages/index.ts';
 import type { LeagueRouteProps } from '../../../../features/shell/index.ts';
 
@@ -21,6 +22,7 @@ export default async function Page({
       search={await searchParams}
       beside={(foot) => <StandingsBeingCorrected addressee={foot.addressee} season={foot.season} />}
       after={(foot) => <LatestResults addressee={foot.addressee} season={foot.season} />}
+      draw={(page, data) => <StandingsBlocks page={page} data={data} />}
     />
   );
 }

@@ -17,6 +17,7 @@ import {
 import type {
   DecidedGameLines,
   PersonDisplayRecord,
+  SeasonStage,
   PlayerTotalsRecord,
   SeasonTeamRow,
   StandingsReadStore,
@@ -24,6 +25,7 @@ import type {
   SideAsTeamGameRecord,
   TeamStatTotalRecord,
 } from './read-ports.ts';
+import { inStage } from './read-ports.ts';
 
 /** Who is looking and how the league shows names. The server builds it, never the request. */
 export type StatisticsViewing = {
@@ -208,6 +210,7 @@ async function recompute(
   seasonId: string,
   personIds: ReadonlySet<string>,
   hiddenTeamIds: ReadonlySet<string>,
+  stage: SeasonStage,
 ): Promise<
   {
     personId: string;
@@ -220,7 +223,8 @@ async function recompute(
   const games = await store.decidedGamesOf(seasonId, [...personIds]);
   const statsGames: StatsGame[] = games.flatMap((game: DecidedGameLines) =>
     (game.status === 'final' || game.status === 'forfeit') &&
-    captureModes.includes(game.captureMode)
+    captureModes.includes(game.captureMode) &&
+    inStage(game.playoff, stage)
       ? [
           {
             gameId: game.gameId,
@@ -302,12 +306,19 @@ function addSideAsTeamCounts(
   return added;
 }
 
-/** Undefined when the season is not in this league. */
+/**
+ * Undefined when the season is not in this league. With a stage (step 2.303, S-298) the
+ * totals are of that stage's games only: the stored totals are per season, so every
+ * player's are worked out again from the stage's decided lines, and the teams' from the
+ * stage's games; "all" reads the stored totals as before.
+ */
 export async function statisticsSource(
   store: StandingsReadStore,
   seasonId: string,
   viewing: StatisticsViewing,
+  stage: SeasonStage = 'all',
 ): Promise<StatisticsSource | undefined> {
+  const only = stage === 'all' ? undefined : stage;
   const season = await store.findSeason(seasonId);
   const named = season === undefined ? undefined : await store.seasonStatKeys(season.id);
   if (season === undefined || named === undefined) return undefined;
@@ -317,9 +328,9 @@ export async function statisticsSource(
     store.teams(season.id),
     store.playerTotals(season.id),
     store.playerTeams(season.id),
-    store.teamStatTotals(season.id),
-    store.teamTurnoverGames(season.id),
-    store.sideAsTeamGames(season.id),
+    store.teamStatTotals(season.id, only),
+    store.teamTurnoverGames(season.id, only),
+    store.sideAsTeamGames(season.id, only),
   ]);
   // A team in the bin, kept in the standings for its results (A-17), is not in the statistics.
   const settings = new Map(
@@ -348,12 +359,12 @@ export async function statisticsSource(
   for (const row of totals) {
     const own = teamsOf.get(row.personId) ?? [];
     if (own.length === 0) continue;
-    if (own.every(shownTeam)) stored.push(row);
+    if (own.every(shownTeam) && only === undefined) stored.push(row);
     else if (own.some(shownTeam)) mixed.add(row.personId);
   }
   const hiddenTeamIds = new Set(teams.filter((t) => !shownTeam(t.id)).map((t) => t.id));
   const recomputed =
-    mixed.size === 0 ? [] : await recompute(store, season.id, mixed, hiddenTeamIds);
+    mixed.size === 0 ? [] : await recompute(store, season.id, mixed, hiddenTeamIds, stage);
   const rows: Array<{
     personId: string;
     teamIds: string[];

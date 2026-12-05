@@ -2,10 +2,19 @@
 // the product's own commands and goes on; a refusal comes back to its own screen; a league
 // with no current season gets one before its divisions; the type screen asks first instead
 // of overwriting rules (S-227); a league already set up is never walked through again.
-import { createSeason, getSeason, listDivisions, readLeagueSetup } from '@srleagues/core';
+import {
+  createSeason,
+  getSeason,
+  listDivisions,
+  readLeagueSetup,
+  saveSitePages,
+  startingPagesOf,
+} from '@srleagues/core';
 import {
   defaultSeasonRules,
   leagueTypePreset,
+  startingDesign,
+  type PagesDocument,
   sportOf,
   withSportRules,
 } from '@srleagues/contracts';
@@ -307,5 +316,139 @@ describe('the sport on the first screen (step 2.290)', () => {
       await run({ step: 'type', intent: 'save', type: 'school', sport: 'volleyball' }),
     ).toEqual({ home: false, step: 'type', query: { ask: 'school', sport: 'volleyball' } });
     expect((await read()).sport).toEqual({ key: 'basketball', name: null });
+  });
+});
+
+describe("the kind's starting pages (step 2.311)", () => {
+  /** The stand-in keeps no site: these runs see one, its draft kept here, and its releases. */
+  function withSite(slug: string, change: { notSetUp?: boolean } = {}) {
+    const base = setup(slug, change);
+    const site = {
+      draft: { version: 1 } as unknown,
+      version: 1,
+      published: 0,
+      startingDesign: 'crest',
+      design: startingDesign('crest') as unknown,
+    };
+    const deps: typeof base.deps = {
+      ...base.deps,
+      transaction: (context, work) =>
+        base.deps.transaction(context, (tx) =>
+          work({
+            ...tx,
+            leagues: {
+              ...tx.leagues,
+              latestSiteRelease: async () => ({
+                number: 1,
+                startingDesign: 'crest',
+                design: startingDesign('crest'),
+              }),
+              sitePagesDraft: async () => ({ pages: site.draft, version: site.version }),
+              saveSitePagesDraft: async (pages, version) => {
+                if (version !== site.version) return false;
+                site.draft = pages;
+                site.version += 1;
+                return true;
+              },
+              siteDesignDraft: async () => ({
+                design: site.design,
+                startingDesign: site.startingDesign,
+                version: site.version,
+              }),
+              saveSiteDesignDraft: async (draft, version) => {
+                if (version !== site.version) return false;
+                site.design = draft.design;
+                site.startingDesign = draft.startingDesign;
+                site.version += 1;
+                return true;
+              },
+              publishSiteRelease: async () => {
+                site.published += 1;
+                return 'never';
+              },
+            },
+          }),
+        ),
+    };
+    const run = (fields: Record<string, string>) => runSetupStep(fields, base.context, deps);
+    const home = () =>
+      (site.draft as PagesDocument).pages?.home?.sections
+        .filter((b) => b.hidden !== true)
+        .map((b) => b.type);
+    const confirm = async (type: string) =>
+      run({ step: 'type', intent: 'save', type, confirmed: 'yes', ...(await base.shown()) });
+    return { ...base, deps, run, confirm, site, home };
+  }
+
+  it('a league made as a school league has the association pages in its draft; another kind changes them', async () => {
+    const { run, site, home, shown, read } = withSite('still-waters', { notSetUp: true });
+    await run({ step: 'type', intent: 'save', type: 'school' });
+    expect((await read()).type).toBe('school');
+    expect(home()).toEqual([
+      'banner',
+      'upcoming',
+      'standings',
+      'schools',
+      'bracket',
+      'recent-results',
+      'sponsors',
+    ]);
+    // And its own design in the draft design (part b, T-959), unpublished.
+    expect(site).toMatchObject({
+      startingDesign: 'association',
+      design: startingDesign('association'),
+    });
+    // Chosen again before the set-up is done: the rec pages replace them.
+    await run({
+      step: 'type',
+      intent: 'save',
+      type: 'recreational',
+      confirmed: 'yes',
+      ...(await shown()),
+    });
+    expect((await read()).type).toBe('recreational');
+    expect(home()?.[1]).toBe('headline-numbers');
+    expect(site).toMatchObject({ startingDesign: 'crest', design: startingDesign('crest') });
+    expect((site.draft as PagesDocument).pages?.awards).toEqual(
+      startingPagesOf('recreational').awards,
+    );
+    expect(site.published).toBe(0);
+    // "Skip the set-up" marks it set up (the stand-in's set-up rows are shared by the file).
+    expect(await run({ step: 'type', intent: 'skip-all' })).toEqual({ home: true });
+  });
+
+  it('an edit made in Edit site saves, and is kept when another kind is chosen', async () => {
+    const { run, site, deps, context, shown } = withSite('still-waters', { notSetUp: true });
+    await run({ step: 'type', intent: 'save', type: 'school' });
+    const home = (site.draft as PagesDocument).pages?.home;
+    if (home === undefined) throw new Error('no home');
+    const moved = { sections: [...home.sections.slice(1), ...home.sections.slice(0, 1)] };
+    const pages = { version: 1 as const, pages: { home: moved } };
+    const saved = await saveSitePages(context, { pages, draftVersion: site.version }, deps);
+    expect(saved.ok).toBe(true);
+    await run({
+      step: 'type',
+      intent: 'save',
+      type: 'youth',
+      confirmed: 'yes',
+      ...(await shown()),
+    });
+    // Home is the owner's now and kept; the Awards page the draft did not hold is written.
+    expect((site.draft as PagesDocument).pages?.home).toEqual(moved);
+    expect((site.draft as PagesDocument).pages?.awards).toEqual(
+      startingPagesOf('recreational').awards,
+    );
+    expect(site.published).toBe(0);
+    expect(await run({ step: 'type', intent: 'skip-all' })).toEqual({ home: true });
+  });
+
+  it('a league already set up keeps its draft when its kind changes', async () => {
+    const { site, confirm, read } = withSite('still-waters');
+    expect((await read()).offered).toBe(false);
+    await confirm('school');
+    expect((await read()).type).toBe('school');
+    expect(site.draft).toEqual({ version: 1 });
+    expect(site.startingDesign).toBe('crest');
+    expect(site.published).toBe(0);
   });
 });

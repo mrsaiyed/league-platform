@@ -14,6 +14,7 @@ import { freshSchema, newDivision, newLeague, newSeason } from '../schema/schema
 import { accessStore } from './access-store.ts';
 import { activityLogStore } from './activity-log-store.ts';
 import { contentStore } from './content-store.ts';
+import { logosStore } from './logos-store.ts';
 
 let pglite: PGlite;
 let db: DatabaseHandle;
@@ -30,6 +31,7 @@ const depsOf = () => ({
   transaction: commandTransaction(db, (scope) => ({
     jobs: { enqueue: async () => {} },
     content: contentStore(scope),
+    logos: logosStore(scope),
     access: accessStore(scope),
     activity: activityLogStore(scope),
   })),

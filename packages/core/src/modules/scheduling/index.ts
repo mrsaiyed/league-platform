@@ -2,6 +2,20 @@
 export { applyDraftChange, type ApplyChangeResult } from './rules/apply-change.ts';
 export { applyDraft, type ApplyDraftResult } from './rules/apply-draft.ts';
 export { findClashes } from './rules/find-clashes.ts';
+export {
+  bracketProblems,
+  bracketWinner,
+  fillBracket,
+  placedToSlots,
+  placeId,
+  type BracketGame,
+  type BracketProblem,
+  type BracketSide,
+  type BracketSlot,
+  type FilledSlot,
+  type PlacedSide,
+  type PlacedSlot,
+} from './bracket.ts';
 export type {
   ChangeError,
   Clash,
@@ -91,6 +105,14 @@ export {
   discardScheduleDraft,
   type DiscardScheduleDraftError,
 } from './commands/discard-schedule-draft.ts';
+export {
+  bracketView,
+  getBracket,
+  type BracketView,
+  type GetBracketError,
+  type PublicBracket,
+} from './commands/get-bracket.ts';
+export { setBracket, type BracketSet, type SetBracketError } from './commands/set-bracket.ts';
 export {
   getScheduleDraft,
   type GetScheduleDraftError,

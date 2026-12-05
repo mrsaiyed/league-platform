@@ -27,6 +27,7 @@ import {
   waitFor,
   whatWentWrong,
   answered,
+  openTeamPart,
 } from './web-browser-kit.mjs';
 
 const failures = [];
@@ -112,6 +113,7 @@ if (built) {
         .waitFor({ timeout: 10_000 });
     };
     const removeTeamHere = async (p) => {
+      await openTeamPart(p, 'remove');
       const panel = p.locator('section', {
         has: p.getByRole('heading', { name: 'Remove this team' }),
       });
@@ -127,6 +129,7 @@ if (built) {
     await toTeams(page);
     await addTeam(page, kites.team);
     const teamAddress = page.url().replace(/\?.*$/, '');
+    await openTeamPart(page, 'add');
     const form = page.locator('form', { has: page.locator('input[name=firstName]') });
     await form.locator('input[name=firstName]').fill(kites.first);
     await form.locator('input[name=lastName]').fill(kites.last);

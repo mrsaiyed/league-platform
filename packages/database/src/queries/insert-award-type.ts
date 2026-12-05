@@ -23,6 +23,7 @@ export async function insertAwardType(scope: LeagueScope, type: NewAwardType): P
       name: type.name,
       source_key: type.sourceKey,
       sort_order: type.sortOrder,
+      cadence: type.cadence,
     })
     .onConflict((oc) => oc.column('id').doNothing())
     .returning('id')

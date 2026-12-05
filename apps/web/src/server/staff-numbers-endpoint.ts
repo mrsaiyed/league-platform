@@ -37,6 +37,7 @@ import { buildBoxScores, buildPlays, gameWords } from '../features/live-game/bui
 import { gameNumbersView, type GameNumbersView } from '../features/live-game/game-numbers-view.ts';
 import { staffNumbersParts } from '../features/staff-numbers/index.ts';
 import { loadStatsPage, parseBy } from '../features/stats-pages/build-stats.ts';
+import { parseStage } from '../features/stats-pages/season-stage.ts';
 import {
   statsTablesView,
   type StatsTablesView,
@@ -85,6 +86,12 @@ const id = z
   .transform((value) => value.toLowerCase())
   .pipe(z.uuid());
 
+/** The games the page counts (step 2.303): the regular season when none is asked. */
+const stage = z
+  .string()
+  .optional()
+  .transform((value) => parseStage(value));
+
 /** What the page asks about: its own kind, and the season, team or game it shows. */
 export const staffNumbersQuestion = z.discriminatedUnion('page', [
   z.object({
@@ -94,8 +101,9 @@ export const staffNumbersQuestion = z.discriminatedUnion('page', [
       .string()
       .optional()
       .transform((value) => parseBy(value)),
+    stage,
   }),
-  z.object({ page: z.literal('team'), season: id, team: id }),
+  z.object({ page: z.literal('team'), season: id, team: id, stage }),
   z.object({ page: z.literal('game'), game: id }),
 ]);
 export type StaffNumbersQuestion = z.output<typeof staffNumbersQuestion>;
@@ -184,6 +192,7 @@ async function moreFor(
         seasonId: question.season,
         teamId: question.team,
         viewer,
+        stage: question.stage,
       });
       if (stats === undefined || !stats.playerLinesShown) return null;
       const view = teamStatsView(stats);
@@ -194,6 +203,7 @@ async function moreFor(
     // nothing, and the answer is the one for a page with nothing kept back.
     const table = await readStatisticsTable(store, {
       seasonId: question.season,
+      stage: question.stage,
       viewing: {
         leagueId: league.id,
         viewer,
@@ -210,6 +220,7 @@ async function moreFor(
       leagueId: league.id,
       seasonId: question.season,
       by: question.by,
+      stage: question.stage,
       viewer,
     });
     if ('code' in data) return null;
@@ -272,6 +283,7 @@ async function gameMore(
         boxScores,
         plays: buildPlays(staff.value, gameWords()),
         live: snapshot.value.status === 'live',
+        fromOldSite: staff.value.playsFromOldSite === true,
         selfAddress: leagueUrl(league, 'game', { game: gameId }),
       }),
     };

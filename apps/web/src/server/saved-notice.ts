@@ -20,6 +20,10 @@ export const noticeScreens = [
   // A tracked game's box score edited in its grid (step 2.65): the plays it added.
   'tracked-grid',
   'schedule',
+  // A round of the schedule marked "Playoffs" or not (step 2.302): said at the round.
+  'playoffs',
+  // A season's playoff bracket saved (step 2.304): said at the bracket.
+  'bracket',
   'people',
   'person',
   'divisions',

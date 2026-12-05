@@ -141,6 +141,10 @@ describe('npm run league:make with no terminal', () => {
       '',
     );
     expect(chosen.stdout).toContain('Design          midnight-gold, with its main #0a3d62;');
+    const moving = await runScript([...every(), '--for-transfer'], '');
+    expect(moving.stdout).toContain('Design          heritage-navy;');
+    const named = await runScript([...every(), '--for-transfer', '--design', 'crest-light'], '');
+    expect(named.stdout).toContain('Design          crest-light;');
     expect(await rowsIn('leagues')).toBe(0);
   });
 
@@ -150,7 +154,9 @@ describe('npm run league:make with no terminal', () => {
       '',
     );
     expect(ran.code).toBe(2);
-    expect(ran.stderr).toContain('Starting design: one of crest, crest-light, midnight-gold');
+    expect(ran.stderr).toContain(
+      'Starting design: one of crest, crest-light, midnight-gold, heritage-navy, clean-court or association',
+    );
     expect(ran.stderr).toContain('Accent color: a color written #rrggbb');
     expect(ran.stdout).not.toContain('This will make');
     expect(await rowsIn('leagues')).toBe(0);

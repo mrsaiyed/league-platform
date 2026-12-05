@@ -199,6 +199,11 @@ export type StartupDeps = {
    */
   readonly say?: (line: string) => void;
   /**
+   * Local work and tests only: writes a text file on this computer, replacing one of that
+   * name (the transfer's report beside the export, step 2.301). Left out, nothing is written.
+   */
+  readonly writeTextFile?: (file: string, text: string) => void;
+  /**
    * When the sign-in service is asked again while signing in is shut (step 2.212); left out,
    * a real timer. Tests give a clock of their own.
    */
@@ -270,6 +275,7 @@ export async function startWebApp(config: Config, deps: StartupDeps): Promise<We
             ? undefined
             : config.LOCAL_SIMULATED_ASSOCIATION,
         sourceExport: config.LOCAL_SOURCE_EXPORT,
+        forfeitNumbers: config.LOCAL_FORFEIT_NUMBERS,
       });
     }
     const ports = standInPorts(options);
@@ -719,13 +725,22 @@ type MadeUpChoices = {
   readonly simulatedAssociation?: string | undefined;
   /** LOCAL_SOURCE_EXPORT, when set: the export brought into a draft league (step 2.260). */
   readonly sourceExport?: string | undefined;
+  /** LOCAL_FORFEIT_NUMBERS: how the export's ruled forfeits count (S-300; as the old site). */
+  readonly forfeitNumbers?: 'as-old-site' | 'not-counted' | undefined;
 };
 
 /** Local work and tests on the made-up database in memory (record 055). */
 async function onMadeUpDatabase(
   options: StandInOptions,
   deps: StartupDeps,
-  { demoLeague, exportDelayMs, simulatedLeague, simulatedAssociation, sourceExport }: MadeUpChoices,
+  {
+    demoLeague,
+    exportDelayMs,
+    simulatedLeague,
+    simulatedAssociation,
+    sourceExport,
+    forfeitNumbers,
+  }: MadeUpChoices,
 ): Promise<WebPorts> {
   // The sign-in stand-in first: it refuses a site address that is not local or a test name.
   const signIn = standInSignIn(options);
@@ -779,9 +794,18 @@ async function onMadeUpDatabase(
     ...(association === undefined ? {} : { association }),
     ...(exported === undefined
       ? {}
-      : { sourceExport: { data: exported.data, waiting: exported.waiting } }),
+      : {
+          sourceExport: {
+            data: exported.data,
+            waiting: exported.waiting,
+            forfeitNumbers: forfeitNumbers ?? 'as-old-site',
+          },
+        }),
   });
   const transferred = made.transferred;
+  // The transfer's report, said again once everything else of the start is done (step 2.301).
+  let transferReport: readonly string[] = [];
+  let transferReportFile: string | undefined;
   if (transferred !== undefined && !transferred.ok) {
     await made.close();
     throw new StartupError(
@@ -791,10 +815,22 @@ async function onMadeUpDatabase(
   if (transferred !== undefined && transferred.ok) {
     const base = options.publicBaseUrl.replace(/\/$/, '');
     const { plan, done } = transferred.outcome;
-    for (const line of describeSourceTransfer(plan, done, false)) deps.say?.(line);
-    deps.say?.(
-      `Transferred league ready (a draft only its owner sees): ${database.transferredLeague.name} at ${base}${leagueUrl(database.transferredLeague, 'home')}. Sign in as its owner at ${base}/signin/made-up-people.`,
-    );
+    const ready = `Transferred league ready (a draft only its owner sees): ${database.transferredLeague.name} at ${base}${leagueUrl(database.transferredLeague, 'home')}. Sign in as its owner at ${base}/signin/made-up-people.`;
+    transferReport = [...describeSourceTransfer(plan, done, false), ready];
+    for (const line of transferReport) deps.say?.(line);
+    // The report also goes to a file beside the export (step 2.301), so it can be read again
+    // after the window has scrolled on; a file that cannot be written does not stop the start.
+    if (exported !== undefined && exported.ok && deps.writeTextFile !== undefined) {
+      try {
+        deps.writeTextFile(exported.reportFile, `${transferReport.join('\n')}\n`);
+        transferReportFile = exported.reportFile;
+        deps.say?.(`The transfer's report is also in ${exported.reportFile}.`);
+      } catch (error) {
+        deps.say?.(
+          `The transfer's report could not be written to ${exported.reportFile} (${error instanceof Error ? error.message : 'unknown'}); it is only in this window.`,
+        );
+      }
+    }
   }
   const simulated = made.simulated;
   const report = made.simulatedReport;
@@ -852,6 +888,16 @@ async function onMadeUpDatabase(
     throw error;
   }
   signIn.startKeeping();
+  // The site is ready: the transfer's report once more, last, so the lines the start printed
+  // after it (the other leagues, Next.js's own) do not leave it out of sight (step 2.301).
+  if (transferReport.length > 0) {
+    deps.say?.(
+      transferReportFile === undefined
+        ? "The site is ready. The transfer's report again:"
+        : `The site is ready. The transfer's report again (also in ${transferReportFile}):`,
+    );
+    for (const line of transferReport) deps.say?.(line);
+  }
   // No worker can reach a database in this process's memory, so the app builds an export
   // itself (step 2.132): the one just asked for, after LOCAL_EXPORT_DELAY_MS.
   const exportBuild = madeUpExportBuild({
@@ -893,7 +939,8 @@ async function onMadeUpDatabase(
         [
           ...(demoLeague ? madeUpPeopleLeagues(database) : database.seedLeagues),
           // The simulated league's owner, who acts for it (simulate-league.ts, step 2.236).
-          // The transferred league's owner, who sees the draft (step 2.260).
+          // The transferred league's owner, who sees the draft (step 2.260), and its editor
+          // (2.299 part 3, the editor's League settings).
           ...(transferred === undefined
             ? []
             : [
@@ -901,7 +948,7 @@ async function onMadeUpDatabase(
                   slug: database.transferredLeague.slug,
                   name: database.transferredLeague.name,
                   owner: database.transferredLeague.owner,
-                  members: [],
+                  members: [{ ...database.transferredLeague.editor, role: 'editor' as const }],
                 },
               ]),
           // The simulated association's owner, of every one of its leagues (step 2.294).

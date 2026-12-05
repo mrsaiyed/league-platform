@@ -10,7 +10,7 @@ import type { ActivityEntry, Grant } from '../access/index.ts';
 import type { GameRecord } from '../games/index.ts';
 import type { DraftRecord } from '../scheduling/index.ts';
 import type { ScheduleState } from '../scheduling/index.ts';
-import type { ImportRecord, ImportScoresTx } from './ports.ts';
+import { pastImportLimit, type ImportRecord, type ImportScoresTx } from './ports.ts';
 import type { SeasonNames } from './read-fixtures.ts';
 
 export type MemoryImports = {
@@ -131,6 +131,23 @@ export function memoryImports(state: Partial<MemoryImports> = {}) {
         findSeason: async (id) => s.seasons.find((x) => x.id === id),
         seasonArchived: async () => false,
         seasonNames: async () => s.names,
+        insertSourceTransferRecord: async (value) => {
+          const id = importUuid(s.imports.length + 1);
+          s.imports.push({
+            id,
+            seasonId: null,
+            kind: 'source-transfer',
+            status: 'applied',
+            accountId: value.accountId,
+            fileName: value.fileName,
+            report: value.record,
+            created: { version: 1 },
+            appliedAt: '2026-12-02T00:00:00.000Z',
+            undoneAt: null,
+            version: 1,
+          });
+          return id;
+        },
         insert: async (value) => {
           if (!s.seasons.some((x) => x.id === value.seasonId)) return 'no-season';
           const id = importUuid(s.imports.length + 1);
@@ -150,6 +167,16 @@ export function memoryImports(state: Partial<MemoryImports> = {}) {
           return { id, version: 1 };
         },
         find: async (id) => s.imports.find((x) => x.id === id),
+        listPastFixtureImports: async (season) =>
+          s.imports
+            .filter(
+              (x) =>
+                x.seasonId === season &&
+                x.kind === 'fixtures' &&
+                (x.status === 'applied' || x.status === 'undone'),
+            )
+            .sort((a, b) => (b.appliedAt ?? '').localeCompare(a.appliedAt ?? ''))
+            .slice(0, pastImportLimit),
         save: async (id, change, version) => {
           const at = s.imports.findIndex((x) => x.id === id);
           const found = s.imports[at];
@@ -230,6 +257,8 @@ export function memoryImports(state: Partial<MemoryImports> = {}) {
         setGivenFormat: async () => undefined,
         flagDayNotRecorded: async () => false,
         storeForfeitOldScore: async () => false,
+        storeRuledForfeit: async () => false,
+        binRuledForfeitAdjustments: async () => [],
         listSeasonAssignments: async () => ({ games: [], assignments: [] }),
         isAssigned: async () => false,
         assign: async () => false,

@@ -41,8 +41,12 @@ export type HeroProps = {
   readonly title: string;
   /** A tiny label over the title: the season. */
   readonly kicker?: string | undefined;
+  /** A short badge over the title, the admin's own words (step 2.307). */
+  readonly badge?: string | undefined;
   /** One sentence under the title. */
   readonly text?: string | undefined;
+  /** A second line under the text, in any script; right-to-left stays right-to-left. */
+  readonly line?: string | undefined;
   readonly actions?: readonly HeroAction[];
   /**
    * A picture of the league's own, laid under the band's color. Left out, the band is
@@ -53,6 +57,11 @@ export type HeroProps = {
   readonly columnClass?: string | undefined;
   /** What stands beside the words on a laptop and under them on a phone: a live game. */
   readonly children?: ReactNode;
+  /**
+   * The title's heading level: 1 on the page itself, 2 where the band is drawn inside another
+   * page that has its own title (Edit site's mirror, step 2.308).
+   */
+  readonly titleLevel?: 1 | 2;
 };
 
 /**
@@ -63,12 +72,16 @@ export type HeroProps = {
 export function Hero({
   title,
   kicker,
+  badge,
   text,
+  line,
   actions = [],
   picture,
   columnClass,
   children,
+  titleLevel = 1,
 }: HeroProps) {
+  const Title = titleLevel === 1 ? 'h1' : 'h2';
   const [first, second] = titleLines(title);
   const letters = longestLine([first, second]);
   return (
@@ -89,8 +102,13 @@ export function Hero({
       </svg>
       <div className={columnClass ? `ui-hero-inner ${columnClass}` : 'ui-hero-inner'}>
         <div className="ui-hero-words">
+          {badge ? (
+            <p className="ui-hero-badge" dir="auto">
+              {badge}
+            </p>
+          ) : null}
           {kicker ? <p className="ui-kicker">{kicker}</p> : null}
-          <h1 className="ui-hero-title" dir="auto">
+          <Title className="ui-hero-title" dir="auto">
             <span>{first}</span>
             {second === undefined ? null : (
               <>
@@ -98,10 +116,15 @@ export function Hero({
                 <span className="ui-hero-title-pop">{second}</span>
               </>
             )}
-          </h1>
+          </Title>
           {text ? (
             <p className="ui-hero-text" dir="auto">
               {text}
+            </p>
+          ) : null}
+          {line ? (
+            <p className="ui-hero-line" dir="auto">
+              {line}
             </p>
           ) : null}
           {actions.length > 0 ? (

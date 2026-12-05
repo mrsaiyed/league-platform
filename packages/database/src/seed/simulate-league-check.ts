@@ -31,9 +31,10 @@
 //   leaders), read with the league's own name rule, holds a player's last name as a whole
 //   word; and the league has not confirmed showing children in full.
 // Each failing check is named, and its detail names the games, players or teams it found wrong.
+import { isDeepStrictEqual } from 'node:util';
 import type { PGlite } from '@electric-sql/pglite';
 import { sql } from 'kysely';
-import { leagueTypePreset, SeasonRules } from '@srleagues/contracts';
+import { leagueTypePreset, presetDesign, SeasonRules } from '@srleagues/contracts';
 import {
   publicViewer,
   readGamePage,
@@ -41,6 +42,7 @@ import {
   readStandings,
   readStatisticsTable,
   readStatLeaders,
+  startingPagesOf,
 } from '@srleagues/core';
 import { createDatabase } from '../db/create-database.ts';
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
@@ -279,10 +281,12 @@ export async function checkSimulatedLeague(
     const decided = plan.games.filter((g) => expectedGame(g, rules).home !== null).length;
     const wins = lines.reduce((s, l) => s + l.wins, 0);
     const losses = lines.reduce((s, l) => s + l.losses, 0);
+    // A drawn game (step 2.322) is a tie on each side's line: two ties, one game.
+    const ties = lines.reduce((s, l) => s + l.ties, 0);
     checks.push({
       name: 'wins-equal-losses',
-      ok: wins === losses && wins === decided,
-      detail: `${wins} wins, ${losses} losses, ${decided} games decided in the plan`,
+      ok: wins === losses && ties % 2 === 0 && wins + ties / 2 === decided,
+      detail: `${wins} wins, ${losses} losses, ${ties / 2} draws, ${decided} games decided in the plan`,
     });
 
     const balance = tables.map((t) => {
@@ -599,6 +603,58 @@ export async function checkSimulatedLeague(
       const want = plan.leagueType === null ? null : leagueTypePreset(plan.leagueType).divisionWord;
       if (want !== null && !JSON.stringify(found.wording).includes(`"${want.one}"`))
         shapeWrong.push(`the league's word for a division is not ${want.one}`);
+      // The kind's starting pages are in the site's draft, unpublished (step 2.311).
+      const set = plan.leagueType === null ? null : leagueTypePreset(plan.leagueType).startingPages;
+      if (set !== null) {
+        const draft = (
+          await pglite.query<{ pages: unknown }>(
+            'select pages_draft as pages from sites where league_id = $1',
+            [leagueId],
+          )
+        ).rows[0]?.pages;
+        const want = { version: 1, pages: startingPagesOf(set) };
+        if (!isDeepStrictEqual(draft, want))
+          shapeWrong.push(`the site's draft does not hold the ${set} starting pages`);
+      }
+      // And its starting design, in the draft design (step 2.311 part b, T-959).
+      if (plan.leagueType !== null) {
+        const key = leagueTypePreset(plan.leagueType).startingDesign;
+        const site = (
+          await pglite.query<{ design: unknown; starting: string }>(
+            'select design_draft as design, starting_design as starting from sites where league_id = $1',
+            [leagueId],
+          )
+        ).rows[0];
+        if (site?.starting !== key || !isDeepStrictEqual(site.design, presetDesign(key)))
+          shapeWrong.push(`the site's draft design is not the ${key} design`);
+      }
+    }
+    // And PUBLISHED (step 2.319): what a visitor is given is the kind's design and pages.
+    if (plan.leagueType !== null) {
+      const preset = leagueTypePreset(plan.leagueType);
+      const release = (
+        await pglite.query<{ design: unknown; pages: unknown; starting: string }>(
+          `select design, pages, starting_design as starting from site_releases
+           where league_id = $1 order by number desc limit 1`,
+          [leagueId],
+        )
+      ).rows[0];
+      if (release === undefined) shapeWrong.push('the site has no published release');
+      else {
+        if (
+          release.starting !== preset.startingDesign ||
+          !isDeepStrictEqual(release.design, presetDesign(preset.startingDesign))
+        )
+          shapeWrong.push(
+            `the public site is not in the ${preset.startingDesign} design (the kind's own look is not published)`,
+          );
+        const set = preset.startingPages;
+        const wantPages = set === null ? null : { version: 1, pages: startingPagesOf(set) };
+        if (wantPages !== null && !isDeepStrictEqual(release.pages, wantPages))
+          shapeWrong.push(
+            `the public site does not hold the ${preset.startingPages} starting pages (not published)`,
+          );
+      }
     }
     const divisionNames = (
       await pglite.query<{ name: string }>(

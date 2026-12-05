@@ -12,6 +12,10 @@
 // A half whose team is in the bin waits for the team (as a game does). An archived
 // season is read-only (O-12): a restore there is refused; the admin adds the
 // adjustment again with its reason instead (T-574).
+//
+// A ruled forfeit's pair (S-300) comes back only while its game still has the kept
+// ruling: a reopening takes the ruling off with the pair, and a game since recorded
+// another way would otherwise have its result moved again (lane 2.286, C1).
 import { z } from 'zod';
 import { defineCommand, fail, ok, type Result } from '../../../command/index.ts';
 import { recordActivity } from '../../access/index.ts';
@@ -56,10 +60,15 @@ export const restoreAdjustment = defineCommand({
   }): Promise<Result<RestoredAdjustment, RestoreAdjustmentError>> => {
     const found = await tx.standings.findBinnedAdjustment(input.adjustmentId);
     if (found === undefined) return fail({ code: 'adjustment-not-found' });
-    const { seasonId, gameId } = found;
+    const { seasonId, gameId, ruledForfeitGameId } = found;
     // The game's lock before the season's, the order an overturn and a reopen take them in.
-    if (gameId !== null && !(await tx.scoringSessions.lockGame(gameId))) {
+    const lockedGame = gameId ?? ruledForfeitGameId;
+    if (lockedGame !== null && !(await tx.scoringSessions.lockGame(lockedGame))) {
       return fail({ code: 'adjustment-game-changed' });
+    }
+    if (ruledForfeitGameId !== null) {
+      const game = await tx.games.find(ruledForfeitGameId);
+      if (game?.ruledForfeit !== true) return fail({ code: 'adjustment-game-changed' });
     }
     await tx.standings.lockSeason(seasonId);
     if (gameId !== null) {

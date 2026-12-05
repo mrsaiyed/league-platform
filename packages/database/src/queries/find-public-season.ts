@@ -47,6 +47,7 @@ export async function findPublicSeason(
         ? query
             .orderBy(sql`seasons.is_current desc`)
             .orderBy(sql`seasons.starts_on desc nulls last`)
+            .orderBy(sql`seasons.created_at desc`)
             .orderBy('seasons.name')
         : query.where('seasons.slug', '=', which.seasonSlug);
   }

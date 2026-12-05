@@ -107,10 +107,14 @@ const excused = new Map([
   // Every row names its league with the season or game it belongs to (the composite
   // foreign keys teams_season, games_season, rounds_season, game_assignments_game), so
   // with any one of these taken out the statement's other league filter still holds.
-  ['games-for-lists.ts#2', "keyed by g.id, the game #3 and #4 hold to the scope's league"],
-  ['games-for-lists.ts#3', "the join's s.league_id = g.league_id and #4 still hold the game"],
-  ['games-for-lists.ts#4', "the join's s.league_id = g.league_id and #3 still hold the season"],
-  ['games-for-lists.ts#5', "keyed by g.id, the game #3 and #4 hold to the scope's league"],
+  ['games-for-lists.ts#2', "keyed by g.id, the game #4 and #5 hold to the scope's league"],
+  ['games-for-lists.ts#3', "keyed by g.id, the game #4 and #5 hold to the scope's league"],
+  ['games-for-lists.ts#4', "the join's s.league_id = g.league_id and #5 still hold the game"],
+  ['games-for-lists.ts#5', "the join's s.league_id = g.league_id and #4 still hold the season"],
+  [
+    'games-for-lists.ts#6',
+    "keyed by g.id, the game the caller holds to the scope's league; the key (league_id, game_id) to games keeps the assignment in g's league",
+  ],
   ['list-earlier-rounds.ts#1', "keyed by g.id, the game #2 and #3 hold to the scope's league"],
   ['list-earlier-rounds.ts#2', "the join's s.league_id = g.league_id and #3 still hold the game"],
   ['list-earlier-rounds.ts#3', "the join's s.league_id = g.league_id and #2 still hold the season"],
@@ -128,6 +132,13 @@ const excused = new Map([
   ],
   ['remove-table-player.ts#5', 'only narrows which entries keep a person #4 holds to the league'],
   ['list-season-teams.ts#3', "#1 keeps the teams to the scope's league; teams_season the rest"],
+  // Step 2.305: the count that places an award given by hand is of one season's awards, and
+  // awards_season ties each to its season's league; another league's season is refused by
+  // that key at the insert, so the count over it is never used.
+  [
+    'insert-given-award.ts#1',
+    "season_id and awards_season hold the last order to the season's league",
+  ],
   // Step 2.224, part 3: one statement whose tables are joined on league_id (`on x.league_id
   // = y.league_id`): with any one table's filter taken out, another table's filter and the
   // join's equality still hold every row to the scope's league.
@@ -160,9 +171,29 @@ const excused = new Map([
     'only locks, in id order, the games #2 then writes with the league named (step 2.278)',
   ],
   ['lock-team-games.ts#2', "keyed by the game ids #1's league-filtered read chose (step 2.278)"],
-  ['insert-published-games.ts#4', 'the home team read for its division; games_home_team refuses'],
-  ['insert-published-games.ts#5', 'the away team read for its division; games_away_team refuses'],
-  ['insert-published-games.ts#6', "a court found at the game's venue; games_court refuses"],
+  [
+    'insert-published-games.ts#4',
+    "the round's playoff stage read for a new game (step 2.302); games_stage refuses another season's",
+  ],
+  ['insert-published-games.ts#5', 'the home team read for its division; games_home_team refuses'],
+  ['insert-published-games.ts#6', 'the away team read for its division; games_away_team refuses'],
+  ['insert-published-games.ts#7', "a court found at the game's venue; games_court refuses"],
+  [
+    'insert-published-games.ts#8',
+    "the season's highest game number; games_season refuses another league's season",
+  ],
+  [
+    'list-round-games.ts#2',
+    "the games of the round #1 found in the league (step 2.302); games_round refuses another league's",
+  ],
+  [
+    'move-games-to-stage.ts#2',
+    "the stage #1 made for the league's season (step 2.302); a season of another league has none",
+  ],
+  [
+    'move-games-to-stage.ts#3',
+    "games of the season whose stage #2 found (step 2.302); games_stage refuses another league's",
+  ],
   ['insert-roster-entry.ts#1', "the sort over the entry's own team; roster_entries_team refuses"],
   [
     'insert-award-type.ts#1',
@@ -194,7 +225,15 @@ const excused = new Map([
   ['list-venues.ts#2', "courts are kept only for the venues #1's league-filtered read found"],
   ['set-current-season.ts#2', 'the program of the season #1 found; seasons_program the rest'],
   ['set-current-season.ts#3', "keyed by the season id #1's league-filtered read found"],
-  ['update-published-game.ts#2', "a court found at the slot's venue; games_court refuses"],
+  [
+    'update-published-game.ts#2',
+    "a game of the slot's round in the league's season (step 2.302); a stage of another league is refused by games_stage",
+  ],
+  [
+    'update-published-game.ts#3',
+    "the regular stage of the league's season (step 2.302); a season of another league has none, and games_stage refuses",
+  ],
+  ['update-published-game.ts#4', "a court found at the slot's venue; games_court refuses"],
   ['update-season.ts#1', "#3, the write, names the scope's league again (and #2)"],
   ['update-season.ts#2', 'the program of the season #1 found; seasons_program the rest'],
   ['update-season.ts#3', "keyed by the season id #1's league-filtered read found"],
@@ -232,6 +271,14 @@ const excused = new Map([
     'an SQL piece the people queries select, joined to their rows; their filters are checked',
     'minor-by-age-sql.ts',
   ),
+  ...wholeFiles(
+    "an SQL piece the statistics reads add to their games' where clause: the stage is found by the game's own league (step 2.303); their filters are checked",
+    'stage-filter.ts',
+  ),
+  ...wholeFiles(
+    "no query of its own: the public bracket is read by the bracket's and the season teams' queries, whose filters are checked (step 2.304 part b)",
+    'list-public-bracket.ts',
+  ),
   ...wholeFiles('reads no table: a savepoint around another write', 'in-savepoint.ts'),
   ...wholeFiles(
     "reads no table: a lock keyed by the scope's own league (step 2.132, T-563)",
@@ -253,18 +300,28 @@ const excused = new Map([
     'insert-game-events.ts',
     'insert-invitation.ts',
     'insert-job.ts',
+    'insert-old-site-plays.ts',
     'insert-person.ts',
     'insert-role-grant.ts',
     'insert-rounds.ts',
     'insert-scoring-session.ts',
     'insert-season.ts',
     'insert-site-release.ts',
+    'insert-source-transfer-record.ts',
     'insert-standings-adjustment.ts',
     'insert-standings-coin-flip.ts',
     'insert-team.ts',
     'insert-venue.ts',
     'put-logo.ts',
+    'put-sponsor-logo.ts',
     'save-game-state.ts',
+  ),
+  // Step 2.305: both read only through givenAwards(scope) of given-award-select.ts, whose
+  // filter is taken out and caught by its own cases (awards-cases.test-helper.ts).
+  ...wholeFiles(
+    "reads only through given-award-select.ts's givenAwards(scope), whose filter its own cases catch",
+    'find-given-award.ts',
+    'list-given-awards.ts',
   ),
   ...wholeFiles(
     'makes a new league and its first rows: no league is set yet to filter by',
@@ -382,8 +439,18 @@ const excused = new Map([
 // update: 148. Step 2.282 added insert-award-type's and insert-award's clash checks (T-921):
 // 150. Step 2.282 fix 2 excused list-season-awards' two roster-place filters (each the
 // other's twin through the join): 152. Step 2.289 added count-leagues-started-today.ts (0052,
-// T-923): 153.
-const mostExcused = 156;
+// T-923): 153. Step 2.283 excused its sponsor inserts: 156. Step 2.284 added
+// insert-old-site-plays.ts (a plain insert; old_site_plays_game refuses another league's
+// game, T-936): 157. Step 2.288 added insert-source-transfer-record.ts (a plain insert of
+// the scope's own league id, T-941): 158. Step 2.302 excused seven (the playoff stage's reads
+// and writes, T-938): 168. Step 2.303 excused one whole file (stage-filter.ts, a piece of the
+// statistics reads), and 2.304 part b one more (list-public-bracket.ts, no query of its own):
+// 168 after the merge with the transfer lane. Step 2.305 excused insert-given-award.ts#1 (its
+// count keyed by a season, awards_season), find-given-award.ts and list-given-awards.ts (read
+// only through given-award-select.ts, whose filter is caught): 171 after the merge. Step
+// 2.323 added put-sponsor-logo.ts (an insert as put-logo.ts; its delete goes through
+// remove-sponsor-logo.ts, whose filter is caught): 172.
+const mostExcused = 172;
 
 /** Whole-file excuses: each file name with the one reason. */
 function wholeFiles(reason, ...files) {
@@ -425,8 +492,10 @@ const reviewedFiles = new Map(
     ['bin-published-games.ts', 2, '#1:4fe9f188'],
     ['lock-team-games.ts', 2, '#2:9d7c6560'],
     ['find-table-player.ts', 3, '#1:25235fe9 #2:9f5402e5 #3:c6fdbf4f'],
-    ['games-for-lists.ts', 5, '#2:737306aa #3:53141c2d #4:25c7777a #5:4ea42f7d'],
-    ['insert-published-games.ts', 7, '#4:c7893d9a #5:57bc3665 #6:06f4d20d'],
+    ['games-for-lists.ts', 6, '#2:737306aa #3:1636b106 #4:2d94aa12 #5:25c7777a #6:4ea42f7d'],
+    ['insert-published-games.ts', 8, '#4:391ac14f #5:c7893d9a #6:57bc3665 #7:06f4d20d #8:1b50c18a'],
+    ['list-round-games.ts', 2, '#2:18db62d0'],
+    ['move-games-to-stage.ts', 3, '#2:8dccb6a3 #3:edf4eadd'],
     ['insert-award-type.ts', 1, '#1:7e157198'],
     ['insert-award.ts', 1, '#1:181a1de5'],
     ['insert-sponsor.ts', 1, '#1:7195bd28'],
@@ -445,6 +514,7 @@ const reviewedFiles = new Map(
     ['list-game-roster.ts', 4, '#1:6751b205 #2:a9a687c9 #3:f6bbf1b1 #4:eb1ec702'],
     ['list-player-games.ts', 3, '#1:8b0bea21 #2:6b49d834 #3:021c7eee'],
     ['list-public-schedule.ts', 1, '#1:4ccdd30a'],
+    ['insert-given-award.ts', 1, '#1:c10a2352'],
     ['bin-standings-adjustment.ts', 2, '#2:59b952f5'],
     ['list-season-awards.ts', 3, '#2:d6ddda34 #3:8c33082d'],
     ['list-season-names.ts', 3, '#3:01b68703'],
@@ -458,7 +528,7 @@ const reviewedFiles = new Map(
     ['change-table-player.ts', 2, '#2:18dee5be'],
     ['restore-standings-adjustment.ts', 2, '#2:637e748a'],
     ['set-current-season.ts', 3, '#2:0bed84f4 #3:665c9135'],
-    ['update-published-game.ts', 3, '#2:93321121'],
+    ['update-published-game.ts', 5, '#2:2f6af9cf #3:200fc30c #4:93321121'],
     ['update-season.ts', 3, '#1:bcca7281 #2:0bed84f4 #3:a6718501'],
   ].map(([file, filters, prints]) => [file, { filters, prints }]),
 );

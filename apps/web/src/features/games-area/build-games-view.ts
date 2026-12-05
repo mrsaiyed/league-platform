@@ -19,6 +19,8 @@ export type GameRowView = {
   readonly awayScore: number | null;
   /** A final game's overtime periods (P7 §5.6), for its card's pill; null when none is known. */
   readonly overtimePeriods: number | null;
+  /** The old site's ruling sets its result (S-300): its reopen line says what goes with it. */
+  readonly ruledForfeit?: true;
   readonly startsAt: string | null;
   readonly scorekeepers: readonly string[];
   /**
@@ -87,6 +89,8 @@ export function buildGameRows(
    * were read on.
    */
   liveFrom: string,
+  /** The league has switched live stats off (step 2.174, S-331): listMyGames' answer. */
+  liveStatsOff = false,
 ): readonly GameRowView[] {
   return games.map((game) => {
     const status = statusOf(game.status);
@@ -112,12 +116,13 @@ export function buildGameRows(
       homeScore: game.homeScore,
       awayScore: game.awayScore,
       overtimePeriods: game.overtimePeriods,
+      ...(game.ruledForfeit === true ? { ruledForfeit: true as const } : {}),
       startsAt: game.startsAt,
       scorekeepers: names.scorekeepers[game.id] ?? [],
       hasPlays: game.hasPlays,
       playsRecorded: game.hasPlays && status === 'live',
       lineupsSet: game.hasPlays && status !== 'live',
-      trackerLink: scoringWays(game, liveFrom).live,
+      trackerLink: scoringWays({ ...game, liveStatsOff }, liveFrom).live,
       liveFirst: game.recording === 'live',
       canScore: game.scorable && open,
       // A decided game's sheet is linked to whoever may view it (T-519), so an archived

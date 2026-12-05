@@ -24,6 +24,7 @@ import {
   startNext,
   waitFor,
   whatWentWrong,
+  openTeamPart,
 } from './web-browser-kit.mjs';
 import { printsValue } from './printed-value.mjs';
 
@@ -181,7 +182,9 @@ if (browser !== null) {
       page.waitForURL(/\/lakeside\/admin\/teams\/[0-9a-f-]{36}$/),
       page.locator('a.staff-row-link').filter({ hasText: teamName }).click(),
     ]);
-    teamPath = new URL(page.url()).pathname;
+    // The logo is in the team's details (step 2.184).
+    await openTeamPart(page, 'details');
+    teamPath = `${new URL(page.url()).pathname}?part=details`;
     await choose(
       page,
       'team-logo',

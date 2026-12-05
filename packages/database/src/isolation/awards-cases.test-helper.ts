@@ -2,6 +2,12 @@
 // ../queries, the content store and the content module's three commands, run in one league
 // against the other's ids. Imported by isolation-cases.test-helper.ts.
 import {
+  addAwardType as addAwardTypeCommand,
+  changeAward,
+  giveAward,
+  readSeasonAwards,
+  removeAward,
+  removeAwardType as removeAwardTypeCommand,
   bringTransferredAwards,
   readAwards,
   renameAwardType,
@@ -9,6 +15,15 @@ import {
   sourceTransferId,
 } from '@srleagues/core';
 import {
+  addAwardType,
+  awardTypeInUse,
+  findGivenAward,
+  insertGivenAward,
+  listAwardChoices,
+  listGivenAwards,
+  markAwardRemoved,
+  removeAwardType,
+  updateAwardWinner,
   clearAwardNote as clearAwardNoteQuery,
   findAwardType,
   insertAward,
@@ -20,6 +35,8 @@ import {
   seasonNotBinned,
   updateAwardTypeName,
 } from '../queries/index.ts';
+import { transactionOf } from '../db/transaction-scope.ts';
+import { givenAwardOf, givenAwards } from '../queries/given-award-select.ts';
 import { contentStore } from '../stores/index.ts';
 import { harnessTx, registerCommandCase } from './command-cases.test-helper.ts';
 import { registerIsolationCase } from './isolation-registry.test-helper.ts';
@@ -64,6 +81,7 @@ registerIsolationCase({
       name: 'Made-up award',
       sourceKey: 'mvp',
       sortOrder: 0,
+      cadence: 'season',
     }),
 });
 
@@ -149,6 +167,7 @@ registerIsolationCase({
     seasonHoldsAll(scope, target.seasonId, {
       roundIds: [target.roundId],
       teamIds: [target.teamId],
+      personIds: [target.personId],
     }),
 });
 
@@ -158,14 +177,33 @@ registerIsolationCase({
   subject: seasonHoldsAll,
   name: "ask whether the target's round alone is the target's season's",
   run: (scope, target) =>
-    seasonHoldsAll(scope, target.seasonId, { roundIds: [target.roundId], teamIds: [] }),
+    seasonHoldsAll(scope, target.seasonId, {
+      roundIds: [target.roundId],
+      teamIds: [],
+      personIds: [],
+    }),
 });
 
 registerIsolationCase({
   subject: seasonHoldsAll,
   name: "ask whether the target's team alone is the target's season's",
   run: (scope, target) =>
-    seasonHoldsAll(scope, target.seasonId, { roundIds: [], teamIds: [target.teamId] }),
+    seasonHoldsAll(scope, target.seasonId, {
+      roundIds: [],
+      teamIds: [target.teamId],
+      personIds: [],
+    }),
+});
+
+registerIsolationCase({
+  subject: seasonHoldsAll,
+  name: "ask whether the target's person alone holds a place in the target's season",
+  run: (scope, target) =>
+    seasonHoldsAll(scope, target.seasonId, {
+      roundIds: [],
+      teamIds: [],
+      personIds: [target.personId],
+    }),
 });
 
 registerCommandCase(clearAwardNote, harnessTx, {
@@ -181,6 +219,7 @@ registerIsolationCase({
     await contentStore(scope).seasonHoldsAll(target.seasonId, {
       roundIds: [target.roundId],
       teamIds: [],
+      personIds: [],
     }),
   ],
 });
@@ -203,4 +242,152 @@ registerCommandCase(bringTransferredAwards, harnessTx, {
       },
     ],
   }),
+});
+
+// Step 2.305: awards given, changed and removed by hand, and the awards a league gives.
+registerIsolationCase({
+  subject: listGivenAwards,
+  name: "list the target season's awards given for the admin",
+  run: (scope, target) => listGivenAwards(scope, target.seasonId),
+});
+
+registerIsolationCase({
+  subject: findGivenAward,
+  name: "find the target's award given",
+  run: (scope, target) => findGivenAward(scope, target.awardId),
+});
+
+// The shared select both read through (find-given-award.ts and list-given-awards.ts hold no
+// league filter of their own): its filter is checked by these, in its own file's run.
+registerIsolationCase({
+  subject: givenAwards,
+  name: "read the target's award given through the shared select",
+  run: (scope, target) =>
+    givenAwards(scope).where('awards.id', '=', target.awardId).executeTakeFirst(),
+});
+
+registerIsolationCase({
+  subject: givenAwardOf,
+  name: "shape the target's award given read through the shared select",
+  run: async (scope, target) => {
+    const rows = await givenAwards(scope).where('awards.season_id', '=', target.seasonId).execute();
+    return rows.map(givenAwardOf);
+  },
+});
+
+registerIsolationCase({
+  subject: listAwardChoices,
+  name: "list the target season's rounds, teams and people for the award pickers",
+  run: (scope, target) => listAwardChoices(scope, target.seasonId),
+});
+
+registerIsolationCase({
+  subject: awardTypeInUse,
+  name: "ask whether the target's award type has been given",
+  run: (scope, target) => awardTypeInUse(scope, target.awardTypeId),
+});
+
+registerIsolationCase({
+  subject: removeAwardType,
+  name: "remove the target's award type",
+  run: (scope, target) => removeAwardType(scope, target.awardTypeId, 1),
+});
+
+registerIsolationCase({
+  subject: addAwardType,
+  name: "add an award type in the scope's own league",
+  // The target's award type last, far down the order: a new award type placed after every
+  // league's last (the filter taken out) would follow it, not the scope's own last.
+  arrange: (inTarget, target) =>
+    transactionOf(inTarget)
+      .updateTable('award_types')
+      .set({ sort_order: 900 })
+      .where('league_id', '=', inTarget.leagueId)
+      .where('id', '=', target.awardTypeId)
+      .execute(),
+  run: (scope) => addAwardType(scope, { name: 'Made-up hand award', cadence: 'season' }),
+  compareWrites: true,
+});
+
+registerIsolationCase({
+  subject: insertGivenAward,
+  name: "give an award on the target's season and award type",
+  run: (scope, target) =>
+    insertGivenAward(scope, {
+      seasonId: target.seasonId,
+      awardTypeId: target.awardTypeId,
+      roundId: null,
+      personId: null,
+      teamId: target.teamId,
+    }),
+});
+
+registerIsolationCase({
+  subject: updateAwardWinner,
+  name: "change the target award's winner",
+  run: (scope, target) =>
+    updateAwardWinner(
+      scope,
+      target.awardId,
+      { roundId: null, personId: null, teamId: target.teamId },
+      1,
+    ),
+});
+
+registerIsolationCase({
+  subject: markAwardRemoved,
+  name: "remove the target's award given",
+  run: (scope, target) => markAwardRemoved(scope, target.awardId, 1),
+});
+
+registerCommandCase(readSeasonAwards, harnessTx, {
+  name: "read the target season's awards given",
+  input: (target) => ({ seasonId: target.seasonId }),
+});
+
+registerCommandCase(giveAward, harnessTx, {
+  // The target's award type is a weekly one: its round, and a player of the season.
+  name: "give an award on the target's season, type, round and person",
+  input: (target) => ({
+    seasonId: target.seasonId,
+    awardTypeId: target.awardTypeId,
+    roundId: target.roundId,
+    personId: target.personId,
+    teamId: null,
+  }),
+});
+
+registerCommandCase(changeAward, harnessTx, {
+  name: "change the target award's winner",
+  input: (target) => ({
+    awardId: target.awardId,
+    version: 1,
+    roundId: target.roundId,
+    personId: target.personId,
+    teamId: null,
+  }),
+});
+
+registerCommandCase(removeAward, harnessTx, {
+  name: "remove the target's award given",
+  input: (target) => ({ awardId: target.awardId, version: 1 }),
+});
+
+registerCommandCase(removeAwardTypeCommand, harnessTx, {
+  name: "remove the target's award type",
+  // Its one award given removed first (a fixed time): an award type still given is refused
+  // (S-306) in every league alike, which would prove nothing.
+  arrange: (inTarget, target) =>
+    transactionOf(inTarget)
+      .updateTable('awards')
+      .set({ removed_at: new Date('2026-01-01T00:00:00Z') })
+      .where('league_id', '=', inTarget.leagueId)
+      .where('award_type_id', '=', target.awardTypeId)
+      .execute(),
+  input: (target) => ({ awardTypeId: target.awardTypeId, version: 1 }),
+});
+
+registerCommandCase(addAwardTypeCommand, harnessTx, {
+  name: 'add an award type in the acting league',
+  input: () => ({ name: 'Made-up hand award', cadence: 'season' as const }),
 });

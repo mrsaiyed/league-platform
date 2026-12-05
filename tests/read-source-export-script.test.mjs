@@ -65,3 +65,19 @@ test('--report refuses an empty name, . and .., a folder name and a name with a 
   assert.deepEqual(fs.readdirSync(folder).sort(), ['inner', 'teams.json']);
   fs.rmSync(root, { recursive: true });
 });
+
+test('takes the hand-over file faraj_data.json by its path, among loose files (step 2.301)', () => {
+  const sample = fileURLToPath(new URL('./real-postgres/made-up-hand-over.json', import.meta.url));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'Temp1_hand-over-'));
+  const file = path.join(root, 'faraj_data.json');
+  fs.copyFileSync(sample, file);
+  // Other files of the hand-over lie beside it, as an opened zip leaves them in Temp.
+  fs.writeFileSync(path.join(root, 'README.txt'), 'made up');
+  fs.writeFileSync(path.join(root, 'teams.json'), 'not this one');
+  const r = run('--from', file);
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /^The export was read in full\. Nothing was changed anywhere\./);
+  assert.doesNotMatch(r.stdout, /teams\.json/);
+  assert.match(run('--help').stdout, /--from <folder, or a file such as faraj_data\.json>/);
+  fs.rmSync(root, { recursive: true });
+});

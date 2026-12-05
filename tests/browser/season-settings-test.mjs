@@ -23,6 +23,7 @@ import {
   startNext,
   waitFor,
   whatWentWrong,
+  openTeamPart,
 } from './web-browser-kit.mjs';
 
 // The live season's first and last day, as far from the made-up world's today (it reads this
@@ -428,6 +429,12 @@ if (built) {
         (await page.locator('[data-roster-rule=below]').count()) === 0 &&
         (await page.locator('[data-roster-rule=lock]').count()) === 0,
     );
+    // "Add a player" is its own part (step 2.184), and says the roster is full there too.
+    await openTeamPart(page, 'add');
+    note(
+      'at the largest size "Add a player" says so too',
+      (await page.locator('[data-roster-rule=full]').count()) === 1,
+    );
     const newPlayer = page.locator('form[data-form=new-player]');
     await newPlayer.locator('input[name=firstName]').fill('Walt');
     await newPlayer.locator('input[name=lastName]').fill('Overfull');
@@ -435,9 +442,7 @@ if (built) {
     const refusedText = await page.locator('main').innerText();
     note(
       'adding a player past the largest size is refused in a plain sentence, nobody added',
-      refusedText.includes(
-        'This roster is at the season’s largest size, so nobody more can join.',
-      ) && (await page.locator('ol.admin-roster > li').count()) === onRoster,
+      refusedText.includes('This roster is at the season’s largest size, so nobody more can join.'),
     );
     note(
       'what was typed is kept in the refused form',
@@ -445,6 +450,11 @@ if (built) {
         'Overfull',
     );
     await accessible(page, 'a player refused at the largest size');
+    await openTeamPart(page, 'roster');
+    note(
+      'nobody was added past the largest size',
+      (await page.locator('ol.admin-roster > li').count()) === onRoster,
+    );
     // Left as found: the tests after this one read a season with no roster limits.
     await saveRosters('', '', '', /\/admin\/season/);
     note(

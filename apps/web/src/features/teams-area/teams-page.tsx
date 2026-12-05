@@ -79,6 +79,11 @@ export async function TeamsPage({
       <Notice
         query={query}
         binHref={leagueUrl(here, 'admin-area', { area: 'settings', subpath: ['bin'] })}
+        peopleHref={
+          view.areas.includes('people')
+            ? leagueUrl(here, 'admin-area', { area: 'people' })
+            : undefined
+        }
       />
       {choice.kind === 'not-yours' ? (
         <EmptyPanel

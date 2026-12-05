@@ -30,6 +30,12 @@ export type SourceSeason = {
   readonly isCurrent: boolean;
   readonly currentWeek: number | null;
   readonly totalWeeks: number | null;
+  /**
+   * The weeks the old site marks playoffs (step 2.302 part b): its `playoffs_by_week` setting
+   * (`{ "<week>": true }`, a row of `content_blocks`), smallest first. The last is the
+   * bracket's week (step 2.304); an earlier one a play-in. Empty when none is marked.
+   */
+  readonly playoffWeeks: readonly number[];
 };
 
 /** A conference as the teams name it (`teams.conference`); the platform's division. */
@@ -122,11 +128,13 @@ export type SourceSeasonStat = {
 
 /**
  * One filled name of the source's weekly awards row (step 2.282): its column (`akhlaq`,
- * `motm1`..`motm3`, `champ`, `mvp`, `scoring`) and the name as typed.
+ * `motm1`..`motm3`, `champ`, `mvp`, `scoring`) and the name as typed; or one of the site
+ * text's season awards (`playoffs_mvp`, `dpoy`: `content_blocks` keyed by season, step 2.305).
  */
 export type SourceAward = {
   readonly seasonId: string;
-  readonly week: number;
+  /** The week's row it was typed in, or null for the site text's season award (2.305). */
+  readonly week: number | null;
   readonly field: string;
   readonly name: string;
 };
@@ -144,6 +152,27 @@ export type SourceSponsor = {
   readonly label: string | null;
 };
 
+/**
+ * A game's play-by-play log (step 2.284): its game and the log as the export holds it,
+ * read later in the old site's own shape (readOldSitePlays). Its `names` snapshot
+ * is never read.
+ */
+export type SourcePlayLog = {
+  readonly gameId: string;
+  readonly log: unknown;
+};
+
+/**
+ * One row of the old site's text and settings (step 2.286): its key, its value as typed
+ * (text, sometimes JSON inside text) and its season, or null for the whole league.
+ */
+export type SourceSiteText = {
+  readonly id: string;
+  readonly key: string;
+  readonly value: string | null;
+  readonly seasonId: string | null;
+};
+
 export type SourceData = {
   readonly seasons: readonly SourceSeason[];
   readonly conferences: readonly SourceConference[];
@@ -159,6 +188,8 @@ export type SourceData = {
   readonly seasonStats: readonly SourceSeasonStat[];
   readonly awards: readonly SourceAward[];
   readonly sponsors: readonly SourceSponsor[];
+  readonly playLogs: readonly SourcePlayLog[];
+  readonly siteTexts: readonly SourceSiteText[];
 };
 
 /**
@@ -183,11 +214,48 @@ export type SourceWaiting = {
   readonly rows: number;
 };
 
+/**
+ * A row of the old site's media the transfer keeps and does not bring (step 2.288): from
+ * `media_items` (a link of a type, `video` say) or `media_slots` (a weekly slot, by its
+ * key). Names and links only (T-86): its title, its address, its week and its season.
+ */
+export type SourceMediaRow = {
+  readonly table: 'media_items' | 'media_slots';
+  readonly seasonId: string | null;
+  readonly week: number | null;
+  /** The item's type (`video`), or the slot's key (`highlights_g1`). */
+  readonly kind: string | null;
+  readonly title: string | null;
+  readonly url: string | null;
+};
+
+/**
+ * How the reader's own count of one table of the export comes out (step 2.288, T-941):
+ * `brought` a table the transfer reads (its rows taken into the data, which the plan
+ * places or lists, or left out and named), `kept` a table kept as rows and not brought
+ * (media), `sign-in` a table never read by design (S-304), `unknown` a table the transfer
+ * does not know, `unread` a known table that could not be read.
+ */
+export type SourceTableCount = {
+  readonly table: string;
+  readonly how: 'brought' | 'kept' | 'sign-in' | 'unknown' | 'unread';
+  /** Rows in the export; null when the table is not a list the reader could count. */
+  readonly read: number | null;
+  /** Rows taken into the data (brought), kept as rows (kept) or counted and listed (sign-in). */
+  readonly accounted: number;
+  /** Rows left out, each named in the reader's problems. */
+  readonly leftOut: number;
+};
+
 export type SourceReadResult = {
   /** Null when a table could not be read at all (a `file` problem). */
   readonly data: SourceData | null;
   readonly problems: readonly SourceProblem[];
   readonly waiting: readonly SourceWaiting[];
+  /** The media rows kept, not brought (step 2.288). */
+  readonly media: readonly SourceMediaRow[];
+  /** Every table the export holds, with the reader's own count of it (step 2.288). */
+  readonly tables: readonly SourceTableCount[];
   /** Rows read into the plain data, by table. */
   readonly counts: Readonly<Record<string, number>>;
   /** True when nothing was left out and no table failed (only notes do not count). */

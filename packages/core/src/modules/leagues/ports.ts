@@ -5,6 +5,7 @@ import type { CommandTx } from '../../command/index.ts';
 import type { AccessReader, ActivityLog } from '../access/index.ts';
 import type {
   DesignDocument,
+  PagesDocument,
   LeagueWording,
   LeagueType,
   SeasonRules,
@@ -345,6 +346,89 @@ export type LeaguesStore = {
    * when another publish took that number first (the transaction is then unusable).
    */
   readonly publishSiteRelease: (release: NewSiteRelease) => Promise<string | 'number-taken'>;
+  /**
+   * The league's latest site release as the database holds it (unchecked: the caller checks
+   * it against the written schemas), or undefined for a league with none (step 2.308).
+   */
+  readonly latestSiteRelease: () => Promise<
+    | { readonly number: number; readonly startingDesign: string; readonly design: unknown }
+    | undefined
+  >;
+  /**
+   * The pages document of the league's latest site release as the database holds it
+   * (unchecked), or undefined for a league with none. A design publish carries it forward.
+   */
+  readonly latestSitePages: () => Promise<unknown>;
+  /**
+   * The league's draft pages document as the database holds it (unchecked) and the site's
+   * version (T-46, T-949), or undefined when the league has no site yet (step 2.308).
+   * Never drawn for a visitor (A-9).
+   */
+  readonly sitePagesDraft: () => Promise<
+    { readonly pages: unknown; readonly version: number } | undefined
+  >;
+  /**
+   * Replaces the draft pages document (already checked) if the site is still at `version`
+   * (T-949); false when the league has no site or its site moved on since.
+   */
+  readonly saveSitePagesDraft: (pages: PagesDocument, version: number) => Promise<boolean>;
+  /**
+   * The league's draft design and the starting design it began from, as the database holds
+   * them (unchecked), and the site's version (T-46, T-949), or undefined when the league has
+   * no site yet (step 2.311, T-959). Every release sets it to the design it published.
+   */
+  readonly siteDesignDraft: () => Promise<
+    | { readonly design: unknown; readonly startingDesign: string; readonly version: number }
+    | undefined
+  >;
+  /**
+   * Replaces the draft design (already checked) and its starting design if the site is still
+   * at `version` (T-949); false when the league has no site or its site moved on since.
+   */
+  readonly saveSiteDesignDraft: (
+    draft: { readonly startingDesign: StartingDesignKey; readonly design: DesignDocument },
+    version: number,
+  ) => Promise<boolean>;
+  /**
+   * The league's published releases for Edit site's History (step 2.324, T-972), newest
+   * first: number, when, and the publisher's name where the league still names them.
+   */
+  readonly siteReleases: () => Promise<readonly SiteReleaseEntry[]>;
+  /**
+   * One release by its number as the database holds it (unchecked: the caller checks it
+   * against the written schemas), or undefined when the league has none of that number.
+   */
+  readonly siteRelease: (number: number) => Promise<
+    | {
+        readonly number: number;
+        readonly startingDesign: string;
+        readonly design: unknown;
+        readonly pages: unknown;
+      }
+    | undefined
+  >;
+  /**
+   * Replaces the whole draft (design, its starting design and pages, already checked) in
+   * one write if the site is still at `version` (T-949, T-972); false when the league has
+   * no site or its site moved on since.
+   */
+  readonly saveSiteDraft: (
+    draft: {
+      readonly startingDesign: StartingDesignKey;
+      readonly design: DesignDocument;
+      readonly pages: PagesDocument;
+    },
+    version: number,
+  ) => Promise<boolean>;
+};
+
+/** One line of Edit site's History (step 2.324). */
+export type SiteReleaseEntry = {
+  readonly number: number;
+  readonly publishedAt: Date;
+  readonly publishedByAccountId: string;
+  /** Null when the publisher holds no role in the league now, or gave no name. */
+  readonly publishedByName: string | null;
 };
 
 /** A published version of a league's site: today its design only (T3 §10, record 073). */
@@ -354,6 +438,8 @@ export type NewSiteRelease = {
   /** Checked against the written schema (packages/contracts) before it is handed here. */
   readonly design: DesignDocument;
   readonly publishedByAccountId: string;
+  /** The pages document published with it (step 2.308); absent keeps every page in its default. */
+  readonly pages?: PagesDocument | undefined;
 };
 
 /** A division of a season, in or out of the bin (T3 §4, U-12). */
@@ -439,6 +525,8 @@ export type LeagueRemovalFinding =
   | { readonly kind: 'season-changed' }
   /** Its site: a second release, one by someone else, or the draft changed (0020). */
   | { readonly kind: 'site-changed' }
+  /** The awards it gives: one renamed, removed or added since it was made (step 2.305). */
+  | { readonly kind: 'award-types-changed' }
   /** An activity-log entry by anyone but the maker, or of anything else. */
   | { readonly kind: 'activity' }
   /** Rows of the league in another table (a game, a person, a role, ...), by table. */

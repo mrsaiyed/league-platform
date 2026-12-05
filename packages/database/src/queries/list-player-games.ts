@@ -1,7 +1,7 @@
 // One person's box score lines in the league's decided games (final or forfeit, not in the
 // bin), with each game's teams, date and score: what the player's page reads (step 2.131).
 // Every table is filtered to the league (T-28), not only the lines, and a season in the bin
-// is left out. Which seasons and teams a viewer may see is core's (readPlayerPage). Built
+// is left out. A game of the playoff stage is marked `playoff` (step 2.303, S-298). Which seasons and teams a viewer may see is core's (readPlayerPage). Built
 // field by field (T-29): no contact field, birth date or account id is read.
 import type { PlayerGameRecord } from '@srleagues/core';
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
@@ -21,7 +21,14 @@ export async function listPlayerGames(
     .innerJoin('seasons as s', (join) =>
       join.onRef('s.league_id', '=', 'g.league_id').onRef('s.id', '=', 'g.season_id'),
     )
+    .innerJoin('stages as st', (join) =>
+      join
+        .onRef('st.league_id', '=', 'g.league_id')
+        .onRef('st.season_id', '=', 'g.season_id')
+        .onRef('st.id', '=', 'g.stage_id'),
+    )
     .select([
+      'st.type as stage_type',
       'g.id as game_id',
       'g.season_id',
       'g.status',
@@ -63,5 +70,6 @@ export async function listPlayerGames(
     played: row.played,
     secondsPlayed: row.seconds_played,
     stats: statCounts(row.stats),
+    ...(row.stage_type === 'playoff' ? { playoff: true as const } : {}),
   }));
 }

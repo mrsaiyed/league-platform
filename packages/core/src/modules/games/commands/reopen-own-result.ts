@@ -28,6 +28,7 @@ import { mayScoreGame } from '../policy.ts';
 import { sheetToKeep } from '../kept-sheet.ts';
 import type { TrackerTx } from '../ports.ts';
 import { gameInArchivedSeason } from '../archived-season.ts';
+import { binRulingAdjustments } from '../ruled-forfeit-adjustments.ts';
 
 export type ReopenOwnResultError =
   | { readonly code: 'game-not-found' | 'changed-since-read' | 'not-allowed' }
@@ -88,9 +89,12 @@ export const reopenOwnResult = defineCommand({
       input.version,
     );
     if (updated === undefined) return fail({ code: 'changed-since-read' });
+    // A ruled forfeit's two standings adjustments go with it (S-300, H1).
+    const binned = await binRulingAdjustments(tx, context, game.id);
     await recordActivity(tx, context, {
       action: 'games.reopen_own_result',
       target: { type: 'game', id: game.id },
+      ...(binned === 0 ? {} : { details: { adjustmentsRemoved: binned } }),
     });
     const event: GameReopened = {
       type: gameReopened,

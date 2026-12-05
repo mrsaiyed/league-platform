@@ -16,7 +16,13 @@
 // first holds the person's starting lock and counts their own starts of the last 24 hours
 // (their `leagues.create` entries with `startedBy: 'owner'`, which survive a hand-over or a
 // rename), so N starts sent at once make at most the limit (T-923).
-import { sportKeys, sportNameMax, sportOf } from '@srleagues/contracts';
+import {
+  sportKeys,
+  sportNameMax,
+  sportOf,
+  startingDesignKeys,
+  startingDesignWith,
+} from '@srleagues/contracts';
 import { z } from 'zod';
 import { nameHasNoHiddenCharacters } from '../rules/start-league-plan.ts';
 import { recordActivity } from '../../access/index.ts';
@@ -92,6 +98,20 @@ export const startLeague = defineCommand({
       },
     });
     if (typeof created === 'string') return fail({ code: created });
+    // Its first site release, as for a league our tool makes (create-league): the first
+    // starting design, so the league has a site whose draft the set-up's kind can fill
+    // with its starting pages and design (step 2.320). The league is a draft: no visitor
+    // sees it until its owner publishes the league.
+    const design = startingDesignKeys[0];
+    const released = await tx.leagues.publishSiteRelease({
+      number: 1,
+      startingDesign: design,
+      design: startingDesignWith(design, undefined),
+      publishedByAccountId: owner,
+    });
+    if (released === 'number-taken') {
+      throw new Error('leagues.start: a new league already had a site release.');
+    }
     await recordActivity(tx, context, {
       action: 'leagues.create',
       target: { type: 'league', id: context.leagueId },

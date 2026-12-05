@@ -5,6 +5,8 @@ import {
   findImport,
   findSeasonProgramId,
   insertImport,
+  insertSourceTransferRecord,
+  listPastFixtureImports,
   listSeasonNames,
   updateImport,
   seasonIsArchived,
@@ -18,8 +20,10 @@ export function importsStore(scope: LeagueScope): ImportsStore {
     },
     seasonNames: (seasonId) => listSeasonNames(scope, seasonId),
     insert: (value) => insertImport(scope, value),
+    insertSourceTransferRecord: (value) => insertSourceTransferRecord(scope, value),
     seasonArchived: (seasonId) => seasonIsArchived(scope, seasonId),
     find: (importId) => findImport(scope, importId),
+    listPastFixtureImports: (seasonId) => listPastFixtureImports(scope, seasonId),
     save: (importId, change, version) => updateImport(scope, importId, change, version),
   };
 }

@@ -35,6 +35,8 @@ export async function listPublicSeasons(scope: LeagueScope): Promise<ListedPubli
     .where('seasons.status', 'in', publicSeasonStatuses)
     .where('programs.deleted_at', 'is', null)
     .orderBy(sql`seasons.starts_on desc nulls last`)
+    // Seasons with no start day: the newer made first, then by name (step 2.322).
+    .orderBy(sql`seasons.created_at desc`)
     .orderBy('seasons.name')
     .orderBy('seasons.id')
     .execute();

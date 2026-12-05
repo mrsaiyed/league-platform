@@ -50,6 +50,41 @@ export const enScheduleAdmin = {
   'schedule.admin.blocker.unknown-venue': 'A game in the draft names a venue that is gone.',
   // A blocker about one game names it, with a way to it (step 2.185).
   'schedule.admin.blockerGoTo': 'Go to {game}',
+  'schedule.admin.bracket.formLabel': 'Bracket slots',
+  'schedule.admin.bracket.four': 'Lay out four teams',
+  'schedule.admin.bracket.fourLabel': 'Start from four teams',
+  'schedule.admin.bracket.help':
+    'Each slot is a place in the bracket (its column, the first column on the left), two sides and its game. A side is a seed of the regular-season standings, a team, or the winner of an earlier slot. When a slot\'s game is final, its winner goes on by itself. Choose "No slot" to take a slot away.',
+  'schedule.admin.bracket.noGame': 'No game yet',
+  'schedule.admin.bracket.noSlot': 'No slot',
+  'schedule.admin.bracket.none':
+    'There is no bracket yet. Start from four teams, or lay the slots out below.',
+  'schedule.admin.bracket.place': 'Column {round}, slot {number}',
+  'schedule.admin.bracket.problem.bracket-unsound':
+    'A slot can only take the winner of a slot in an earlier column, each winner goes to one place, and each place and game is used once.',
+  'schedule.admin.bracket.problem.game-not-in-season':
+    'One of those games is no longer in this season. Choose another.',
+  'schedule.admin.bracket.problem.invalid-input':
+    'Something chosen is not one of the choices. Choose again.',
+  'schedule.admin.bracket.problem.not-allowed': 'You can no longer change this bracket.',
+  'schedule.admin.bracket.problem.season-archived':
+    'This season is archived, so its bracket can no longer change.',
+  'schedule.admin.bracket.problem.season-not-found': 'This season is no longer here.',
+  'schedule.admin.bracket.problem.team-not-in-season':
+    'One of those teams is no longer in this season. Choose another.',
+  'schedule.admin.bracket.problem.unknown': 'That was not saved. Try again.',
+  'schedule.admin.bracket.reopened':
+    "This slot's game was played, but a game before it is no longer final, so a side waits until that game is final again.",
+  'schedule.admin.bracket.row.away': 'Slot {row}: away side',
+  'schedule.admin.bracket.row.game': 'Slot {row}: game',
+  'schedule.admin.bracket.row.home': 'Slot {row}: home side',
+  'schedule.admin.bracket.row.place': 'Slot {row}: place',
+  'schedule.admin.bracket.save': 'Save the bracket',
+  'schedule.admin.bracket.saved': 'The bracket is saved.',
+  'schedule.admin.bracket.side.open': 'Open',
+  'schedule.admin.bracket.side.seed': 'Seed {seed}',
+  'schedule.admin.bracket.side.winner': 'Winner of {slot}',
+  'schedule.admin.bracket.title': 'Playoff bracket',
   'schedule.admin.changeRoundDate': '{Word:round} date',
   'schedule.admin.changeRoundDateNote':
     'Games on the old date move to the new date with the {word:round}.',
@@ -272,6 +307,37 @@ export const enScheduleAdmin = {
   'schedule.admin.outside_one': '{count} game is outside its {word:round}',
   'schedule.admin.outside_other': '{count} games are outside their {word:rounds}',
   'schedule.admin.place': 'Venue and court',
+  'schedule.admin.playoffs.label': 'Playoffs for {round}',
+  'schedule.admin.playoffs.mark': 'Mark as Playoffs',
+  'schedule.admin.playoffs.markNote':
+    'Its games leave the regular-season standings and count as the playoffs.',
+  'schedule.admin.playoffs.marked': 'Playoffs',
+  'schedule.admin.playoffs.problem.invalid-input': 'Say why in a few words (at most 500 letters).',
+  'schedule.admin.playoffs.problem.not-allowed':
+    'Only someone who may publish the schedule can change this.',
+  'schedule.admin.playoffs.problem.reason-needed':
+    'A game of this {word:round} is already decided: say why it moves.',
+  'schedule.admin.playoffs.problem.round-has-no-games':
+    'This {word:round} has no published games yet.',
+  'schedule.admin.playoffs.problem.round-has-overturned-game':
+    'A game of this {word:round} is overturned in the standings. Remove that adjustment first, then mark the {word:round}.',
+  'schedule.admin.playoffs.problem.round-not-found':
+    'This {word:round} is no longer in the published schedule.',
+  'schedule.admin.playoffs.problem.season-archived':
+    'This season is archived: nothing in it can be changed.',
+  'schedule.admin.playoffs.problem.season-not-found': 'This season is no longer here.',
+  'schedule.admin.playoffs.problem.unknown': 'That was not saved. Try again.',
+  'schedule.admin.playoffs.reason': 'Why',
+  'schedule.admin.playoffs.reasonHelp_one':
+    '{count} game of this {word:round} is decided: the reason is kept with it.',
+  'schedule.admin.playoffs.reasonHelp_other':
+    '{count} games of this {word:round} are decided: the reason is kept with each.',
+  'schedule.admin.playoffs.said.marked':
+    '{round} is marked Playoffs. The standings now count the regular season only.',
+  'schedule.admin.playoffs.said.unmarked':
+    '{round} is back in the regular season. The standings count it again.',
+  'schedule.admin.playoffs.unmark': 'Take off the Playoffs mark',
+  'schedule.admin.playoffs.unmarkNote': 'Its games go back into the regular-season standings.',
   'schedule.admin.problem': 'Not saved: {reason}',
   'schedule.admin.problemPartial':
     'The new time and place were saved to the draft, but the recording change was not: {reason}',

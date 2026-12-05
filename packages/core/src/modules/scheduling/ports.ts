@@ -5,6 +5,7 @@ import type { CommandTx } from '../../command/index.ts';
 import type { AccessReader, ActivityLog } from '../access/index.ts';
 import type { ScheduleState } from './rules/schedule-types.ts';
 import type { DraftDocument } from './draft-document.ts';
+import type { BracketGame, PlacedSlot } from './bracket.ts';
 
 /** A place games are played, in or out of the bin (T3 §4). */
 export type VenueRecord = {
@@ -139,6 +140,17 @@ export type NewScheduleRevision = {
 };
 
 export type SchedulingStore = {
+  /** The season's bracket as laid out (step 2.304), in round and place order; empty when none. */
+  readonly listBracket: (seasonId: string) => Promise<readonly PlacedSlot[]>;
+  /** Replaces the season's whole bracket with these slots (none: the bracket is taken away). */
+  readonly replaceBracket: (seasonId: string, slots: readonly PlacedSlot[]) => Promise<void>;
+  /** The season's games with these ids that are not in the bin, as the bracket reads them. */
+  readonly bracketGames: (
+    seasonId: string,
+    gameIds: readonly string[],
+  ) => Promise<readonly BracketGame[]>;
+  /** The season's teams in the standings' seed order, first seed first (S-303). */
+  readonly bracketSeeds: (seasonId: string) => Promise<readonly string[]>;
   /** The program a season belongs to, or undefined if the season is not in this league. */
   readonly findSeason: (seasonId: string) => Promise<{ readonly programId: string } | undefined>;
   /** Whether the season is archived, so read-only (O-12, step 2.130); false if not here. */

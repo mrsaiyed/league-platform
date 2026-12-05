@@ -33,6 +33,7 @@ import { divisionSummary } from '../queries/division-summary.ts';
 import { gameSummary } from '../queries/game-summary.ts';
 import { gameInList, gamesForLists, inReachOf } from '../queries/games-for-lists.ts';
 import { statCounts } from '../queries/list-decided-game-lines.ts';
+import { stageFilter } from '../queries/stage-filter.ts';
 import { personSummary, personSummaryWithSensitive } from '../queries/person-summary.ts';
 import { rosterEntrySummary } from '../queries/roster-entry-summary.ts';
 import { scoringSessionSummary } from '../queries/scoring-session-summary.ts';
@@ -137,6 +138,10 @@ const reachNoLeagueData = new Map<unknown, string>([
   [databasePackage.exportsStore, 'binds the export queries (own cases) to a scope'],
   [databasePackage.schedulingStore, 'binds the venue and court queries (own cases) to a scope'],
   [currentLeague, 'turns a row already read into the returned shape; runs no SQL'],
+  [
+    stageFilter,
+    "builds a condition on a game's stage for its caller's query, which is fenced and has its own case (step 2.303); runs no SQL",
+  ],
   [leagueStatusOf, "checks a state already read against core's list; runs no SQL"],
   [constraintOf, 'reads the code and constraint name off an error already thrown; runs no SQL'],
   [

@@ -32,10 +32,12 @@ const historyTables = [
   'game_corrections',
   'game_events',
   'site_releases',
+  // Step 2.284 (0057): a game's plays from the old site are added once, never changed.
+  'old_site_plays',
 ];
 // Replaced, never changed (step 2.274, T-836): a new logo is a new row, so no version and
-// no updated_at either.
-const replacedTables = ['logos'];
+// no updated_at either. Step 2.304 (0063): a bracket is laid out again whole, never changed.
+const replacedTables = ['logos', 'bracket_slots'];
 // History that is never changed at all, so no updated_at either.
 const neverChanged = [
   'activity_log',
@@ -44,6 +46,7 @@ const neverChanged = [
   'game_corrections',
   'game_events',
   'site_releases',
+  'old_site_plays',
 ];
 
 type Column = {
@@ -77,6 +80,7 @@ describe('every table', () => {
         'activity_log',
         'award_types',
         'awards',
+        'bracket_slots',
         'command_receipts',
         'courts',
         'divisions',
@@ -94,6 +98,7 @@ describe('every table', () => {
         'league_slug_history',
         'logos',
         'leagues',
+        'old_site_plays',
         'people',
         'player_game_stats',
         'profile_access',

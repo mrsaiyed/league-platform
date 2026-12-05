@@ -14,7 +14,7 @@
 // it is published.
 import { leagueUrl } from '@srleagues/core';
 import { court } from './tracker-driver.mjs';
-import { answered, openStaffMenu } from './web-browser-kit.mjs';
+import { answered, openStaffMenu, openTeamPart } from './web-browser-kit.mjs';
 
 export const phone = {
   viewport: { width: 390, height: 844 },
@@ -141,6 +141,10 @@ export async function walkFirstTest(o) {
         .waitFor({ timeout: 10_000 });
       if (name === 'Ravens') say(3, await mainText(page));
       if (from === null) continue;
+      // The head's "Add someone to this team" opens the page's "Add a player" part, where
+      // each add's answer stays, so five are entered in one go (step 2.184, S-330).
+      await page.getByRole('link', { name: 'Add someone to this team' }).click();
+      await page.locator('main [data-team-part=add][aria-current=page]').waitFor();
       const headings = await page.locator('main h2').allInnerTexts();
       const newFirst = headings.indexOf('A new player, not in the league yet');
       note(
@@ -165,6 +169,7 @@ export async function walkFirstTest(o) {
           })
           .waitFor({ timeout: 10_000 });
       }
+      await openTeamPart(page, 'roster');
       const roster = await mainText(page);
       note(
         `3. the ${name} have their five players`,

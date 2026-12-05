@@ -85,7 +85,7 @@ export function standInPublicStats(
     },
     playerPagesOf: async (leagueId) => worldPlayerPages(await world.read(leagueId)),
     // One page read has one "today" (R-28), as statisticsOf above.
-    playerPageOf: async (leagueId, personId, viewer) => {
+    playerPageOf: async (leagueId, personId, viewer, stage) => {
       const settings = await settingsOf(leagueId);
       const moment = world.now();
       return readPlayerPage(
@@ -97,6 +97,7 @@ export function standInPublicStats(
           personId,
           pages: await worldPlayerPages(await world.read(leagueId)),
           viewing: { leagueId, viewer, audience: settings.audience, policy: settings.namePolicy },
+          ...(stage === undefined ? {} : { stage }),
         },
       );
     },

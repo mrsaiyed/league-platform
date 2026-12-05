@@ -13,6 +13,12 @@ export {
   type GetFixtureImportError,
 } from './get-fixture-import.ts';
 export { maxReportBytes } from './import-documents.ts';
+export type {
+  DivisionChangeKind,
+  DivisionPlacement,
+  DivisionPlan,
+  DivisionRefusal,
+} from './division-plan.ts';
 export {
   applyPeopleImport,
   type ApplyPeopleImportError,
@@ -37,6 +43,10 @@ export {
 export { nameKey, peopleTemplateHeadings, readPeopleSheet, type PersonRow } from './read-people.ts';
 export { startPeopleImport, type StartPeopleImportError } from './start-people-import.ts';
 export {
+  keepSourceTransferRecord,
+  type KeepSourceTransferRecordError,
+} from './keep-source-transfer-record.ts';
+export {
   undoPeopleImport,
   type PeopleImportUndone,
   type UndoPeopleImportError,
@@ -51,7 +61,26 @@ export type {
   ImportsTx,
   ImportStatus,
   NewImport,
+  NewSourceTransferRecord,
+  NewOldSitePlays,
+  OldSitePlaysStore,
+  OldSitePlaysTx,
+  PastImportRecord,
 } from './ports.ts';
+export { pastImportLimit } from './ports.ts';
+export { listFixtureImports, type PastFixtureImport } from './list-fixture-imports.ts';
+export { fixtureUndoState, type FixtureUndoState } from './fixture-undo-state.ts';
+export {
+  bringOldSitePlays,
+  oldSitePlayPeople,
+  type BringOldSitePlaysError,
+} from './bring-old-site-plays.ts';
+export {
+  oldSitePlaysMax,
+  readOldSitePlays,
+  type OldSitePlay,
+  type OldSitePlaysReading,
+} from './old-site-plays.ts';
 export {
   discardUnreadImport,
   importsRunJob,
@@ -106,10 +135,16 @@ export type {
 export { describeTransferPlan, describeTransferReport } from './tracker-transfer-words.ts';
 export { undoFixtureImport, type UndoFixtureImportError } from './undo-fixture-import.ts';
 export { describeSourceRead } from './source-export-words.ts';
-export { sourceNameKey, readSourceExport } from './read-source-export.ts';
+export {
+  isSignInTable,
+  readSourceExport,
+  sourceNameKey,
+  tableAddsUp,
+} from './read-source-export.ts';
 export {
   sourceExportLimits,
   type SourceAward,
+  type SourceSiteText,
   type SourceSponsor,
   type SourceClub,
   type SourceConference,
@@ -130,6 +165,8 @@ export {
   type SourceStatDefinition,
   type SourceTeam,
   type SourceWaiting,
+  type SourceMediaRow,
+  type SourceTableCount,
 } from './source-export-types.ts';
 export {
   sourceStatisticsHeld,
@@ -143,6 +180,8 @@ export {
   planSourceTransfer,
   shortNameOf,
   sourceGameId,
+  sourceBracket,
+  sourcePlayoffReason,
   sourceRoundLabel,
   sourceTransferId,
   type SourceTransferRowKind,
@@ -158,16 +197,24 @@ export {
   type PlannedAward,
   type PlannedAwardType,
   type PlannedSponsor,
+  type PlannedPlayLog,
   type SameName,
   type SourceTransferOptions,
   type SourceTransferPlan,
+  type ForfeitNumbers,
+  forfeitNumbersChoices,
 } from './plan-source-transfer.ts';
 export {
+  awardWeekWords,
   describeSourceTransfer,
   notPlacedInWords,
   type SourceTransferCounts,
   type SourceTransferDone,
   type SourceTransferRefusal,
+  type SiteTextOutcome,
+  siteTextGroupWords,
+  startingPageOutcomeWords,
+  ruledForfeitReason,
 } from './source-transfer-words.ts';
 export {
   compareSourceTotals,
@@ -180,3 +227,39 @@ export {
   type ForfeitLinesNotCounted,
 } from './compare-source-totals.ts';
 export { describeSourceTotalsCheck } from './source-totals-words.ts';
+export {
+  bannerTextPlaces,
+  isJsonText,
+  planSiteTexts,
+  siteTextGroupOf,
+  siteTextGroups,
+  siteTextPlaces,
+  type BannerTextField,
+  type PlannedBannerText,
+  type PlannedSiteText,
+  type SiteTextField,
+  type SiteTextGroup,
+  type SiteTextLeft,
+  type SiteTextPlan,
+  type SiteTextUnusable,
+} from './plan-site-texts.ts';
+export { placeLeagueTypePages, type LeagueTypePagesOutcome } from './place-league-type-pages.ts';
+export { placePresetDesign, type StoredDesignDraft } from './starting-design.ts';
+export {
+  parsePagesDocumentOf,
+  placePresetPages,
+  placeStartingPages,
+  publishStartingPagesOf,
+  startingPageKeys,
+  startingPages,
+  startingPagesOf,
+  type StartingPageKey,
+  type StartingPageOutcome,
+  type StartingPagesPublish,
+} from './starting-pages.ts';
+export {
+  describeLeftBehind,
+  leftBehindRecord,
+  type LeftBehind,
+  type LeftBehindRecord,
+} from './left-behind-words.ts';

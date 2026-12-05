@@ -4,14 +4,19 @@
 // A comment above a key is about that key or, from before the split, about the keys
 // that followed it in the one file there was.
 export const enSite = {
+  'awards.captain': '({word:teamLeader})',
+  'awards.champion': 'Champion',
   'awards.empty': 'No awards for this season yet.',
   'awards.heading': 'Awards.',
-  'awards.lead': 'Each week’s awards, the newest first.',
+  'awards.lead': 'Each week’s awards, the newest first, then the season’s own.',
   'awards.noSeason': 'There is no season to show yet.',
   'awards.notMatched': 'Name not matched',
   'awards.notShown': 'Name not shown',
+  'awards.rosterNotShared': 'This team’s roster is not shared.',
   'awards.round': 'Week {number}',
   'awards.season': 'The season',
+  'awards.seasonAwards': 'Season awards',
+  'awards.trophy': 'Champions',
   'common.goToStart': 'Go to the SR Leagues start page',
   // Step 2.133 (O-10): told only to the league's own people, signed in.
   'common.leagueDeleted':
@@ -92,6 +97,7 @@ export const enSite = {
   'home.fullSchedule': 'See the full schedule',
   'home.fullStandings': 'See the full standings',
   'home.hero.awards': 'Awards',
+  'home.hero.reigning': 'Reigning champions',
   'home.hero.schedule': 'See the schedule',
   'home.hero.standings': 'View the standings',
   // The first starting design's home page (step 2.147, C-16): a hero with one sentence and
@@ -131,6 +137,8 @@ export const enSite = {
   // Over "Recent results": the list opens with decided games and may end with one whose
   // result is still awaited, so its label is true of both.
   'home.results.kicker': 'Latest games',
+  'home.schools': 'Schools',
+  'home.schools.kicker': 'Every team, by district',
   'home.seeTeams': 'See the teams',
   'home.sponsors': 'Sponsors',
   'home.sponsors.kicker': 'Thank you',
@@ -145,6 +153,7 @@ export const enSite = {
   // Under the home page's tables when a note there is shortened (step 2.198, fix round).
   'home.whyThisOrder': 'Why this order? See the full standings',
   'nav.about': 'About',
+  'nav.awards': 'Awards',
   'nav.home': 'Home',
   'nav.menu': 'Menu',
   'nav.my': 'My team',
@@ -172,6 +181,7 @@ export const enSite = {
   // What a shared link to a league page previews with (step 2.134, P5 C-12).
   'page.preview.about': 'About {league}: who it is.',
   'page.preview.admin': 'The pages where {league} is run.',
+  'page.preview.awards': 'The awards and champions of {league}.',
   'page.preview.game': '{away} at {home}, a game of {league}.',
   'page.preview.gameCancelled': '{away} at {home} has been cancelled. A game of {league}.',
   'page.preview.gameCorrected':
@@ -399,6 +409,8 @@ export const enSite = {
     'Level with another team: nothing in the rules separates them yet, so they are shown in a fixed order.',
   // What follows the tables on the standings page: the latest decided games, as scoreboards.
   // A team in the bin with results (A-17): its row stays, unlinked, with this note.
+  // Above the tables (step 2.303, S-298): the standings count the regular season only.
+  'standings.regularSeason': 'Regular season. Playoff games are not counted in the standings.',
   'standings.removedTeam':
     'No longer in the league. Its results stay in the table, as they are part of other teams’ records.',
   'standings.results': 'Latest results',
@@ -478,10 +490,16 @@ export const enSite = {
   'stats.recordedNotRanked_other':
     'A statistic recorded in fewer than {count} games is not ranked yet, so a column may be topped by a player on no leaders board.',
   'stats.showBy': 'Numbers shown',
+  // The games a statistics page counts (step 2.303, S-298).
+  'stats.showStage': 'Games counted',
   // Above the numbers a signed-in coach, captain or admin sees beyond the public's (step 2.46).
   'stats.staffNumbers.text':
     "The players' statistics of {teams} are shown only to the team's staff and the league's admins. Visitors see the team's totals only, so please keep these to yourself.",
   'stats.staffNumbers.title': 'Not public: shown to you as staff',
+  // The stage picker's choices (step 2.303, S-298).
+  'stats.stage.all': 'All',
+  'stats.stage.playoff': 'Playoffs',
+  'stats.stage.regular': 'Regular season',
   // With the tables, when a team's total is not its players' numbers added up (step 2.196).
   'stats.teamTotalsCountTeam':
     "A team's totals count what was charged to the team and the final scores as entered, so they can differ from what its players' statistics add up to.",

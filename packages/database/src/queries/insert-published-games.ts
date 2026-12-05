@@ -7,7 +7,8 @@
 // league): the count made says so, and the command refuses in words rather than raising.
 // Each gets the season's next game number, after the highest any of its games holds or held
 // (one in the bin included, so a number is never given twice), in the order given: the plan
-// orders them by date and time (step 2.53, S-90).
+// orders them by date and time (step 2.53, S-90). A game added to a round whose games are
+// in the playoff stage is put there too (step 2.302, S-298).
 import type { NewPublishedGame } from '@srleagues/core';
 import { sql } from 'kysely';
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
@@ -54,7 +55,15 @@ export async function insertPublishedGames(
     insert into games (id, league_id, season_id, stage_id, division_id, round_id,
       home_team_id, away_team_id, starts_at, venue_id, court_id, status, capture_mode,
       game_number)
-    select g.id, ${scope.leagueId}, ${seasonId}, ${stage.id},
+    select g.id, ${scope.leagueId}, ${seasonId},
+      -- A game added to a round marked "Playoffs" joins its round there (step 2.302).
+      coalesce(
+        (select p.stage_id from games p
+           join stages ps on ps.league_id = p.league_id and ps.id = p.stage_id
+          where p.league_id = ${scope.leagueId} and p.season_id = ${seasonId}
+            and p.round_id = g.round_id and ps.type = 'playoff'
+          limit 1),
+        ${stage.id}),
       (select case when h.division_id = a.division_id then h.division_id end
          from teams h, teams a
         where h.league_id = ${scope.leagueId} and h.id = g.home_team_id

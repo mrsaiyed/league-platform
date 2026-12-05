@@ -74,6 +74,8 @@ export const enAdminStandings = {
   'adminStandings.problem.game-already-overturned':
     'That result has already been overturned. Nothing more was saved.',
   'adminStandings.problem.game-has-no-winner': 'That game has no winner to overturn.',
+  'adminStandings.problem.game-has-ruling':
+    'The old site’s ruled forfeit already sets that game’s result, so it was not overturned. Reopen the game instead, then record its result.',
   'adminStandings.problem.game-not-found': 'Choose one of this season’s decided games.',
   'adminStandings.problem.invalid-number':
     'Type a whole number, such as 1 or -2, or leave it empty.',
@@ -84,6 +86,8 @@ export const enAdminStandings = {
   'adminStandings.problem.number-too-big':
     'That is too big a change. Wins, losses and ties go from -{count} to {count}, points from -{points} to {points}.',
   'adminStandings.problem.place-twice': 'Put each team in one place only.',
+  'adminStandings.problem.playoff-game':
+    'This is a playoff game. The standings count the regular season only, so it cannot be overturned here.',
   'adminStandings.problem.reason-missing': 'Say why, in a few words. It is kept with the change.',
   'adminStandings.problem.reason-too-long': 'Keep the reason to 500 letters or fewer.',
   'adminStandings.problem.same-team': 'Choose two different teams.',

@@ -15,7 +15,7 @@ import type {
   SchedulingStore,
   VenueRecord,
 } from '@srleagues/core';
-import { maxRounds, peoplePreviewHours, recordingOf } from '@srleagues/core';
+import { maxRounds, pastImportLimit, peoplePreviewHours, recordingOf } from '@srleagues/core';
 import { newId } from './stand-in-world-ids.ts';
 import { dayIn, momentIn, timeIn } from './stand-in-world-clock.ts';
 import { replacedAt } from './stand-in-world-rows.ts';
@@ -51,6 +51,25 @@ export function worldSchedulingStore(s: LeagueWorld): SchedulingStore {
         c.name.trim().toLowerCase() === name.trim().toLowerCase(),
     );
   return {
+    listBracket: async (seasonId) => structuredClone([...(s.brackets?.[seasonId] ?? [])]),
+    replaceBracket: async (seasonId, slots) => {
+      s.brackets = { ...s.brackets, [seasonId]: structuredClone([...slots]) };
+    },
+    bracketGames: async (seasonId, gameIds) =>
+      s.games
+        .filter((g) => g.seasonId === seasonId && gameIds.includes(g.id) && !g.binned)
+        .map((g) => ({
+          id: g.id,
+          status: g.status,
+          homeTeamId: g.homeTeamId,
+          awayTeamId: g.awayTeamId,
+          homeScore: g.homeScore,
+          awayScore: g.awayScore,
+        })),
+    bracketSeeds: async (seasonId) =>
+      [...(s.standingsRows[seasonId] ?? [])]
+        .sort((a, b) => a.seed - b.seed || a.rank - b.rank || a.teamId.localeCompare(b.teamId))
+        .map((r) => r.teamId),
     findSeason: async (seasonId) => {
       const found = season(seasonId);
       return found === undefined ? undefined : { programId: found.programId };
@@ -384,6 +403,10 @@ export function worldSchedulingStore(s: LeagueWorld): SchedulingStore {
 export function worldImportsStore(s: LeagueWorld, now: () => Date): ImportsStore {
   const season = (seasonId: string) => s.seasons.find((x) => x.id === seasonId);
   return {
+    // The source transfer runs on a database only (step 2.288), never in the stand-in world.
+    insertSourceTransferRecord: async () => {
+      throw new Error('The stand-in world keeps no source transfer record.');
+    },
     seasonArchived: async (seasonId) =>
       s.seasons.some((x) => x.id === seasonId && x.status === 'completed'),
     findSeason: async (seasonId) => {
@@ -430,6 +453,17 @@ export function worldImportsStore(s: LeagueWorld, now: () => Date): ImportsStore
       return { id, version: 1 };
     },
     find: async (importId) => s.imports.find((x) => x.id === importId),
+    // As list-past-fixture-imports.ts: applied ones, undone or not, newest applied first.
+    listPastFixtureImports: async (seasonId) =>
+      s.imports
+        .filter(
+          (x) =>
+            x.seasonId === seasonId &&
+            x.kind === 'fixtures' &&
+            (x.status === 'applied' || x.status === 'undone'),
+        )
+        .sort((a, b) => (b.appliedAt ?? '').localeCompare(a.appliedAt ?? ''))
+        .slice(0, pastImportLimit),
     save: async (importId, change, version) => {
       const at = s.imports.findIndex((x) => x.id === importId);
       const found = s.imports[at];

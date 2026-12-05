@@ -1,3 +1,4 @@
+import { pageOf, type PageDocument } from '@srleagues/contracts';
 import { leagueUrl, type LeagueAddressee } from '@srleagues/core';
 import { EmptyPanel, PageHead, StandingsTable } from '@srleagues/ui';
 import { displayLabels } from '@srleagues/site';
@@ -5,6 +6,7 @@ import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { webPorts } from '../../server/container.ts';
 import { seasonsOfLeague } from '../../server/league-seasons.ts';
+import { leagueSites, siteOf } from '../../server/league-site.ts';
 import { loadLeaguePage } from '../../server/load-league-page.ts';
 import { t } from '../../server/messages.ts';
 import { buildStandingsViews, type StandingsTableView } from './build-standings.ts';
@@ -57,6 +59,16 @@ export type StandingsFoot = {
 };
 
 /**
+ * The standings page's parts, read and drawn once (step 2.307): the page's blocks place
+ * them. `tables` is the tables with the line under them; `after` what follows them (the
+ * latest results); both are drawn as today, `after` only once there are tables.
+ */
+export type StandingsBlockData = {
+  readonly tables: ReactNode;
+  readonly after: ReactNode;
+};
+
+/**
  * `/{league}/standings`: one table per division, shown to everyone as the league's page
  * (S-22: standings are never restricted). `after` draws what follows the tables once there
  * are tables to follow: the route puts the season's latest results there, which are the
@@ -67,6 +79,7 @@ export async function StandingsPage({
   search,
   beside,
   after,
+  draw,
 }: {
   /** The route's `[league]` value. */
   readonly league: string;
@@ -74,6 +87,11 @@ export async function StandingsPage({
   /** What stands right under the tables: the route puts the line on games being corrected there. */
   readonly beside?: (foot: StandingsFoot) => ReactNode;
   readonly after?: (foot: StandingsFoot) => ReactNode;
+  /**
+   * Draws the parts from the league's standings document, or its default equal to the
+   * page as it was (T-937): the route hands in the blocks, so this page never imports them.
+   */
+  readonly draw: (page: PageDocument, data: StandingsBlockData) => ReactNode;
 }) {
   const view = await loadLeaguePage(league, 'site');
   const addressee = view.context.league;
@@ -102,22 +120,31 @@ export async function StandingsPage({
     addressee,
     season: { id: shown.id, slug: shown.slug, isCurrent: shown.isCurrent },
   });
+  const { pages } = await siteOf(addressee, await leagueSites());
   return (
     <main>
       <PageHead title={t('standings.heading')} kicker={season?.name} sub={t('standings.lead')} />
       {season === undefined || result === undefined || !result.ok ? (
         <EmptyPanel text={t('standings.noSeason')} />
       ) : (
-        <>
-          <StandingsTables
-            tables={tables}
-            scheduleHref={leagueUrl(addressee, 'schedule', {
-              season: asked === undefined || asked === '' ? undefined : asked,
-            })}
-          />
-          {beside === undefined || tables.length === 0 ? null : beside(foot(season))}
-          {after === undefined || tables.length === 0 ? null : after(foot(season))}
-        </>
+        draw(pageOf(pages, 'standings'), {
+          tables: (
+            <>
+              {/* The tables count the regular season only (step 2.303, S-298): said once. */}
+              <p className="ui-kicker" data-stage="regular">
+                {t('standings.regularSeason')}
+              </p>
+              <StandingsTables
+                tables={tables}
+                scheduleHref={leagueUrl(addressee, 'schedule', {
+                  season: asked === undefined || asked === '' ? undefined : asked,
+                })}
+              />
+              {beside === undefined || tables.length === 0 ? null : beside(foot(season))}
+            </>
+          ),
+          after: after === undefined || tables.length === 0 ? null : after(foot(season)),
+        })
       )}
     </main>
   );

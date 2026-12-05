@@ -39,8 +39,10 @@ import { WordsPanel } from './words-panel.tsx';
 import { CrestPanel } from './crest-panel.tsx';
 import { crestPlace } from './crest-place.ts';
 import { AwardsPanel, awardsViewOf } from './awards-panel.tsx';
+import { GivenAwardsPanel, givenAwardsOf } from './awards-given-panel.tsx';
 import { awardsPlace } from './awards-place.ts';
 import { SponsorsPanel, sponsorsBlocksOf } from './sponsors-panel.tsx';
+import { FeatureOffNote, featureOffRows, type FeatureOffPart } from './feature-off-note.tsx';
 import { archiveAsk, publishAsk, PublishPanel, publishPlace } from './publish-panel.tsx';
 import {
   areaOf,
@@ -64,6 +66,8 @@ import { sectionAddress, settingAddress, settingsListAddress } from './section-a
 import {
   leagueRowNamed,
   leagueRowPlaces,
+  featuresOn,
+  movedRowSection,
   rowKeyOf,
   rowsOf,
   sectionOf,
@@ -179,6 +183,11 @@ export async function SettingsPage({
   if (asked !== undefined && sectionHome(asked) === 'season') {
     redirect(sectionAddress(view.context.league, asked));
   }
+  // A row that moved to Features (step 2.174) still opens from its older address.
+  const moved = asked === undefined ? undefined : movedRowSection(asked, settingAsked);
+  if (moved !== undefined && settingAsked !== undefined) {
+    redirect(settingAddress(view.context.league, moved, settingAsked));
+  }
   const open = asked;
   const {
     adminAccess,
@@ -271,11 +280,33 @@ export async function SettingsPage({
   // The league's awards (step 2.282): read only for whoever may edit them (an editor too,
   // fix 1: `content.edit` alone reaches the rename); no row otherwise.
   const awardsShown = await awardsViewOf(view);
+  // The chosen season's awards given (step 2.305), on the Awards row's own page only.
+  const givenShown =
+    leagueRow === 'awards' && awardsShown !== undefined
+      ? await givenAwardsOf(view, firstOf(query['awardSeason']))
+      : undefined;
   const awardsNotice = takeNotice(context, 'awards');
   // The current seasons' sponsors (step 2.283), drawn in Your site: read only for whoever
-  // may edit them, as the awards are; none otherwise.
-  const sponsorsBlocks = leagueRow === 'site' ? await sponsorsBlocksOf(view) : undefined;
+  // may edit them, as the awards are; none otherwise. Read for the list too when the
+  // league's settings are not the reader's (2.299, T-935), so an editor finds the row.
+  const sponsorsBlocks =
+    leagueRow === 'site' || shown === undefined ? await sponsorsBlocksOf(view) : undefined;
+  // An editor (`content.edit` without `league.settings`, T-921, T-935): only the Awards and
+  // Your site rows and their panels, never the league's settings.
+  const contentOnly =
+    shown === undefined && (awardsShown !== undefined || sponsorsBlocks !== undefined);
   const sponsorsNotice = takeNotice(context, 'sponsors');
+  // A part switched off in Features (step 2.174, S-331): its panel says so, read only on its page.
+  const { awards: awardsPorts, sponsors: sponsorsPorts } = await webPorts();
+  const sponsorsOn =
+    leagueRow !== 'site' || (await sponsorsPorts.sponsorsShown(view.context.league.id));
+  const awardsOn =
+    leagueRow !== 'awards' || (await awardsPorts.awardsShown(view.context.league.id));
+  // The switch's own page, for whoever may change settings; an editor is told only.
+  const featureHref = (part: FeatureOffPart) =>
+    shown === undefined
+      ? undefined
+      : settingAddress(view.context.league, 'features', featureOffRows[part]);
   const saved = profileSaved(notice?.said);
   const settingSaid = settingSaved(
     notice,
@@ -310,6 +341,14 @@ export async function SettingsPage({
   const values: SectionValues = {
     ...(shown === undefined ? {} : await seasonValues(view)),
     ...(shown?.league === undefined ? {} : privacyValue(shown.league.status, say)),
+    // Features' value (step 2.174): how many of its switches are on, "3 of 4 on".
+    ...(shown === undefined || rows.length === 0
+      ? {}
+      : {
+          features: say('adminSettings.section.value.featuresOn', {
+            ...featuresOn(rows, shown.profile?.audience),
+          }),
+        }),
     // League's value is the kind of league (2.269); until a league has one, its short name.
     ...(shown?.league === undefined ? {} : { league: shown.league.slug }),
   };
@@ -364,7 +403,9 @@ export async function SettingsPage({
       'site',
       t('adminSettings.site.title'),
       shown?.texts === undefined
-        ? undefined
+        ? sponsorsBlocks === undefined
+          ? undefined
+          : t('adminSettings.row.site.sponsors')
         : t(
             anyTextWritten(shown.texts)
               ? 'adminSettings.row.site.written'
@@ -397,7 +438,12 @@ export async function SettingsPage({
         : {
             key: 'awards',
             name: t('adminSettings.awards.title'),
-            value: t('adminSettings.row.awards.count', { count: String(awardsShown.types.length) }),
+            value:
+              awardsShown.types.length === 1
+                ? t('adminSettings.row.awards.one')
+                : t('adminSettings.row.awards.count', {
+                    count: String(awardsShown.types.length),
+                  }),
             href: settingAddress(view.context.league, 'league', 'awards'),
             id: awardsPlace,
             said: awardsNotice === undefined ? undefined : t('adminSettings.awards.saved'),
@@ -495,7 +541,8 @@ export async function SettingsPage({
           </a>
         </p>
       )}
-      {shown === undefined || open === undefined ? null : (
+      {contentOnly && open === undefined ? <SettingRows rows={rowsIn('league')} /> : null}
+      {(shown === undefined && !contentOnly) || open === undefined ? null : (
         <div className="settings-section-page" data-section={open} data-setting={pageRow}>
           {pageRow === undefined ? null : (
             <BackToSection
@@ -658,6 +705,9 @@ export async function SettingsPage({
                   mayChange={shown.mayEdit}
                 />
               )}
+              {leagueRow !== 'site' || sponsorsBlocks === undefined || sponsorsOn ? null : (
+                <FeatureOffNote part="sponsors" href={featureHref('sponsors')} />
+              )}
               {leagueRow !== 'site' || sponsorsBlocks === undefined ? null : (
                 <SponsorsPanel
                   league={view.context.league}
@@ -666,11 +716,24 @@ export async function SettingsPage({
                   said={sponsorsNotice !== undefined}
                 />
               )}
+              {leagueRow !== 'awards' || awardsShown === undefined || awardsOn ? null : (
+                <FeatureOffNote part="awards" href={featureHref('awards')} />
+              )}
               {leagueRow !== 'awards' || awardsShown === undefined ? null : (
                 <AwardsPanel
                   league={view.context.league}
                   shown={awardsShown}
                   mayChange={!locked && awardsShown.mayEdit}
+                />
+              )}
+              {leagueRow !== 'awards' ||
+              awardsShown === undefined ||
+              givenShown === undefined ? null : (
+                <GivenAwardsPanel
+                  league={view.context.league}
+                  shown={givenShown}
+                  types={awardsShown.types}
+                  mayChange={!locked && givenShown.view.mayEdit}
                 />
               )}
               {leagueRow !== 'publish' || shown?.league === undefined ? null : (

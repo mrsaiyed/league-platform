@@ -2,13 +2,21 @@ import {
   getFixtureImport,
   getPeopleImport,
   leagueUrl,
+  listFixtureImports,
   type FixtureImportView,
+  type PastFixtureImport,
 } from '@srleagues/core';
 import { EmptyPanel, PageHead } from '@srleagues/ui';
 import { webPorts } from '../../server/container.ts';
 import { commandContextOf } from '../../server/context.ts';
 import type { ImportNames } from '../../server/fixture-import-ports.ts';
-import { leagueClockText, leagueDayText, timesAreText } from '../../server/game-when.ts';
+import {
+  leagueClockText,
+  leagueDayText,
+  momentText,
+  timesAreText,
+  type LeagueTimes,
+} from '../../server/game-when.ts';
 import { leagueLocked } from '../../server/league-locked.ts';
 import { loadLeaguePage } from '../../server/load-league-page.ts';
 import { locale, t } from '../../server/messages.ts';
@@ -35,6 +43,7 @@ const sizeLimitText = new Intl.NumberFormat(locale, {
 }).format(maxUploadBytes / 1000);
 
 const columnList = new Intl.ListFormat(locale, { style: 'short', type: 'unit' });
+const rowList = new Intl.ListFormat(locale, { style: 'long', type: 'conjunction' });
 
 /** The hidden fields every step on an import carries: the league's route value, which import. */
 function ImportFields({
@@ -96,6 +105,7 @@ function GameTable({
 }) {
   if (view.games.length === 0) return null;
   const none = t('admin.import.none');
+  const already = new Set(view.alreadyScheduled);
   return (
     <section aria-labelledby="import-games">
       <h2 id="import-games">{t('admin.import.gamesTitle')}</h2>
@@ -123,8 +133,16 @@ function GameTable({
                     ? venue
                     : t('admin.import.place', { venue, court: g.court });
               return (
-                <tr key={g.rowNumber}>
-                  <td>{g.rowNumber}</td>
+                <tr
+                  key={g.rowNumber}
+                  data-already-scheduled={already.has(g.rowNumber) ? '' : undefined}
+                >
+                  <td>
+                    {g.rowNumber}
+                    {already.has(g.rowNumber) ? (
+                      <span className="staff-quiet"> {t('admin.import.alreadyRow')}</span>
+                    ) : null}
+                  </td>
                   <td>{leagueDayText(g.date, locale)}</td>
                   <td>{g.time === null ? none : leagueClockText(g.time, locale)}</td>
                   <td>{names.teams[g.homeTeamId] ?? none}</td>
@@ -217,6 +235,14 @@ function ImportReport({
           {t('admin.import.roundsToAdd', { rounds: columnList.format(view.roundsToAdd) })}
         </p>
       ) : null}
+      {view.status === 'ready' && view.alreadyScheduled.length > 0 ? (
+        // The file's games the schedule has already, said before anything is added (step 2.166).
+        <p className="ui-notice" data-kind="warning" data-already-scheduled="">
+          {t.plural('admin.import.alreadyScheduled', view.alreadyScheduled.length, {
+            rows: rowList.format(view.alreadyScheduled.map(String)),
+          })}
+        </p>
+      ) : null}
       {view.status === 'ready' ? (
         <form action={applyImportAction} className="staff-form">
           <ImportFields league={league} view={view} />
@@ -249,6 +275,76 @@ function ImportReport({
       <ProblemList view={view} />
       <WarningList view={view} />
       <GameTable view={view} names={names} />
+    </section>
+  );
+}
+
+/**
+ * The season's past fixtures imports (step 2.166): each with its undo while it can still
+ * work, or why it no longer can, so the admin can leave the page and come back to undo.
+ */
+function PastImports({
+  league,
+  past,
+  here,
+  times,
+}: {
+  readonly league: string;
+  readonly past: readonly PastFixtureImport[];
+  readonly here: string;
+  readonly times: LeagueTimes;
+}) {
+  if (past.length === 0) return null;
+  const when = (at: string | null) =>
+    at === null ? t('admin.import.none') : momentText(at, times, { withYear: true });
+  return (
+    <section aria-labelledby="import-past" className="staff-panel" data-past-imports="">
+      <h2 id="import-past">{t('admin.import.past.title')}</h2>
+      <p className="staff-quiet">{t('admin.import.past.help')}</p>
+      <ul className="admin-import-past">
+        {past.map((p) => (
+          <li key={p.id} data-past-import={p.id} data-undo={p.undo}>
+            <p id={`import-past-${p.id}`} dir="auto">
+              <strong>
+                {p.fileName === null
+                  ? t('admin.import.noFileName')
+                  : t('admin.import.fileName', { name: p.fileName })}
+              </strong>
+            </p>
+            <p>
+              <span>{t.plural('admin.import.past.games', p.gamesAdded)}</span>{' '}
+              <span>{t('admin.import.past.applied', { when: when(p.appliedAt) })}</span>
+            </p>
+            {p.undo === 'possible' ? (
+              <form action={undoImportAction} className="staff-form">
+                <input type="hidden" name="league" value={league} />
+                <input type="hidden" name="importId" value={p.id} />
+                <input type="hidden" name="version" value={p.version} />
+                <p className="staff-buttons">
+                  <button
+                    type="submit"
+                    className="ui-button"
+                    aria-describedby={`import-past-${p.id}`}
+                  >
+                    {t('admin.import.undo')}
+                  </button>
+                </p>
+              </form>
+            ) : (
+              <p className="staff-quiet">
+                {p.undo === 'undone'
+                  ? t('admin.import.past.why.undone', { when: when(p.undoneAt) })
+                  : t(`admin.import.past.why.${p.undo}`)}
+              </p>
+            )}
+            <p>
+              <a href={`${here}?${new URLSearchParams({ import: p.id })}`}>
+                {t('admin.import.past.see')}
+              </a>
+            </p>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
@@ -295,6 +391,11 @@ export async function ImportPage({
     season === undefined ? 0 : await fixtureImport.draftChangeCount(context, season.id);
   const { publicSchedule } = await webPorts();
   const clock = await publicSchedule.clockOf(addressee.id);
+  const pastFound =
+    season === undefined
+      ? undefined
+      : await listFixtureImports(context, { seasonId: season.id }, fixtureImport.deps);
+  const past = pastFound?.ok === true ? pastFound.value : [];
 
   return (
     <main className="admin-import">
@@ -372,6 +473,12 @@ export async function ImportPage({
               reloadHref={`${here}?${new URLSearchParams({ import: shownPeople.id })}`}
             />
           )}
+          <PastImports
+            league={league}
+            past={past}
+            here={here}
+            times={{ locale, timeZone: clock.timeZone }}
+          />
           <section aria-labelledby="import-upload" className="staff-panel">
             <h2 id="import-upload">
               {shown === undefined ? t('admin.import.upload') : t('admin.import.uploadAnother')}

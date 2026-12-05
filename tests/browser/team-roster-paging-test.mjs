@@ -23,6 +23,8 @@ import {
   waitFor,
   whatWentWrong,
   worldAtNoon,
+  openRosterLine,
+  openTeamPart,
 } from './web-browser-kit.mjs';
 
 const failures = [];
@@ -118,6 +120,9 @@ async function journey(browser, origin) {
       create.getByRole('button', { name: 'Add team' }).click(),
     ]);
     teamAddress = page.url().split(/[?#]/)[0];
+    // "Add a player" is its own part (step 2.184): a link, so a load; the adds after it are
+    // what must not reload the page.
+    await openTeamPart(page, 'add');
     await page.evaluate(() => {
       window.sameDocument = 'yes';
     });
@@ -135,21 +140,28 @@ async function journey(browser, origin) {
         .click();
       await answered(page, `${player.first} ${player.last} was added to`, 30_000);
     }
+    const keptAdding = await kept();
+    await openTeamPart(page, 'roster');
     note('the roster holds ten', (await roster.count()) === 10, String(await roster.count()));
     const numbers = await page
-      .locator('ol.admin-roster input[name=jerseyNumber]')
-      .evaluateAll((boxes) => boxes.map((box) => box.value));
+      .locator('ol.admin-roster [data-roster-number]')
+      .evaluateAll((spans) => spans.map((span) => (span.textContent ?? '').replace(/^#/, '')));
     note(
       'each of the ten wears their number',
       players.every((p) => numbers.includes(p.number)),
       numbers.join(','),
     );
-    note('ten added without a reload', await kept());
+    note('ten added without a reload', keptAdding);
     note('the league holds 250 people', (await peopleCountHere()) === leagueSize);
 
     // One marked as having left: nine stay, the tenth is listed as left.
     const leaver = players[3];
-    const line = roster.filter({ hasText: `${leaver.first} ${leaver.last}` });
+    // "Edit" opens the line's own form (step 2.184): a link, so a load; the save after it
+    // is what must not reload the page.
+    const line = await openRosterLine(page, `${leaver.first} ${leaver.last}`);
+    await page.evaluate(() => {
+      window.sameDocument = 'yes';
+    });
     const leftOn = line.locator('input[name=leftOn]');
     const latest = await leftOn.getAttribute('max');
     await leftOn.fill(latest ?? new Date(Date.now() - 86_400_000).toISOString().slice(0, 10));
@@ -163,6 +175,10 @@ async function journey(browser, origin) {
     note('marked as left without a reload', await kept());
 
     // The 250th: not on the first page of 200, found by name on the server, added.
+    await openTeamPart(page, 'add');
+    await page.evaluate(() => {
+      window.sameDocument = 'yes';
+    });
     const choose = page.locator('form[data-form=from-list] select[name=personId]');
     const lastName = `${lastOne.first} ${lastOne.last}`;
     // Proved on the select itself: a page that lost it must not pass as "not offered".
@@ -209,12 +225,13 @@ async function journey(browser, origin) {
       .getByRole('button', { name: 'Add to the roster', exact: true })
       .click();
     await answered(page, `${lastName} was added to`, 30_000);
+    note('added without a reload', await kept());
+    const rosterNow = await rosterNames(context, teamAddress);
     note(
       'the 250th is on the roster',
-      (await roster.filter({ hasText: lastName }).count()) === 1 && (await roster.count()) === 10,
-      String(await roster.count()),
+      rosterNow.filter((line) => line.includes(lastName)).length === 1 && rosterNow.length === 10,
+      String(rosterNow.length),
     );
-    note('added without a reload', await kept());
     note(
       'the search is still shown after the add',
       (await page.locator('[data-found-for]').count()) === 1 &&
@@ -238,6 +255,21 @@ async function journey(browser, origin) {
   }
 }
 
+/**
+ * The team's roster as its own part shows it, read in a page of its own: "Add a player" is
+ * a part of the team's page without the roster (step 2.184).
+ */
+async function rosterNames(context, teamAddress) {
+  const other = await context.newPage();
+  try {
+    await other.goto(teamAddress);
+    await other.locator('main [data-team-part=roster][aria-current=page]').waitFor();
+    return await other.locator('ol.admin-roster > li').allInnerTexts();
+  } finally {
+    await other.close();
+  }
+}
+
 /** The same team's page with scripts OFF: every form a plain post, every answer a page. */
 async function scriptsOff(browser, origin, teamAddress) {
   const context = await browser.newContext({
@@ -253,16 +285,17 @@ async function scriptsOff(browser, origin, teamAddress) {
   const asked = () => new URL(page.url()).searchParams;
   const fromList = page.locator('form[data-form=from-list]');
   const choose = fromList.locator('select[name=personId]');
-  const roster = page.locator('ol.admin-roster > li');
+  const onRoster = async (name) =>
+    (await rosterNames(context, teamAddress)).filter((line) => line.includes(name)).length;
   const lastName = `${lastOne.first} ${lastOne.last}`;
   try {
-    await page.goto(teamAddress);
+    await page.goto(`${teamAddress}?part=add`);
     await go(page.locator('[data-person-pages] a', { hasText: 'Next page' }));
     note('scripts off: "Next page" leads to page 2', asked().get('page') === '2', page.url());
     note(
       'scripts off: the 250th is on a later page of the league list',
       (await choose.locator('option', { hasText: lastName }).count()) === 1 ||
-        (await roster.filter({ hasText: lastName }).count()) === 1,
+        (await onRoster(lastName)) === 1,
     );
 
     // An email: said in words, never in the address.
@@ -291,7 +324,7 @@ async function scriptsOff(browser, origin, teamAddress) {
     const chosenName = (await choose.locator('option').nth(1).innerText()).trim();
     await choose.selectOption(chosen ?? '');
     await fromList.locator('input[name=jerseyNumber]').fill('05');
-    const before = await roster.count();
+    const before = (await rosterNames(context, teamAddress)).length;
     await go(fromList.getByRole('button', { name: 'Add to the roster', exact: true }));
     note(
       'scripts off: a refused add comes back to the same search and page',
@@ -303,7 +336,10 @@ async function scriptsOff(browser, origin, teamAddress) {
       (await choose.inputValue()) === chosen &&
         (await fromList.locator('input[name=jerseyNumber]').inputValue()) === '05',
     );
-    note('scripts off: the refused add added no one', (await roster.count()) === before);
+    note(
+      'scripts off: the refused add added no one',
+      (await rosterNames(context, teamAddress)).length === before,
+    );
     await fromList.locator('input[name=jerseyNumber]').fill('33');
     await go(fromList.getByRole('button', { name: 'Add to the roster', exact: true }));
     note('scripts off: an add comes back to the same search and page', onPage2(), page.url());
@@ -314,8 +350,8 @@ async function scriptsOff(browser, origin, teamAddress) {
     );
     note(
       'scripts off: the person chosen is on the roster',
-      (await roster.filter({ hasText: chosenName }).count()) === 1 &&
-        (await roster.count()) === before + 1,
+      (await onRoster(chosenName)) === 1 &&
+        (await rosterNames(context, teamAddress)).length === before + 1,
       chosenName,
     );
   } finally {

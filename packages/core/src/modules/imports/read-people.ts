@@ -1,8 +1,10 @@
 // Reads a people-and-teams spreadsheet (step 2.75, P4 §3, O-4) with the CSV reader of step
 // 2.10: one row a person, optionally on a team; a row with a team and no name names a team
 // only. A team the season has already got (by name, capitals ignored) is used; any other is
-// created on apply. Nothing here reads the league's people: possible duplicates are found
-// when the preview is shown and again when it is applied, so they are never out of date.
+// created on apply. A row with a team may name its division (step 2.321: an association's
+// district), which applying creates in the season when it is not there (division-plan.ts).
+// Nothing here reads the league's people: possible duplicates are found when the preview
+// is shown and again when it is applied, so they are never out of date.
 import { splitCsv } from './csv-text.ts';
 import type { RowProblem, SeasonNames } from './read-fixtures.ts';
 
@@ -20,6 +22,8 @@ export type PersonRow = {
   readonly teamId: string | null;
   readonly jerseyNumber: string | null;
   readonly role: PersonRole;
+  /** The division the row puts its team in (step 2.321); absent when the file gives none. */
+  readonly divisionName?: string;
 };
 
 export type PeopleReport = {
@@ -43,6 +47,7 @@ const COLUMNS = {
   team: ['team', 'teamname'],
   jerseyNumber: ['number', 'jersey', 'jerseynumber', 'shirt', 'no'],
   role: ['role'],
+  division: ['division', 'district', 'conference', 'group'],
 } as const;
 type Column = keyof typeof COLUMNS;
 
@@ -54,6 +59,7 @@ export const peopleTemplateHeadings = [
   'Team',
   'Number',
   'Role',
+  'Division',
 ] as const;
 
 const headingKey = (cell: string) => cell.toLowerCase().replace(/[^a-z]/g, '');
@@ -122,6 +128,29 @@ export function readPeopleSheet(text: string, names: SeasonNames): PeopleReport 
     };
   }
   const teamsByName = new Map(names.teams.map((t) => [nameKey(t.name), t.id]));
+  /** Step 2.321: each team's division as the file first gave it, and on which row. */
+  const divisionOfTeam = new Map<string, { name: string; rowNumber: number }>();
+  /** The row's division, checked: '' for none, undefined when the row is refused. */
+  const readDivision = (row: number, teamName: string, divisionName: string) => {
+    if (divisionName === '') return '';
+    if (teamName === '') {
+      problem(row, 'A division needs a team on the same row.');
+      return undefined;
+    }
+    if (divisionName.length > 120) {
+      problem(row, 'The division name is longer than 120 letters.');
+      return undefined;
+    }
+    const before = divisionOfTeam.get(nameKey(teamName));
+    if (before !== undefined && nameKey(before.name) !== nameKey(divisionName)) {
+      problem(row, `This team is put in another division on row ${before.rowNumber}.`);
+      return undefined;
+    }
+    if (before === undefined) {
+      divisionOfTeam.set(nameKey(teamName), { name: divisionName, rowNumber: row });
+    }
+    return divisionName;
+  };
   const rows: PersonRow[] = [];
   const problems: RowProblem[] = [];
   let omitted = 0;
@@ -140,21 +169,27 @@ export function readPeopleSheet(text: string, names: SeasonNames): PeopleReport 
     const birthCell = cell('birthDate');
     const roleCell = cell('role').toLowerCase();
     const jersey = cell('jerseyNumber');
+    const divisionCell = cell('division');
     const row = record.row;
     if (firstName === '' && lastName === '') {
       if (teamName === '') problem(row, 'This row has neither a name nor a team.');
       else if (teamName.length > 80) problem(row, 'The team name is longer than 80 letters.');
-      else
-        rows.push({
-          rowNumber: row,
-          firstName: '',
-          lastName: '',
-          birthDate: null,
-          teamName,
-          teamId: teamsByName.get(nameKey(teamName)) ?? null,
-          jerseyNumber: null,
-          role: 'player',
-        });
+      else {
+        const divisionName = readDivision(row, teamName, divisionCell);
+        if (divisionName !== undefined) {
+          rows.push({
+            rowNumber: row,
+            firstName: '',
+            lastName: '',
+            birthDate: null,
+            teamName,
+            teamId: teamsByName.get(nameKey(teamName)) ?? null,
+            jerseyNumber: null,
+            role: 'player',
+            ...(divisionName === '' ? {} : { divisionName }),
+          });
+        }
+      }
       continue;
     }
     if (firstName === '' || lastName === '') {
@@ -187,6 +222,8 @@ export function readPeopleSheet(text: string, names: SeasonNames): PeopleReport 
       problem(row, 'The team name is longer than 80 letters.');
       continue;
     }
+    const divisionName = readDivision(row, teamName, divisionCell);
+    if (divisionName === undefined) continue;
     rows.push({
       rowNumber: row,
       firstName,
@@ -196,6 +233,7 @@ export function readPeopleSheet(text: string, names: SeasonNames): PeopleReport 
       teamId: teamName === '' ? null : (teamsByName.get(nameKey(teamName)) ?? null),
       jerseyNumber: jersey === '' ? null : jersey,
       role: roleCell === 'coach' ? 'coach' : 'player',
+      ...(divisionName === '' ? {} : { divisionName }),
     });
   }
   return {

@@ -51,6 +51,7 @@ const problemKeys: readonly TextKey[] = [
   'admin.import.error.birth-date-in-future',
   'admin.import.error.team-taken',
   'admin.import.error.jersey-taken',
+  'admin.import.error.divisions-changed',
   'admin.import.error.people-changed',
   'admin.import.error.team-not-found',
   'admin.import.error.duplicate-unchosen',

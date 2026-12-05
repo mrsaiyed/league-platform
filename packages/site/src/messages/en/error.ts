@@ -6,18 +6,60 @@
 export const enError = {
   'error.changed-since-read':
     'Someone else changed this while you were looking. The page now shows the latest; try again.',
+  'error.content.add_award_type.too-many-award-types':
+    'Your league gives as many awards as it can (50). Remove one first.',
   'error.content.add_sponsor.division-not-found':
     'That {word:division} is no longer in this season. Open Your site again and choose another.',
   'error.content.add_sponsor.season-not-found':
     'That season is no longer there. Open Your site again.',
   'error.content.add_sponsor.too-many-sponsors':
     'A season can have at most 100 sponsors. Remove one first.',
+  'error.content.change_award.award-not-found':
+    'That award is no longer there. The page shows the awards as they are now.',
+  'error.content.change_award.changed-since-read':
+    'Someone changed this award meanwhile. The page shows it as it is now: change it again if you still want to.',
+  'error.content.change_award.no-round-for-season-award':
+    'A season award is given on no week: choose “No week”.',
+  'error.content.change_award.not-in-season': 'Choose a week, a team or a player of this season.',
+  'error.content.change_award.one-winner': 'Choose one team or one player.',
+  'error.content.change_award.people-not-allowed':
+    'An award to a player needs someone in the league who may see its people, such as an admin. You can give it to a team.',
+  'error.content.change_award.round-needed': 'A weekly award needs its week.',
+  'error.content.change_award.season-not-found':
+    'This award’s season is in the bin. Bring the season back first.',
+  'error.content.give_award.award-type-not-found': 'That award is no longer there. Choose another.',
+  'error.content.give_award.no-round-for-season-award':
+    'A season award is given on no week: choose “No week”.',
+  'error.content.give_award.not-in-season': 'Choose a week, a team or a player of this season.',
+  'error.content.give_award.one-winner': 'Choose one team or one player.',
+  'error.content.give_award.people-not-allowed':
+    'An award to a player needs someone in the league who may see its people, such as an admin. You can give it to a team.',
+  'error.content.give_award.round-needed': 'A weekly award needs its week.',
+  'error.content.give_award.season-not-found': 'That season is in the bin or no longer there.',
   'error.content.move_sponsor.sponsor-not-found':
     'That sponsor is no longer there. Open Your site again.',
+  'error.content.remove_award.award-not-found': 'That award is no longer there.',
+  'error.content.remove_award.changed-since-read':
+    'Someone changed this award meanwhile. The page shows it as it is now.',
+  'error.content.remove_award_type.award-type-given':
+    'This award has been given. Remove the awards given first, season by season, then remove the award.',
+  'error.content.remove_award_type.award-type-not-found': 'That award is no longer there.',
+  'error.content.remove_award_type.changed-since-read':
+    'Someone changed this award meanwhile. The page shows it as it is now.',
   'error.content.remove_sponsor.sponsor-not-found':
+    'That sponsor is no longer there. Open Your site again.',
+  'error.content.remove_sponsor_logo.sponsor-not-found':
     'That sponsor is no longer there. Open Your site again.',
   'error.content.rename_award_type.award-type-not-found':
     'That award is no longer there. Open Awards again.',
+  'error.content.set_sponsor_logo.logo-not-png':
+    'Only a PNG picture can be kept as a logo. With scripts off in this browser only a PNG can be sent: turn them on to use a JPEG or SVG picture, or choose a PNG.',
+  'error.content.set_sponsor_logo.logo-too-big':
+    'That logo is too large a file: it can be at most 64 KB. Choose a simpler picture.',
+  'error.content.set_sponsor_logo.logo-wrong-size':
+    'That logo is too large: it can be at most 256 pixels wide and 256 pixels high.',
+  'error.content.set_sponsor_logo.sponsor-not-found':
+    'That sponsor is no longer there. Open Your site again.',
   'error.content.update_sponsor.division-not-found':
     'That {word:division} is no longer in this season. Open Your site again and choose another.',
   'error.content.update_sponsor.sponsor-not-found':
@@ -256,7 +298,7 @@ export const enError = {
   'error.short-name-needed':
     'A web address name could not be made from this name. Type a web address name: lower-case letters and numbers, with single hyphens.',
   'error.standings.restore_adjustment.adjustment-game-changed':
-    'The game it overturned has changed since, so it no longer fits. Overturn the result again from Standings if it still should be.',
+    'The game it was for has changed since (it was reopened, or its result recorded again), so it no longer fits. Nothing was brought back. Overturn the result again from Standings if it still should be.',
   'error.standings.restore_adjustment.adjustment-not-counted':
     'The standings would leave it out now, as it would take a count below zero. Nothing was brought back.',
   'error.standings.restore_adjustment.adjustment-not-found': 'That adjustment is not in the bin.',

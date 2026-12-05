@@ -33,8 +33,15 @@ const whatWords: Readonly<Record<string, string>> = {
 };
 const whatInWords = (what: TotalsWhat) => whatWords[what] ?? what;
 
+/** A player's numbers name their stage; a team's record is always the regular season's. */
+const stageWords: Readonly<Record<string, string>> = {
+  regular: ', regular season',
+  playoff: ', playoffs',
+};
+
 function differenceLine(d: TotalsDifference): string {
-  const who = `${echoValue(d.name)} (${echoValue(d.season)})`;
+  const stage = d.scope === 'player' ? (stageWords[d.stage] ?? '') : '';
+  const who = `${echoValue(d.name)} (${echoValue(d.season)}${stage})`;
   const sentence =
     d.platform === null
       ? `${d.scope === 'team' ? 'Team' : 'Player'} ${who}: the export has ${d.source ?? 0} ${whatInWords(d.what)}, but the platform has no ${d.scope === 'team' ? 'standings row' : 'season totals'} for it.`
@@ -47,8 +54,13 @@ function differenceLine(d: TotalsDifference): string {
 /** The check as lines for the person running it. */
 export function describeSourceTotalsCheck(check: SourceTotalsCheck): readonly string[] {
   const lines: string[] = [
-    `Checked ${check.teamsChecked} teams' records and points and ${check.playersChecked} players' season totals against the export, counted the way the source counts them (final games only; a forfeit is a win and a loss with no points).`,
+    `Checked ${check.teamsChecked} teams' records and points and ${check.playersChecked} players' season totals against the export, counted the way the source counts them (final games only; a forfeit is a win and a loss with no points; a team's record is its regular season, the weeks the old site marks playoffs left out; a player's totals are checked for all games and, where the platform gives them, for the regular season and the playoffs apart).`,
   ];
+  if (check.ruledCountedAsPlayed > 0) {
+    lines.push(
+      `${check.ruledCountedAsPlayed === 1 ? 'One game the old site ruled a forfeit counts' : `${check.ruledCountedAsPlayed} games the old site ruled a forfeit count`} as played, as you chose: ${check.ruledCountedAsPlayed === 1 ? 'its' : 'their'} points count in both teams' points, the ruling sets the win and the loss.`,
+    );
+  }
   const unexplained = check.differences.filter((d) => d.explainedBy.length === 0);
   const explained = check.differences.filter((d) => d.explainedBy.length > 0);
   if (check.differences.length === 0) {

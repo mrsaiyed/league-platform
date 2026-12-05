@@ -6,6 +6,8 @@ import {
   testDeps,
 } from '../../../command/testing/memory-transaction.ts';
 import type { Grant } from '../../access/index.ts';
+import type { LogosTx } from '../../leagues/index.ts';
+import { memoryLogos } from '../logo-png.test-helper.ts';
 import type { ContentStore, ContentTx, SponsorRecord } from '../ports.ts';
 
 export const leagueId = '01900000-0000-7000-8000-000000000001';
@@ -47,12 +49,16 @@ export function sponsorsWorld(
     divisionName: null,
     sortOrder: options.sortOrders?.[i] ?? i,
     version: 1,
+    logoId: null,
     removed: false,
   }));
+  // The sponsors' logos (step 2.323): a sponsor is read with the id of the one kept.
+  const logos = memoryLogos();
   const activity: string[] = [];
   const shown = (r: Kept): SponsorRecord => {
     const { removed: _removed, ...record } = r;
-    return record;
+    const logo = logos.sponsorKept.find((l) => l.sponsorId === r.id);
+    return { ...record, logoId: logo?.id ?? null };
   };
   const live = (seasonOf: string) =>
     rows
@@ -65,6 +71,18 @@ export function sponsorsWorld(
     insertAwardType: async () => false,
     renameAwardType: async () => undefined,
     insertAward: async () => false,
+    addAwardType: async () => '',
+    awardTypeInUse: async () => false,
+    removeAwardType: async () => false,
+    listGivenAwards: async () => [],
+    awardChoices: async () => ({ rounds: [], teams: [], people: [] }),
+    seasonAwardRows: async () => [],
+    leagueAudience: async () => undefined,
+    leagueSettingRows: async () => [],
+    findAward: async () => undefined,
+    giveAward: async () => '',
+    changeAward: async () => undefined,
+    removeAward: async () => false,
     clearAwardNote: async () => false,
     seasonThere: async (id) => id === seasonId,
     seasonHoldsAll: async () => true,
@@ -83,6 +101,7 @@ export function sponsorsWorld(
         divisionName: s.divisionId === null ? null : 'North',
         sortOrder: last + 1,
         version: 1,
+        logoId: null,
         removed: false,
       });
       return id;
@@ -109,25 +128,23 @@ export function sponsorsWorld(
     seasonHoldsDivisions: async (id, ids) => id === seasonId && ids.every((d) => d === divisionId),
   };
   const db = memoryDatabase({ grants: [...(options.grants ?? [grantOf(adminId, 'admin')])] });
-  const transaction = memoryTransaction(
-    db,
-    (s, jobs): ContentTx => ({
-      jobs,
-      access: {
-        ownerAccountId: async () => ownerId,
-        leagueStatus: async () => options.status ?? 'live',
-        activeGrantsOf: async (account) => s.grants.filter((g) => g.accountId === account),
+  const transaction = memoryTransaction(db, (s, jobs): ContentTx & LogosTx => ({
+    jobs,
+    access: {
+      ownerAccountId: async () => ownerId,
+      leagueStatus: async () => options.status ?? 'live',
+      activeGrantsOf: async (account) => s.grants.filter((g) => g.accountId === account),
+    },
+    activity: {
+      record: async (entry) => {
+        activity.push(entry.action);
       },
-      activity: {
-        record: async (entry) => {
-          activity.push(entry.action);
-        },
-        list: async () => [],
-      },
-      content,
-    }),
-  );
+      list: async () => [],
+    },
+    content,
+    logos: logos.store,
+  }));
   const as = (accountId: string | null) => ({ leagueId, accountId, requestId: 'r-1' });
   const order = () => live(seasonId).map((r) => r.name);
-  return { deps: testDeps(transaction), as, rows, activity, order };
+  return { deps: testDeps(transaction), as, rows, activity, order, logos: logos.sponsorKept };
 }

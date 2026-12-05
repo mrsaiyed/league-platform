@@ -22,9 +22,16 @@ import type {
   VenueRecord,
 } from './ports.ts';
 import type { ScheduleState } from './rules/schedule-types.ts';
+import type { BracketGame, PlacedSlot } from './bracket.ts';
 
 export type MemoryScheduling = {
   status: string;
+  /** The season's bracket as kept (step 2.304). */
+  bracket: PlacedSlot[];
+  /** The season's games as the bracket reads them; a game in the bin is not here. */
+  bracketGames: BracketGame[];
+  /** The season's teams in seed order. */
+  seeds: string[];
   venues: VenueRecord[];
   courts: CourtRecord[];
   grants: Grant[];
@@ -128,6 +135,9 @@ const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().t
 export function memoryScheduling(state: Partial<MemoryScheduling> = {}) {
   const db = memoryDatabase<MemoryScheduling>({
     status: 'draft',
+    bracket: [],
+    bracketGames: [],
+    seeds: [],
     venues: [],
     courts: [],
     placed: [],
@@ -177,6 +187,10 @@ export function memoryScheduling(state: Partial<MemoryScheduling> = {}) {
         list: async () => [],
       },
       scheduling: {
+        listBracket: async () => structuredClone(s.bracket),
+        replaceBracket: async (_season, slots) => void (s.bracket = structuredClone([...slots])),
+        bracketGames: async (_season, ids) => s.bracketGames.filter((g) => ids.includes(g.id)),
+        bracketSeeds: async () => [...s.seeds],
         findSeason: async (id) => s.seasons.find((x) => x.id === id),
         seasonArchived: async (seasonId) =>
           s.seasons.some((x) => x.id === seasonId && x.status === 'completed'),

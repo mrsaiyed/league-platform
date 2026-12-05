@@ -43,6 +43,21 @@ describe('the line about putting a result right', () => {
     );
   });
 
+  it("says what reopening a ruled forfeit takes off, before its link, as the game's page does (lane 2.286)", () => {
+    const html = renderToStaticMarkup(
+      createElement(ReopenLine, {
+        view: { kind: 'correct', door: 'by-hand', until: null },
+        href,
+        times,
+        ruledForfeit: true,
+      }),
+    );
+    expect(html).toContain(
+      `Its two standings adjustments for the ruled forfeit are taken off. <a class="ui-button" href="${href}">`,
+    );
+    expect(draw({ kind: 'correct', door: 'by-hand', until: null })).not.toContain('ruled forfeit');
+  });
+
   it('draws nothing for a game no one may reopen here, or one not decided', () => {
     expect(draw({ kind: 'none' })).toBe('');
     expect(draw(undefined)).toBe('');

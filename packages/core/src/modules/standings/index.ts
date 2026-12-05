@@ -14,6 +14,10 @@ export {
 } from './commands/list-adjustments.ts';
 export { awardGame, type AwardGameError } from './commands/award-game.ts';
 export { overturnResult, type OverturnResultError } from './commands/overturn-result.ts';
+export {
+  keepRuledForfeitAdjustments,
+  type KeepRuledForfeitAdjustmentsError,
+} from './commands/keep-ruled-forfeit-adjustments.ts';
 export { removeAdjustment, type RemoveAdjustmentError } from './commands/remove-adjustment.ts';
 export {
   restoreAdjustment,
@@ -23,6 +27,11 @@ export {
 export { recordCoinFlip, type RecordCoinFlipError } from './commands/record-coin-flip.ts';
 export { removeCoinFlip, type RemoveCoinFlipError } from './commands/remove-coin-flip.ts';
 export { rebuildStandings, type RebuildStandingsError } from './commands/rebuild-standings.ts';
+export {
+  markPlayoffRound,
+  type MarkPlayoffRoundError,
+  type PlayoffRoundMarked,
+} from './commands/mark-playoff-round.ts';
 export {
   rebuildOnGameFinalized,
   rebuildOnGameReopened,
@@ -44,8 +53,10 @@ export type {
   CoinFlipMethod,
   NewAdjustment,
   NewCoinFlip,
+  RoundGame,
   SeasonAdjustment,
   SeasonCoinFlip,
+  StageType,
   StandingsStore,
   StandingsTx,
   TableTeam,
@@ -93,9 +104,12 @@ export {
   teamsBeyondPublicInput,
   type ReadTeamsBeyondPublicError,
 } from './queries/read-teams-beyond-public.ts';
+export { inStage, seasonStages } from './read-ports.ts';
 export type {
   DecidedGameLines,
   DecidedGameRecord,
+  PlayedStage,
+  SeasonStage,
   PersonDisplayRecord,
   PlayerGameRecord,
   PlayerPageSeasonRecord,

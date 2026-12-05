@@ -1,6 +1,7 @@
 import { leagueApiUrl } from '@srleagues/core';
 import { redirect } from 'next/navigation';
 import { HomePage } from '../../../features/schedule-pages/index.ts';
+import { HomeBlocks } from '../../../features/site-blocks/index.ts';
 import type { LeagueRouteProps } from '../../../features/shell/index.ts';
 import { startPageRedirect, YourTeamLine } from '../../../features/team-pages/index.ts';
 import { unreleasedScreen } from '../../../features/unreleased/index.ts';
@@ -34,5 +35,14 @@ export default async function Page({
     asked === undefined || asked === '' ? (
       <YourTeamLine address={leagueApiUrl(view.context.league, ['my-team'])} />
     ) : null;
-  return <HomePage league={league} search={search} yourTeam={yourTeam} />;
+  // The page's data is the home page's to read and its blocks are site-blocks' to draw:
+  // they meet here, so neither imports the other (step 2.307).
+  return (
+    <HomePage
+      league={league}
+      search={search}
+      yourTeam={yourTeam}
+      draw={(page, data) => <HomeBlocks page={page} data={data} />}
+    />
+  );
 }

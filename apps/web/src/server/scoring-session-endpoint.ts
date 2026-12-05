@@ -74,6 +74,8 @@ const refusalOf = (code: Exclude<SessionCommandError['code'], 'invalid-input'>):
     case 'game-postponed':
     // A sport with no tracker is never scored live (step 2.291).
     case 'final-score-only':
+    // Live stats switched off before this game began (step 2.174, S-331).
+    case 'live-stats-off':
       return 'game-not-live';
     // Its season is archived and no correction open to this person (O-12, T-389, T-390).
     case 'season-archived':

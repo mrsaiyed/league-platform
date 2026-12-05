@@ -346,6 +346,8 @@ export const readFields: Readonly<Record<string, ReadFields>> = {
       'games[].version',
       'games[].viewable',
       'liveFrom',
+      // Step 2.174 (S-331): whether the league switched live stats off.
+      'liveStatsOff',
       'today',
     ],
   },
@@ -381,6 +383,8 @@ export const readFields: Readonly<Record<string, ReadFields>> = {
       'games[].gameId',
       'games[].live',
       'games[].recording',
+      // Step 2.174 (S-331): whether the league switched live stats off.
+      'liveStatsOff',
     ],
   },
   'games.read_game_format': {
@@ -547,6 +551,7 @@ export const readFields: Readonly<Record<string, ReadFields>> = {
   },
   'imports.get_fixture_import': {
     all: [
+      'alreadyScheduled[]',
       'appliedAt',
       'columnsFound[]',
       'fileName',
@@ -575,9 +580,14 @@ export const readFields: Readonly<Record<string, ReadFields>> = {
   'imports.get_people_import': {
     all: [
       'columnsFound[]',
+      'created.divisions',
       'created.entries',
+      'created.moved',
       'created.people',
       'created.teams',
+      'divisions.divisionsToCreate[]',
+      'divisions.placements[]',
+      'divisions.refused[]',
       'duplicates[]',
       'expired',
       'fileName',
@@ -607,6 +617,18 @@ export const readFields: Readonly<Record<string, ReadFields>> = {
     ],
   },
 
+  // The season's past fixtures imports with their undo (step 2.166): those who may import.
+  'imports.list_fixture_imports': {
+    all: [
+      '[].appliedAt',
+      '[].fileName',
+      '[].gamesAdded',
+      '[].id',
+      '[].undo',
+      '[].undoneAt',
+      '[].version',
+    ],
+  },
   'leagues.get_season': {
     all: [
       'endsOn',
@@ -718,14 +740,64 @@ export const readFields: Readonly<Record<string, ReadFields>> = {
       'notes[].awardId',
       'notes[].note',
       'notes[].roundNumber',
+      'notes[].seasonInBin',
       'notes[].seasonName',
       'notes[].typeName',
+      'types[].cadence',
       'types[].id',
       'types[].name',
       'types[].sortOrder',
       'types[].sourceKey',
       'types[].version',
     ],
+  },
+  'content.read_season_awards': {
+    all: [
+      'awards[].awardTypeId',
+      'awards[].cadence',
+      'awards[].id',
+      'awards[].note',
+      'awards[].personId',
+      'awards[].personName',
+      'awards[].roundId',
+      'awards[].roundNumber',
+      'awards[].seasonId',
+      'awards[].teamId',
+      'awards[].teamName',
+      'awards[].typeName',
+      'awards[].version',
+      'choices.people[].id',
+      'choices.people[].name',
+      'choices.rounds[]',
+      'choices.teams[].id',
+      'choices.teams[].name',
+      'mayEdit',
+      'seesPeople',
+    ],
+    // Fix round 1 of 2.305: an editor (no `people.read`) is given no person to choose.
+    byActor: {
+      editor: [
+        'awards[].awardTypeId',
+        'awards[].cadence',
+        'awards[].id',
+        'awards[].note',
+        'awards[].personId',
+        'awards[].personName',
+        'awards[].roundId',
+        'awards[].roundNumber',
+        'awards[].seasonId',
+        'awards[].teamId',
+        'awards[].teamName',
+        'awards[].typeName',
+        'awards[].version',
+        'choices.people[]',
+        'choices.rounds[]',
+        'choices.teams[].id',
+        'choices.teams[].name',
+        'mayEdit',
+        'seesPeople',
+      ],
+    },
   },
   'content.read_sponsors': {
     all: [
@@ -734,6 +806,7 @@ export const readFields: Readonly<Record<string, ReadFields>> = {
       'sponsors[].divisionName',
       'sponsors[].id',
       'sponsors[].link',
+      'sponsors[].logoId',
       'sponsors[].name',
       'sponsors[].seasonId',
       'sponsors[].sortOrder',
@@ -765,6 +838,44 @@ export const readFields: Readonly<Record<string, ReadFields>> = {
       'sport.key',
       'sport.name',
       'type',
+    ],
+  },
+  // Edit site's draft (step 2.308): the document and the release it started from, no person;
+  // and the draft design and its starting design (step 2.314, T-962).
+  'leagues.read_site_draft': {
+    all: [
+      'design.base',
+      'design.cards',
+      'design.colors.accent',
+      'design.colors.background',
+      'design.colors.highlight',
+      'design.colors.panel',
+      'design.colors.primary',
+      'design.colors.text',
+      'design.corners',
+      'design.fonts.body',
+      'design.fonts.heading',
+      'design.spacing',
+      'design.version',
+      'draftVersion',
+      'kind',
+      'pages.version',
+      'refused',
+      'sinceRelease',
+      'startingDesign',
+      // Whether the draft differs from what visitors see (step 2.324).
+      'unpublished',
+    ],
+  },
+  // Edit site's History (step 2.324): each release's number, when, the publisher's name where
+  // the league still names them, and whether it was the reader; never an account's id.
+  'leagues.list_site_releases': {
+    all: [
+      'live',
+      'releases[].byYou',
+      'releases[].number',
+      'releases[].publishedAt',
+      'releases[].publishedBy',
     ],
   },
   'leagues.read_league_settings': {
@@ -857,6 +968,11 @@ export const readFields: Readonly<Record<string, ReadFields>> = {
       '[].toCome',
       '[].venueId',
     ],
+  },
+  // A season's bracket (step 2.304): its layout, each slot filled, its games and the slots
+  // waiting after a reopened game; nothing private.
+  'scheduling.get_bracket': {
+    all: ['filled[]', 'games[]', 'layout[]', 'waitingAfterReopen[]'],
   },
   'scheduling.get_schedule_draft': {
     all: [

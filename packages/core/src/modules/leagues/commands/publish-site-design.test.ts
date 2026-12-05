@@ -1,7 +1,7 @@
 // publishSiteDesign on a stand-in store (step 2.187, record 073); the same command against
 // the real database is in packages/database/src/stores/leagues-commands.test.ts, the
 // two-league harness and the role matrix.
-import { startingDesign, startingDesignWith } from '@srleagues/contracts';
+import { contrastRatio, startingDesign, startingDesignWith } from '@srleagues/contracts';
 import { describe, expect, it } from 'vitest';
 import type { Grant, Role } from '../../access/index.ts';
 import { leagueId, memoryLeagues, ownerId } from '../memory-leagues.test-helper.ts';
@@ -55,6 +55,8 @@ describe('publishSiteDesign', () => {
       startingDesign: 'crest',
       designDraft: crestInRed,
       publishedReleaseId: release?.id,
+      pagesDraft: { version: 1 },
+      version: 1,
     });
     expect(db.state.activity).toEqual([
       {
@@ -150,6 +152,45 @@ describe('publishSiteDesign', () => {
       ).toMatchObject({ ok: false, error: { code: 'invalid-input' } });
     }
     expect(db.state.siteReleases).toEqual([]);
+  });
+
+  // Step 2.322 (T-961, S-318): the contrast rule is core's, so any caller is held to it.
+  it('refuses a text too close to its background, naming the pair and a shade that reads, writing nothing', async () => {
+    const { db, deps } = setUp();
+    const crest = startingDesign('crest');
+    const creamOnCream = { ...crest, colors: { ...crest.colors, background: '#f0ead8' } };
+    const refused = await publishSiteDesign(
+      owner,
+      { startingDesign: 'crest', design: creamOnCream, sinceRelease: 0 },
+      deps,
+    );
+    expect(refused).toMatchObject({
+      ok: false,
+      error: { code: 'unreadable', pair: 'text on background' },
+    });
+    if (refused.ok || refused.error.code !== 'unreadable') throw new Error('not refused');
+    expect(refused.error.ratio).toBeLessThan(4.5);
+    expect(contrastRatio(refused.error.suggestion, '#f0ead8')).toBeGreaterThanOrEqual(4.5);
+    // A dark highlight on the dark page is refused with its own pair.
+    const darkHighlight = { ...crest, colors: { ...crest.colors, highlight: '#101820' } };
+    expect(
+      await publishSiteDesign(
+        owner,
+        { startingDesign: 'crest', design: darkHighlight, sinceRelease: 0 },
+        deps,
+      ),
+    ).toMatchObject({ ok: false, error: { code: 'unreadable', pair: 'highlight on background' } });
+    // Nothing was released, shown or logged.
+    expect(db.state.siteReleases).toEqual([]);
+    expect(db.state.activity).toEqual([]);
+    // The same design with a readable text goes through.
+    expect(
+      await publishSiteDesign(
+        owner,
+        { startingDesign: 'crest', design: crest, sinceRelease: 0 },
+        deps,
+      ),
+    ).toMatchObject({ ok: true });
   });
 
   it('stores only the values the schema knows', async () => {

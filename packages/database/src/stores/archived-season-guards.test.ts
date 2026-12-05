@@ -69,6 +69,7 @@ const guarded: Readonly<Record<string, Reads>> = {
   'games.give_game_format': 'game',
   'games.mark_day_not_recorded': 'game',
   'games.keep_forfeit_old_score': 'game',
+  'games.keep_ruled_forfeit': 'game',
   'games.mark_not_started': 'game',
   'games.open_scoring_session': 'game',
   'games.postpone_game': 'game',
@@ -114,9 +115,12 @@ const guarded: Readonly<Record<string, Reads>> = {
   'scheduling.remove_draft_game': 'season',
   'scheduling.remove_draft_round': 'season',
   'scheduling.rename_draft_round': 'season',
+  'scheduling.set_bracket': 'season',
   'scheduling.set_draft_recording': 'season',
   'scheduling.start_schedule_generation': 'season',
   'scheduling.swap_draft_games': 'season',
+  'standings.keep_ruled_forfeit_adjustments': 'season',
+  'standings.mark_playoff_round': 'unexplained',
   'standings.record_coin_flip': 'unexplained',
   'standings.remove_adjustment': 'unexplained',
   'standings.remove_coin_flip': 'unexplained',
@@ -152,15 +156,24 @@ const guarded: Readonly<Record<string, Reads>> = {
  * `content.move_sponsor` and `content.bring_transferred_sponsors` (T-935): a season's
  * sponsor list changes no result, a finished season's list is mended the same way, and a
  * transfer brings a finished season's sponsors; a read-only league still refuses them (U-9).
+ * `imports.bring_old_site_plays` (T-936): a finished game's play-by-play from the old site
+ * changes no result (never its events, lines or score), and bringing a finished season's
+ * games is what a transfer is for. `content.give_award`, `content.change_award` and
+ * `content.remove_award` (S-305): an award changes no result, and a finished season is when
+ * its champion and season awards are named; a read-only league still refuses them (U-9).
  */
 const allowedInArchivedSeason: readonly string[] = [
   'content.add_sponsor',
   'content.bring_transferred_awards',
   'content.bring_transferred_sponsors',
+  'content.change_award',
   'content.clear_award_note',
+  'content.give_award',
   'content.move_sponsor',
+  'content.remove_award',
   'content.remove_sponsor',
   'content.update_sponsor',
+  'imports.bring_old_site_plays',
   'teams.set_roster_visibility',
 ];
 

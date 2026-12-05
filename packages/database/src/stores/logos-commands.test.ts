@@ -136,6 +136,6 @@ describe('a logo kept beside its team and its league (0046)', () => {
     await expect(insert(fine, 257)).rejects.toThrow(/logos_width/);
     await insert(fine);
     // One per league: a second crest is refused (the store replaces, never adds).
-    await expect(insert(fine)).rejects.toThrow(/logos_one_per_league/);
+    await expect(insert(fine)).rejects.toThrow(/logos_one_for_the_league/);
   });
 });

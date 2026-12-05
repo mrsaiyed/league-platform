@@ -5,8 +5,9 @@ export const usage = [
   "Brings the source league's export into one unpublished league of a local test database (step 2.79).",
   'Without --apply it is a dry run: it changes nothing and says what it would make.',
   '',
-  'node scripts/transfer-source-export.mjs --from <folder or hand_over.json> --league <short name> --as <email> [--db <folder> | --hosted] [--apply]',
-  '  --from <path>     the export: a folder with one <table>.json per table, or the single hand-over file',
+  'node scripts/transfer-source-export.mjs --from <folder, or a file such as faraj_data.json> --league <short name> --as <email> [--db <folder> | --hosted] [--apply]',
+  '  --from <path>     the export: a folder with one <table>.json per table, or the single hand-over file,',
+  '                    faraj_data.json, wherever it is (a Windows path, even in Temp, works)',
   '  --league <name>   the short name of a league made by npm run league:make, still unpublished',
   '  --as <email>      the email of the league account it acts as (its owner or an admin)',
   '  --db <folder>     the local database folder (.local/seed-db by default)',
@@ -14,6 +15,11 @@ export const usage = [
   '                    logins come only from MIGRATION_DATABASE_URL and PLATFORM_DATABASE_URL set',
   '                    in this terminal, its certificate from MIGRATION_DATABASE_CA',
   '  --apply           make it; running it again changes nothing',
+  '  --forfeit-numbers as-old-site|not-counted',
+  "                    count the old site's numbers for a game it scored and then ruled a forfeit?",
+  '                    as-old-site (the default): brought as played, its numbers counting, its result',
+  '                    set to the forfeit by a standings adjustment; not-counted: brought as the',
+  '                    forfeit, the old score kept as a note. A later run must give the same answer.',
   '',
   'Made-up data only until the founder runs the real transfer (T-201); the steps are in docs/operations/transfer-faraj-history.md.',
 ].join('\n');
@@ -30,9 +36,30 @@ export const problems = {
   'account-not-found': 'There is no account with that email.',
   'league-published':
     'That league is published (or was published while the transfer ran: it stopped there). The transfer goes only into a league nobody can see yet.',
+  'forfeit-numbers-differ':
+    'An earlier run answered "Count the old site\'s numbers?" the other way for these games, so nothing was changed. Run it again with the earlier answer. To change one game by hand: open it in Admin and reopen it (reopening takes off its two standings adjustments for the ruled forfeit and the ruling with them), then record it as played or as a forfeit.',
   'league-has-own-rows':
     'That league already has teams, divisions, people or a season in use that this transfer did not make. The transfer goes only into an empty league (as npm run league:make leaves it) or one only it has filled, so nothing of the league is mixed up with the export. Make a new league for it.',
 };
+export const forfeitNumbersChoice =
+  'Say --forfeit-numbers as-old-site or --forfeit-numbers not-counted.';
+export const forfeitQuestionHeading =
+  'The export has games the old site scored and then ruled a forfeit:';
+export const forfeitQuestionGame = (home, away, homeScore, awayScore) =>
+  `- ${shownName(home)} ${homeScore}, ${shownName(away)} ${awayScore}`;
+export const forfeitQuestion =
+  "Count the old site's numbers for these games? Press Enter or type yes for the old site's way (played, the numbers counting, the forfeit kept as the result); type no to bring each as the forfeit, its numbers not counted: ";
+/** The answer as --forfeit-numbers would say it; undefined when it is neither. */
+export const forfeitAnswer = (answer) => {
+  const said = answer.trim().toLowerCase();
+  if (said === '' || said === 'y' || said === 'yes') return 'as-old-site';
+  if (said === 'n' || said === 'no') return 'not-counted';
+  return undefined;
+};
+export const forfeitNotUnderstood =
+  'Nothing was changed: answer yes or no, or run it again with --forfeit-numbers as-old-site or not-counted.';
+export const forfeitNoAnswer = 'Stopped at the question. Nothing was changed.';
+export const otherWayGame = (game) => `- ${shownName(game)}`;
 export const databaseLine = (folder) => `Database: ${folder}`;
 export const hostedDatabaseLine = (where) => `Database: ${where}`;
 

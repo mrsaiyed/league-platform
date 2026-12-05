@@ -38,16 +38,24 @@ const reads = new Set([
   'leagues.read_league_settings',
   // Whether the league's set-up is offered, and its answers so far (step 2.269): a read.
   'leagues.read_setup',
+  // What Edit site draws from (step 2.308): a read.
+  'leagues.read_site_draft',
+  // Edit site's History, the site's published versions (step 2.324): a read.
+  'leagues.list_site_releases',
   // The admin home's search box (step 2.129, T-869): a read.
   'leagues.search_by_name',
   'leagues.preview_season_rules',
   'scheduling.list_venues',
   // How many games each venue and court has, for the venues screen (step 2.49): a read.
   'scheduling.count_place_games',
+  // A season's playoff bracket as Admin → Schedule draws it (step 2.304): a read.
+  'scheduling.get_bracket',
   'scheduling.get_schedule_draft',
   'imports.get_fixture_import',
   // The people-and-teams import's preview and result (step 2.75): a read.
   'imports.get_people_import',
+  // The season's past fixtures imports with their undo (step 2.166): a read.
+  'imports.list_fixture_imports',
   'scheduling.preview_schedule_publish',
   'teams.list_roster',
   'teams.list_table_players',
@@ -91,6 +99,8 @@ const reads = new Set([
   'access.read_ownership_offer',
   // League settings → Awards, the awards and the names kept as notes (step 2.282): a read.
   'content.read_awards',
+  // League settings → Awards, a season's awards given and the pickers (step 2.305): a read.
+  'content.read_season_awards',
   // League settings → Your site, the current season's sponsors (step 2.283): a read.
   'content.read_sponsors',
 ]);

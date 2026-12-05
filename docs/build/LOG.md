@@ -4,6 +4,69 @@ Moved out of `STATUS.md` on 2026-11-22 so that the status stays short (USAGE.md,
 
 ## Entries
 
+- 2026-12-05 03:04 UTC — 2.184 landed whole: part 3 makes Add a player its own part of a team's page; an add's answer stays there for the next player (S-330 change, decided for you).
+
+- 2026-12-05 02:44 UTC — 2.166 landed: past fixture imports stay listed with their undo while it can work; games already in the schedule are named before anything is added; an unknown team's problem lists the season's teams (S-332 decided for you, T-975).
+
+- 2026-12-05 02:06 UTC — 2.184 part 2 landed: the removal answer counts the team's roster; harmful-text opens a roster line.
+
+- 2026-12-05 02:04 UTC — 2.174 landed: League settings has a Features section (player pages, live stats, awards page, sponsors page), every switch on as before; a part switched off is not found and its data kept; live stats off offers no new game for live scoring (S-331, T-974, S-234 change).
+
+- 2026-12-05 01:37 UTC — 2.184 part 1 landed: a team's page opens on its roster with Roster, Details, Who sees the numbers and Remove as parts; each roster line opens its own form and a save returns to it (S-330, T-973).
+
+- 2026-12-05 00:56 UTC — 2.323 landed: an admin adds, replaces and removes a sponsor's logo in League settings; the home, sponsors page and tier block show it (migration 0065; T-971, S-328 decided for you); a refused list form no longer fills its neighbours with scripts off.
+
+- 2026-12-05 00:32 UTC — 2.324 landed: Edit site's History lists published versions and restores one to the draft (C-3; T-972, S-329 decided for you); Phone, Tablet and Laptop preview links.
+
+- 2026-12-04 23:48 UTC — 2.322 landed: made-up soccer draws (S-327); an award-only undated round after the last dated round of a lower number and undated seasons newest first (T-970); the design contrast refusal in core's save and publish commands (T-970 supersedes T-961).
+
+- 2026-12-04 22:38 UTC — Step 2.321 landed (2026-12-04): the people-and-teams import reads a Division/District column; the preview names the divisions to create and where each team goes; apply creates them, undo bins them; a team with games is not moved (S-326 decided for you); T-969.
+
+- 2026-12-04 21:47 UTC — Step 2.320 landed (2026-12-04): the association walk run step by step at 390 by a script; a league started on the account page now has a site from the start (S-325), so its kind places its pages; the account page and the set-up's sport note fit 390; the walk page's words corrected; T-968.
+
+- 2026-12-04 20:34 UTC — Step 2.319 landed (2026-12-04): the practice association's six school leagues publish their association design and pages; a schools grid block by district; the association Home's standings compact; the walk page true; pictures beside a mock in docs/build/handover/association-side (S-324).
+
+- 2026-12-03 06:33 UTC — Step 2.316 landed (one GitHub pass after a merge with 2.317, one fix and the plan-file merge; the lead looked at ours-home-390 beside old-home-390, rule 17.8): champion card with trophy mark and roster grid, a Reigning champions plate, the bracket as game cards with scores, season and week awards as cards with marks (Home and Awards), the trophy as a banner wall, sponsors as cards; the newest season's champion; no separate champion section on Home. S-320, S-321 Decided for you; T-963 to T-965.
+
+- 2026-12-03 05:42 UTC — Step 2.317 landed (one GitHub pass): a weekly award in a week without games gets its own undated round, so the week's awards show on Awards and Home (T-966, T-921 changed); the banner's saying and its English are read from the first of several likely export keys (S-322 Decided for you; the real export's layout has none: the owner types it in Edit site).
+
+- 2026-12-03 05:02 UTC — Step 2.315 landed (one GitHub pass after one fix; landed by hand because the plan line was already ticked): Faraj's starting Awards no longer holds a champion card block (the season awards draw it); a test proves the Championship shows once; the walk page drops the leftover.
+- 2026-12-03 04:37 UTC — Step 2.312 landed (one GitHub pass): walk-moving-faraj.md rewritten for the published Faraj home, the Design panel and F-1 row by row; walk-an-association.md gains the school league's kind with its design and pages.
+
+- 2026-12-03 04:34 UTC — Step 2.313 landed (one GitHub pass, two fix rounds): the champion card, bracket, trophy and sponsors on Faraj's starting Home; the transfer and practice start PUBLISH the starting pages while no person has shaped the site (T-956, revising T-950); Home leads with points, never minutes; Awards in the public menu; re-run compares pages with sorted keys. S-311 changed, S-317 Decided for you.
+
+- 2026-12-03 04:13 UTC — Step 2.314 landed (one GitHub pass): Edit site's Design panel (starting design swatches, light or dark, six colors with background, fonts, corners, cards) saves the design draft, the mirror draws it, Publish publishes design and pages; unreadable text refused with the nearest readable shade. S-318, S-319 Decided for you; T-961, T-962.
+
+- 2026-12-03 03:42 UTC — Step 2.311 landed whole (part b, one GitHub pass): a design draft saved on its own and published with the pages (save_site_design_draft, site.edit); the association design (slate, navy, burnt orange; Inter and Source Sans) in startingDesignKeys; set-up shows a swatch card per kind; a new league's kind writes its design into the draft. T-958 to T-960; S-315, S-316 Decided for you; S-314 changed.
+
+- 2026-12-03 02:37 UTC — Step 2.311 part a landed (one GitHub pass): starting pages from a league's kind, set-up shows them; S-314 Decided for you, T-954, T-955.
+
+- 2026-12-03 02:33 UTC — Step 2.307 landed whole (part b, one GitHub pass and one Opus review of children's names: no finding): champion card, bracket (Home), trophy (list, banner-wall), standings division and seeds, sponsors by tier, results style; Edit site offers them; S-312, S-313 Decided for you, T-952.
+
+- 2026-12-03 02:24 UTC — Step 2.309 landed (one GitHub pass, rule 17): the transfer and the practice start write Home and Awards in the old site's order into the league's draft (never published); a re-run writes only pages the draft does not hold (T-950); S-310, S-311 Decided for you.
+
+- 2026-12-03 01:42 UTC — Step 2.305 landed (2026-12-03, the twenty-third lead): season awards beside the weekly ones (the five come with a transfer and with a new league), given, changed and removed by hand in League settings → Awards, the champion card on the Awards page (team, roster, the league's word for captain); full names and the person picker only with people.read (an editor sees names as a visitor would); migration 0064. S-305, S-306, S-309, T-944. Opus review 1 High (editors saw children's full names) fixed, strongest-model look: closed; one GitHub pass after the captain's word was mended.
+
+- 2026-12-03 01:28 UTC — Step 2.308 landed (2026-12-03, the twenty-third lead): Admin → Edit site: a page picker, the page drawn from the draft with real data, Edit/Move/Hide/Remove and Add a block, Publish as the next site release; saves and publishes refused when someone else changed the page since it was read (T-949); a design publish keeps the pages; released from its first cut (S-307 revised by the lead at landing: the build releases a screen that has a route). T-946, T-947, S-307, S-308, T-949. Opus review 0 High, 1 Medium fixed; one GitHub pass after a test's timing, a test's type and the release rule were mended.
+
+- 2026-12-03 00:44 UTC — Step 2.303 landed with 2.302 and 2.304 (2026-12-03, the twenty-third lead): Regular/Playoffs/All on the statistics and team pages, the transfer's playoff weeks and bracket, the bracket on the admin and public schedule (S-303, T-943, T-938); migration 0063; totals checked per stage against the export, ruled forfeits in a playoff week kept off the standings; one GitHub pass after a privacy check was taught the stage word.
+
+- 2026-12-02 23:20 UTC — Step 2.286 landed with 2.287 and 2.288 (2026-12-02, the twenty-third lead): the transfer's close: ruled forfeits counted with their standings adjustments, the transfer record, restore and overturn guarded (T-939 to T-941, S-299, S-300, S-304, S-218 Change); migrations 0060 to 0062; Opus review 1 High fixed, strongest-model look 0 High, fix rounds 3 and 4; one GitHub pass.
+
+- 2026-12-02 22:31 UTC — Step 2.307 part a landed (2026-12-02, twenty-second Opus lead): page documents and blocks (0059, T-937, S-301); Opus review 0 High, 2 Medium fixed; one GitHub pass (USAGE rule 17).
+
+- 2026-12-02 22:05 UTC — Step 2.302 part a landed (2026-12-02, twenty-second Opus lead): playoff stage, Playoffs switch per round, standings regular season only (0058, S-298, T-938); two GitHub fix rounds; one GitHub pass (USAGE rule 17).
+
+- 2026-12-02 21:34 UTC — Step 2.306 landed (2026-12-02, twenty-second Opus lead): starting design heritage-navy with Cinzel and Lato and an optional background pattern; C-2's choice 'Decided for you' in the change log; one GitHub pass (USAGE rule 17).
+
+- 2026-12-02 20:48 UTC — Step 2.299 landed (2026-12-02, twenty-second Opus lead): the reviews' small follow-ups for awards, sponsors and people imports (T-921/T-935 Change rows); review's 1 Medium fixed; merged with 2.284 by the lead; one GitHub pass (USAGE rule 17).
+
+- 2026-12-02 20:15 UTC — Step 2.300 part a landed (2026-12-02, twenty-second Opus lead): docs/design/faraj-ready.md pictures and block list (S-297); one GitHub pass.
+
+- 2026-12-02 20:13 UTC — Step 2.301 landed (2026-12-02, twenty-second Opus lead): the walk page and transfer pages name faraj_data.json and take a file's path; one GitHub pass (USAGE rule 17).
+
+- 2026-12-02 20:00 UTC — Step 2.284 landed (2026-12-02, twenty-second Opus lead): the transfer keeps each old game's play-by-play (migration 0057, T-936, S-296); strongest-model look 0 High, 3 Medium fixed; one GitHub pass (USAGE rule 17).
+
 - 2026-12-02 19:10 UTC — Step 2.190 part 2 landed (lane/2.190-public-last at 92131b4): dark designs' tint surfaces, right-to-left figures read the right way, scoring buttons re-checked when a page is restored, the public roster keeps the admin's order (R-34 decided for you); GitHub passed.
 
 - 2026-12-02 18:18 UTC — Step 2.190 part 1 landed (lane/2.190-public-last at 3f5d82f): the public pages' shield letters meet contrast in every design, the six designs' colors are pinned by a test, five CSS fixes; GitHub passed (twin rerun as lane/2.190-again2 after a flaky bot-check-box run).

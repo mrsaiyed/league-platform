@@ -109,7 +109,9 @@ import {
   getBoxScoreSheet,
   getFixtureImport,
   getPeopleImport,
+  listFixtureImports,
   getPerson,
+  getBracket,
   getScheduleDraft,
   getSeason,
   giveGameFormat,
@@ -135,6 +137,7 @@ import {
   listScoringOffers,
   listVenues,
   markLeft,
+  markPlayoffRound,
   markNotStarted,
   moveDraftGame,
   moveDraftGames,
@@ -146,6 +149,12 @@ import {
   previewSeasonRules,
   publishSchedule,
   publishSiteDesign,
+  publishSitePages,
+  readSiteDraft,
+  listSiteReleases,
+  restoreSiteReleaseToDraft,
+  saveSitePages,
+  saveSiteDesignDraft,
   putBackDraftGame,
   putBackDraftRound,
   putBackOnRoster,
@@ -161,17 +170,30 @@ import {
   recordFinalScore,
   markDayNotRecorded,
   keepForfeitOldScore,
+  keepRuledForfeit,
+  keepRuledForfeitAdjustments,
   bringTransferredAwards,
+  bringOldSitePlays,
+  keepSourceTransferRecord,
   bringTransferredSponsors,
   addSponsor,
   moveSponsor,
+  setSponsorLogo,
   readAwards,
+  readSeasonAwards,
+  addAwardType,
+  removeAwardType,
+  giveAward,
+  changeAward,
+  removeAward,
   readSponsors,
   removeSponsor,
+  removeSponsorLogo,
   updateSponsor,
   renameAwardType,
   clearAwardNote,
   type ContentTx,
+  type OldSitePlaysTx,
   recordForfeit,
   recordImportedScores,
   releaseScoringSession,
@@ -193,6 +215,7 @@ import {
   removeTeam,
   removeVenue,
   renameDraftRound,
+  setBracket,
   renameShortName,
   renewScoringSession,
   readOwnResultOffer,
@@ -292,6 +315,7 @@ import {
 import { accessStore } from './access-store.ts';
 import { nameSearchStore } from './name-search-store.ts';
 import { contentStore } from './content-store.ts';
+import { oldSitePlaysStore } from './old-site-plays-store.ts';
 import { ownershipStore } from './ownership-store.ts';
 import { activityLogStore } from './activity-log-store.ts';
 import { binStore } from './bin-store.ts';
@@ -376,7 +400,8 @@ let removalDeps: CommandDeps<LeagueRemovalTx>;
 let staffDeps: CommandDeps<StaffLeagueTx>;
 let exportsDeps: CommandDeps<ExportCommandsTx>;
 let logosDeps: CommandDeps<TeamsTx & LeaguesTx & LogosTx>;
-let contentDeps: CommandDeps<ContentTx>;
+let contentDeps: CommandDeps<ContentTx & LogosTx>;
+let oldSitePlaysDeps: CommandDeps<OldSitePlaysTx>;
 beforeAll(async () => {
   pglite = await freshSchema();
   db = createDatabase({ kind: 'pglite', pglite });
@@ -403,6 +428,7 @@ beforeAll(async () => {
     ownership: ownershipStore(scope),
     search: nameSearchStore(scope),
     content: contentStore(scope),
+    oldSitePlays: oldSitePlaysStore(scope),
   }));
   const rest = { log: () => {}, now: () => 0 };
   standingsDeps = { transaction, events: [], ...rest };
@@ -420,6 +446,7 @@ beforeAll(async () => {
   searchDeps = { transaction, events: [], ...rest };
   importsDeps = { transaction, events: [], ...rest };
   contentDeps = { transaction, events: [], ...rest };
+  oldSitePlaysDeps = { transaction, events: [], ...rest };
   peopleImportDeps = { transaction, events: [], ...rest };
   removalDeps = {
     transaction: removalTransaction(pgliteDriver(pglite), [staffId]),
@@ -1312,6 +1339,33 @@ const scheduleDraftRows: readonly Row[] = [
     },
     (c, i) => discardScheduleDraft(c, i, schedulingDeps),
   ),
+  // A season's playoff bracket (step 2.304): laid out by whoever publishes the schedule,
+  // read by whoever may see its draft, each at the season's program.
+  ...scheduleRows(
+    'scheduling.set_bracket',
+    "lay out a season's bracket",
+    'schedule.publish',
+    (s) => ({
+      seasonId: s.seasonId,
+      slots: [
+        {
+          round: 1,
+          position: 1,
+          home: { kind: 'seed', seed: 1 },
+          away: { kind: 'seed', seed: 2 },
+          gameId: null,
+        },
+      ],
+    }),
+    (c, i) => setBracket(c, i, schedulingDeps),
+  ),
+  ...scheduleRows(
+    'scheduling.get_bracket',
+    "see a season's bracket",
+    'schedule.read',
+    (s) => ({ seasonId: s.seasonId }),
+    (c, i) => getBracket(c, i, schedulingDeps),
+  ),
   ...scheduleRows(
     'scheduling.get_schedule_draft',
     'see the draft',
@@ -1345,6 +1399,29 @@ const scheduleDraftRows: readonly Row[] = [
 
 /** A game of a season of the default program, or of the league's other program. */
 /** The league's current season (step 2.283), made when it has none. */
+/** A season with a team, a season award and that award given to the team (step 2.305). */
+async function handAward(league: League) {
+  const seasonId = await seasonIn(league, false);
+  const teamId = await newTeam(pglite, league.leagueId, seasonId);
+  const typeId = (
+    await one<{ id: string }>(
+      pglite,
+      `insert into award_types (league_id, name, cadence)
+       values ($1, 'Hand award', 'season') returning id`,
+      [league.leagueId],
+    )
+  ).id;
+  const awardId = (
+    await one<{ id: string }>(
+      pglite,
+      `insert into awards (league_id, season_id, award_type_id, team_id)
+       values ($1, $2, $3, $4) returning id`,
+      [league.leagueId, seasonId, typeId, teamId],
+    )
+  ).id;
+  return { seasonId, teamId, typeId, awardId };
+}
+
 async function sponsorsSeason(league: League): Promise<string> {
   const current = await pglite.query<{ id: string }>(
     `select id from seasons where league_id = $1 and is_current and deleted_at is null
@@ -1381,13 +1458,15 @@ async function sponsorIn(league: League): Promise<string> {
 
 async function gameIn(league: League, program: boolean, columns: Record<string, unknown> = {}) {
   const seasonId = await seasonIn(league, program);
+  const homeTeamId = await newTeam(pglite, league.leagueId, seasonId);
   return {
     seasonId,
+    homeTeamId,
     gameId: await newGame(pglite, {
       leagueId: league.leagueId,
       seasonId,
       stageId: await newStage(pglite, league.leagueId, seasonId),
-      homeTeamId: await newTeam(pglite, league.leagueId, seasonId),
+      homeTeamId,
       awayTeamId: await newTeam(pglite, league.leagueId, seasonId),
       columns,
     }),
@@ -1547,6 +1626,104 @@ const gameCommandRows: readonly Row[] = [
     }),
     run: (c, i) => bringTransferredAwards(c, i, contentDeps),
   },
+  // Awards by hand (step 2.305): `content.edit` over the whole league, written from P4 §3.
+  {
+    command: 'content.add_award_type',
+    name: 'add an award the league gives',
+    needs: 'content.edit',
+    prepare: async () => ({ input: { name: 'Made-up Sixth Player', cadence: 'season' } }),
+    run: (c, i) => addAwardType(c, i, contentDeps),
+  },
+  {
+    command: 'content.remove_award_type',
+    name: 'remove an award the league gives',
+    needs: 'content.edit',
+    prepare: async (league) => ({
+      input: {
+        awardTypeId: (
+          await one<{ id: string }>(
+            pglite,
+            `insert into award_types (league_id, name, cadence)
+             values ($1, 'Removed award', 'season') returning id`,
+            [league.leagueId],
+          )
+        ).id,
+        version: 1,
+      },
+    }),
+    run: (c, i) => removeAwardType(c, i, contentDeps),
+  },
+  {
+    command: 'content.give_award',
+    name: 'give an award by hand',
+    needs: 'content.edit',
+    prepare: async (league) => {
+      const award = await handAward(league);
+      return {
+        input: {
+          seasonId: award.seasonId,
+          awardTypeId: award.typeId,
+          roundId: null,
+          personId: null,
+          teamId: award.teamId,
+        },
+      };
+    },
+    run: (c, i) => giveAward(c, i, contentDeps),
+  },
+  {
+    command: 'content.change_award',
+    name: 'change an award given',
+    needs: 'content.edit',
+    prepare: async (league) => {
+      const award = await handAward(league);
+      return {
+        input: {
+          awardId: award.awardId,
+          version: 1,
+          roundId: null,
+          personId: null,
+          teamId: award.teamId,
+        },
+      };
+    },
+    run: (c, i) => changeAward(c, i, contentDeps),
+  },
+  {
+    command: 'content.remove_award',
+    name: 'remove an award given',
+    needs: 'content.edit',
+    prepare: async (league) => ({
+      input: { awardId: (await handAward(league)).awardId, version: 1 },
+    }),
+    run: (c, i) => removeAward(c, i, contentDeps),
+  },
+  // What Admin → Awards draws for a season (step 2.305): a read, so it works in a read-only
+  // league too; an award given and a team, so their fields are compared, not empty lists.
+  {
+    command: 'content.read_season_awards',
+    name: "read a season's awards given and whom they may go to",
+    needs: 'content.edit',
+    // A player of the team given an award of their own too (fix round 1 of 2.305): who may
+    // see people is given them by name and to choose; an editor, who may not, neither.
+    prepare: async (league) => {
+      const award = await handAward(league);
+      const person = await one<{ id: string }>(
+        pglite,
+        `insert into people (league_id, first_name, last_name, is_minor)
+         values ($1, 'Made-up', 'Awarded', true) returning id`,
+        [league.leagueId],
+      );
+      await newRosterEntry(pglite, league.leagueId, award.teamId, person.id);
+      await pglite.query(
+        `insert into awards (league_id, season_id, award_type_id, person_id)
+         values ($1, $2, $3, $4)`,
+        [league.leagueId, award.seasonId, award.typeId, person.id],
+      );
+      return { input: { seasonId: award.seasonId } };
+    },
+    run: (c, i) => readSeasonAwards(c, i, contentDeps),
+  },
   // A season's sponsors (step 2.283): `content.edit` over the whole league, written from P4 §3.
   {
     command: 'content.add_sponsor',
@@ -1596,6 +1773,23 @@ const gameCommandRows: readonly Row[] = [
     },
     run: (c, i) => moveSponsor(c, i, contentDeps),
   },
+  // A sponsor's logo (step 2.323, S-328): the same right as changing the sponsor.
+  {
+    command: 'content.set_sponsor_logo',
+    name: "set a sponsor's logo",
+    needs: 'content.edit',
+    prepare: async (league) => ({
+      input: { sponsorId: await sponsorIn(league), png: madeUpPng(8, 8) },
+    }),
+    run: (c, i) => setSponsorLogo(c, i, contentDeps),
+  },
+  {
+    command: 'content.remove_sponsor_logo',
+    name: "remove a sponsor's logo",
+    needs: 'content.edit',
+    prepare: async (league) => ({ input: { sponsorId: await sponsorIn(league) } }),
+    run: (c, i) => removeSponsorLogo(c, i, contentDeps),
+  },
   // What League settings → Your site draws for sponsors: `content.edit`; a read, so it works
   // in an archived or suspended league too. A season holding a sponsor, so its fields are
   // compared, not an empty list.
@@ -1604,7 +1798,12 @@ const gameCommandRows: readonly Row[] = [
     name: "read a season's sponsors",
     needs: 'content.edit',
     prepare: async (league) => {
-      await sponsorIn(league);
+      // With its logo (step 2.323), so the logo's id is a field given, not a null.
+      const sponsorId = await sponsorIn(league);
+      await pglite.query(
+        `insert into logos (league_id, sponsor_id, png, width, height) values ($1, $2, $3, 8, 8)`,
+        [league.leagueId, sponsorId, madeUpPng(8, 8)],
+      );
       return { input: { seasonId: await sponsorsSeason(league) } };
     },
     run: (c, i) => readSponsors(c, i, contentDeps),
@@ -1617,6 +1816,34 @@ const gameCommandRows: readonly Row[] = [
       input: { seasonId: await sponsorsSeason(league), sponsors: [] },
     }),
     run: (c, i) => bringTransferredSponsors(c, i, contentDeps),
+  },
+  // A game's plays from the old site (step 2.284): a transfer's, so `schedule.import` over
+  // the whole league, written from T-936; a play naming no one, so no person is needed.
+  {
+    command: 'imports.bring_old_site_plays',
+    name: "bring a game's plays from the old site",
+    needs: 'schedule.import',
+    prepare: async (league) => ({
+      input: {
+        gameId: (await gameIn(league, false)).gameId,
+        plays: [{ type: 'timeout', side: 'home', id: 'old-1', period: 1, clockMs: 60000 }],
+      },
+    }),
+    run: (c, i) => bringOldSitePlays(c, i, oldSitePlaysDeps),
+  },
+  // A source transfer's record (step 2.288): the transfer acts as an owner or admin who may
+  // import people, league-wide; written from T-941, not from core's own declaration.
+  {
+    command: 'imports.keep_source_transfer_record',
+    name: "keep a source transfer's record of what did not come across",
+    needs: 'people.import',
+    prepare: async () => ({
+      input: {
+        fileName: 'hand_over.json',
+        record: { version: 1, media: [], textKeys: [], tables: [] },
+      },
+    }),
+    run: (c, i) => keepSourceTransferRecord(c, i, peopleImportDeps),
   },
   ...gameRows(
     'games.keep_forfeit_old_score',
@@ -1635,6 +1862,21 @@ const gameCommandRows: readonly Row[] = [
       away: 48,
     }),
     (c, i) => keepForfeitOldScore(c, i, gamesDeps),
+  ),
+  ...gameRows(
+    'games.keep_ruled_forfeit',
+    "keep the old site's ruling on a game counted as played",
+    'games.results',
+    async (league, program) => {
+      const game = await gameIn(league, program, {
+        status: 'final',
+        home_score: 50,
+        away_score: 48,
+        finalized_at: '2026-12-06T19:30:00Z',
+      });
+      return { gameId: game.gameId, forfeitingTeamId: game.homeTeamId };
+    },
+    (c, i) => keepRuledForfeit(c, i, gamesDeps),
   ),
   ...gameRows(
     'games.set_box_score',
@@ -2586,6 +2828,8 @@ const settingNeeds: Readonly<Record<string, Permission>> = {
   'site.playerPages': 'league.settings',
   'site.awards': 'league.settings',
   'site.sponsors': 'league.settings',
+  // Step 2.174 (S-331): the live stats switch, the league's owner and admins only.
+  'site.liveStats': 'league.settings',
   'statistics.leadersForFoulsAndTurnovers': 'league.settings',
   'statistics.minimumGamesToRank': 'league.settings',
   'teams.mayChooseStatsLevel': 'league.settings',
@@ -2760,6 +3004,29 @@ const standingsRows: readonly Row[] = gameRows(
   (c, i) => rebuildStandings(c, i, standingsDeps),
 );
 
+// A round marked "Playoffs" (step 2.302, T-938): whoever publishes the season's schedule,
+// at its program: the owner, admins and schedulers. The round's game is not decided,
+// so the mark needs no reason.
+const playoffRoundRows: readonly Row[] = gameRows(
+  'standings.mark_playoff_round',
+  'mark a round "Playoffs"',
+  'schedule.publish',
+  async (league, program) => {
+    const seasonId = await seasonIn(league, program);
+    const roundId = await newRound(pglite, league.leagueId, seasonId, 1);
+    await newGame(pglite, {
+      leagueId: league.leagueId,
+      seasonId,
+      stageId: await newStage(pglite, league.leagueId, seasonId),
+      homeTeamId: await newTeam(pglite, league.leagueId, seasonId),
+      awayTeamId: await newTeam(pglite, league.leagueId, seasonId),
+      columns: { round_id: roundId },
+    });
+    return { seasonId, roundId, playoff: true };
+  },
+  (c, i) => markPlayoffRound(c, i, standingsDeps),
+);
+
 // Adjustments are checked at their season's program too (S-10): the owner and admins.
 const adjustmentRows: readonly Row[] = [
   ...gameRows(
@@ -2875,6 +3142,28 @@ const adjustmentRows: readonly Row[] = [
     },
     (c, i) => awardGame(c, i, standingsDeps),
   ),
+  // A ruled forfeit's two adjustments (fix round 1 of lane 2.286, S-300): a source
+  // transfer's, at the game's season, as any adjustment is (S-10); written by hand.
+  ...gameRows(
+    'standings.keep_ruled_forfeit_adjustments',
+    "set a ruled forfeit's result by two adjustments",
+    'standings.adjust',
+    async (league, program) => {
+      const game = await gameIn(league, program, {
+        status: 'final',
+        home_score: 50,
+        away_score: 48,
+        finalized_at: '2026-12-06T19:30:00Z',
+      });
+      return {
+        seasonId: game.seasonId,
+        gameId: game.gameId,
+        forfeitingTeamId: game.homeTeamId,
+        reason: 'Ruled a forfeit by the league',
+      };
+    },
+    (c, i) => keepRuledForfeitAdjustments(c, i, standingsDeps),
+  ),
 ];
 
 /** An import of a season, ready to apply or applied (with the empty draft it names). */
@@ -2980,6 +3269,16 @@ const fixtureImportRows: readonly Row[] = [
     'schedule.import',
     async (s, league) => ({ importId: await importIn(league, s, 'ready') }),
     (c, i) => getFixtureImport(c, i, importsDeps),
+  ),
+  ...scheduleRows(
+    'imports.list_fixture_imports',
+    'list the past imports with their undo',
+    'schedule.import',
+    async (s, league) => {
+      await importIn(league, s, 'applied');
+      return { seasonId: s.seasonId };
+    },
+    (c, i) => listFixtureImports(c, i, importsDeps),
   ),
 ];
 
@@ -3136,6 +3435,7 @@ const rows: readonly Row[] = [
   ...peopleRows,
   ...gameCommandRows,
   ...standingsRows,
+  ...playoffRoundRows,
   ...adjustmentRows,
   ...teamCommandRows,
   ...rosterCommandRows,
@@ -3336,6 +3636,79 @@ const rows: readonly Row[] = [
       },
     }),
     run: (c, i) => publishSiteDesign(c, i, leaguesDeps),
+  },
+  // Edit site (step 2.308): saving the draft pages is `site.edit`, publishing them
+  // `site.publish`, reading the draft `site.edit`; each on a league that has a site.
+  {
+    command: 'leagues.save_site_pages',
+    name: "save the site's draft pages",
+    needs: 'site.edit',
+    prepare: async (league) => {
+      await withSite(league);
+      return {
+        input: { pages: { version: 1, pages: { awards: { sections: [] } } }, draftVersion: 1 },
+      };
+    },
+    run: (c, i) => saveSitePages(c, i, leaguesDeps),
+  },
+  // Step 2.311 (T-959): the draft design saved on its own, under Edit site's own save.
+  {
+    command: 'leagues.save_site_design_draft',
+    name: "save the site's draft design",
+    needs: 'site.edit',
+    prepare: async (league) => {
+      await withSite(league);
+      return {
+        input: {
+          startingDesign: 'association',
+          design: startingDesign('association'),
+          draftVersion: 1,
+        },
+      };
+    },
+    run: (c, i) => saveSiteDesignDraft(c, i, leaguesDeps),
+  },
+  {
+    command: 'leagues.publish_site_pages',
+    name: "publish the site's draft pages",
+    needs: 'site.publish',
+    prepare: async (league) => {
+      await withSite(league);
+      return { input: { sinceRelease: 1, draftVersion: 1 } };
+    },
+    run: (c, i) => publishSitePages(c, i, leaguesDeps),
+  },
+  {
+    command: 'leagues.read_site_draft',
+    name: "read the site's draft pages",
+    needs: 'site.edit',
+    prepare: async (league) => {
+      await withSite(league);
+      return { input: {} };
+    },
+    run: (c, i) => readSiteDraft(c, i, leaguesDeps),
+  },
+  // Edit site's History (step 2.324, S-329): listing the published versions and restoring
+  // one to the draft are both `site.publish`, the permission that makes a draft live.
+  {
+    command: 'leagues.list_site_releases',
+    name: "list the site's published versions",
+    needs: 'site.publish',
+    prepare: async (league) => {
+      await withSite(league);
+      return { input: {} };
+    },
+    run: (c, i) => listSiteReleases(c, i, leaguesDeps),
+  },
+  {
+    command: 'leagues.restore_site_release_to_draft',
+    name: 'restore a published version of the site to its draft',
+    needs: 'site.publish',
+    prepare: async (league) => {
+      await withSite(league);
+      return { input: { number: 1, draftVersion: 1 } };
+    },
+    run: (c, i) => restoreSiteReleaseToDraft(c, i, leaguesDeps),
   },
   // Seasons are checked at their program (P4 §4): the default program's rows refuse
   // the admin of another program; the program's rows let that program's admin in.
@@ -4406,6 +4779,18 @@ function fieldsOf(value: unknown, path = ''): string[] {
  * Puts the league in a state as our staff would, without counting a change of the
  * league's version (0002), so an input made for the league's first version still fits.
  */
+async function withSite(league: League) {
+  const design = JSON.stringify(startingDesign('crest'));
+  const owner = league.accountOf('owner');
+  await pglite.query(
+    `with r as (insert into site_releases (league_id, number, starting_design, design, published_by_account_id)
+       values ($1, 1, 'crest', $2::jsonb, $3) returning id)
+     insert into sites (league_id, starting_design, design_draft, published_release_id)
+       select $1, 'crest', $2::jsonb, id from r`,
+    [league.leagueId, design, owner],
+  );
+}
+
 async function putLeagueIn(leagueId: string, status: 'archived' | 'suspended') {
   await pglite.exec(`begin; set local session_replication_role = replica;
     update leagues set status = '${status}' where id = '${leagueId}'; commit;`);
@@ -4422,6 +4807,7 @@ const readCommands: ReadonlySet<string> = new Set([
   'access.read_ownership_offer',
   'access.search_activity',
   'content.read_awards',
+  'content.read_season_awards',
   'content.read_sponsors',
   'games.list_earlier_games',
   'games.list_games_needing_result',
@@ -4432,16 +4818,20 @@ const readCommands: ReadonlySet<string> = new Set([
   'games.list_scoring_offers',
   'imports.get_fixture_import',
   'imports.get_people_import',
+  'imports.list_fixture_imports',
   'leagues.get_season',
   'leagues.list_bin',
   'leagues.list_bin_part',
   'leagues.list_divisions',
+  'leagues.list_site_releases',
   'leagues.read_league_settings',
   'leagues.read_setup',
+  'leagues.read_site_draft',
   'leagues.search_by_name',
   'people.get_person',
   'people.list_people',
   'scheduling.count_place_games',
+  'scheduling.get_bracket',
   'scheduling.get_schedule_draft',
   'scheduling.list_venues',
   'scheduling.preview_schedule_publish',
@@ -4521,6 +4911,10 @@ function stillWorksIn(row: Row, state: LeagueState): boolean | string {
     // R-26: a person's request set to initials or removed shows less of them; both
     // rows ask for less than the full name a new person starts with.
     case 'people.set_name_request':
+      return true;
+    // T-921 (2.299): clearing a kept award name is how a removal request is honoured and
+    // changes no result, so a read-only league does not refuse it.
+    case 'content.clear_award_note':
       return true;
     // U-9 (T-559): a read-only league's data is still its staff's to take away; the
     // suspended league's banner promises the export.

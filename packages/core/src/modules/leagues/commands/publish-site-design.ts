@@ -9,6 +9,9 @@
 // a font from the list, every other value a word from its list. Anything else is
 // refused before anything is written, so nothing a page cannot draw safely is stored.
 //
+// A design whose text or highlight cannot be read on the page or a panel is refused with the
+// pair and a shade that would read (S-318, step 2.322).
+//
 // The save names the release it started from (`sinceRelease`, 0 for a league with
 // none) and is refused if another was published since (T-46, A-8), so two admins
 // cannot each publish over the other unseen. Until the design editor exists (its
@@ -18,14 +21,20 @@
 //
 // Who: `site.publish`, which the owner, admins and editors hold (P4 §4). Not in an
 // archived or suspended league, which are read-only (U-9).
-import { designDocumentSchema, startingDesignKeys } from '@srleagues/contracts';
+import {
+  designDocumentSchema,
+  parsePagesDocument,
+  startingDesignKeys,
+  type PagesDocument,
+} from '@srleagues/contracts';
 import { z } from 'zod';
 import { recordActivity } from '../../access/index.ts';
 import { defineCommand, fail, ok, type Result } from '../../../command/index.ts';
 import { mayEditLeague } from '../policy.ts';
+import { unreadableDesign, type UnreadableDesign } from './design-readable.ts';
 import type { LeaguesTx } from '../ports.ts';
 
-export type PublishSiteDesignError = { readonly code: 'changed-since-read' };
+export type PublishSiteDesignError = { readonly code: 'changed-since-read' } | UnreadableDesign;
 
 /** The release written: its number, which the next save names as `sinceRelease`. */
 export type PublishedSiteDesign = { readonly number: number };
@@ -49,6 +58,9 @@ export const publishSiteDesign = defineCommand({
   }): Promise<Result<PublishedSiteDesign, PublishSiteDesignError>> => {
     // `allowed` has proved a signed-in account holds the permission.
     if (context.accountId === null) throw new Error('leagues.publish_site_design: no account.');
+    // A text color too close to its background is refused, nothing written (S-318, T-970).
+    const unreadable = unreadableDesign(input.design);
+    if (unreadable !== null) return fail(unreadable);
     const latest = await tx.leagues.latestSiteReleaseNumber();
     if (latest !== input.sinceRelease) return fail(changedSinceRead);
     const number = latest + 1;
@@ -57,6 +69,10 @@ export const publishSiteDesign = defineCommand({
       startingDesign: input.startingDesign,
       design: input.design,
       publishedByAccountId: context.accountId,
+      // A design publish keeps the published pages (0059): the latest release's pages go
+      // forward unchanged; a stored document that no longer passes leaves them to their
+      // defaults, as the public site draws it (T-91).
+      ...pagesCarried(await tx.leagues.latestSitePages()),
     });
     if (released === 'number-taken') return fail(changedSinceRead);
     await recordActivity(tx, context, {
@@ -67,3 +83,9 @@ export const publishSiteDesign = defineCommand({
     return ok({ number });
   },
 });
+
+function pagesCarried(stored: unknown): { readonly pages?: PagesDocument } {
+  if (stored === undefined) return {};
+  const parsed = parsePagesDocument(stored);
+  return parsed.ok ? { pages: parsed.pages } : {};
+}

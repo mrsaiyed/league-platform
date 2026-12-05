@@ -24,6 +24,7 @@ export async function insertStandingsAdjustment(
       games_played: adjustment.gamesPlayed ?? 0,
       paired_with: adjustment.pairedWith ?? null,
       game_id: adjustment.gameId ?? null,
+      ruled_forfeit_game_id: adjustment.ruledForfeitGameId ?? null,
     })
     .returning('id')
     .executeTakeFirstOrThrow();

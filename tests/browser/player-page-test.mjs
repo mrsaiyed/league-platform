@@ -28,6 +28,7 @@ import {
   startNext,
   waitFor,
   whatWentWrong,
+  openTeamPart,
 } from './web-browser-kit.mjs';
 
 const failures = [];
@@ -242,7 +243,7 @@ if (browser !== null) {
     }
     const owner = await signedInAs('owner@maple.example.test');
     await owner.page.goto(
-      `${origin}/maple-street/admin/settings?section=privacy&setting=player-pages`,
+      `${origin}/maple-street/admin/settings?section=features&setting=player-pages`,
     );
     const youthNow = await owner.page.locator(playerPages).innerText();
     note(
@@ -276,7 +277,9 @@ if (browser !== null) {
   let lakesideOwner = null;
   /** The owner sets "Player pages" to `value` on the league's settings page. */
   const setPages = async (owner, value, label) => {
-    await owner.page.goto(`${origin}/lakeside/admin/settings?section=privacy&setting=player-pages`);
+    await owner.page.goto(
+      `${origin}/lakeside/admin/settings?section=features&setting=player-pages`,
+    );
     await owner.page.locator(`${playerPages} input[type=radio][value="${value}"]`).check();
     const saved = await settingAnswer(
       owner.page,
@@ -290,7 +293,9 @@ if (browser !== null) {
     // Kept open for the next step: an address signs up once, and the screens greet it then.
     lakesideOwner = await signedInAs('owner@lakeside.example.test');
     const owner = lakesideOwner;
-    await owner.page.goto(`${origin}/lakeside/admin/settings?section=privacy&setting=player-pages`);
+    await owner.page.goto(
+      `${origin}/lakeside/admin/settings?section=features&setting=player-pages`,
+    );
     const adultNow = await owner.page.locator(playerPages).innerText();
     note(
       'the switch says it is on for adults only, as an adult league starts',
@@ -335,6 +340,7 @@ if (browser !== null) {
         owner.page.waitForURL((url) => /\/admin\/teams\/[0-9a-f-]{36}$/.test(url.pathname)),
         owner.page.locator('a.staff-row-link', { hasText: otter.team }).click(),
       ]);
+      await openTeamPart(owner.page, 'numbers');
       const stats = owner.page.locator('form[data-form=team-stats]');
       await stats.locator('select[name=statsVisibility]').selectOption('staff');
       await stats.getByRole('button', { name: 'Save who sees the statistics' }).click();

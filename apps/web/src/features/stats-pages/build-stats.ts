@@ -9,6 +9,7 @@ import {
   readStatLeaders,
   readStatisticsTable,
   type StatisticsTable,
+  type SeasonStage,
   type StatLeader,
   type PlayerName,
   type StatLeaders,
@@ -246,6 +247,8 @@ export async function loadStatsPage(
     readonly leagueId: string;
     readonly seasonId: string;
     readonly by: StatsBy;
+    /** Step 2.303: the games counted; every decided game when left out. */
+    readonly stage?: SeasonStage;
     /** Who is looking, from the server's session; the public viewer when left out. */
     readonly viewer?: Viewer;
     /** A player's page address, when the league shows player pages; no links without. */
@@ -262,7 +265,11 @@ export async function loadStatsPage(
     audience: settings.audience,
     policy: settings.namePolicy,
   };
-  const table = await readStatisticsTable(store, { seasonId: input.seasonId, viewing });
+  const table = await readStatisticsTable(store, {
+    seasonId: input.seasonId,
+    viewing,
+    ...(input.stage === undefined ? {} : { stage: input.stage }),
+  });
   if (!table.ok) return { code: table.error.code };
   const boards: StatLeaders[] = [];
   for (const measure of table.value.statKeys) {

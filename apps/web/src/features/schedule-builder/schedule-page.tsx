@@ -5,6 +5,7 @@ import {
   leagueUrl,
   listVenues,
   openAdminAreas,
+  getBracket,
   previewSchedulePublish,
   type ScheduleGame,
   type ScheduleRound,
@@ -27,7 +28,7 @@ import {
   seasonSettingsAddress,
   visibilityAnchor,
 } from '../season-settings/index.ts';
-import { IntoView, MarkedFocus } from '../list-forms/index.ts';
+import { IntoView, MarkedFocus, takeNotice } from '../list-forms/index.ts';
 import { ArchivedSeasonNotice, StaffPill } from '../staff/index.ts';
 import { chooseSeason, firstValue, type SearchParams } from '../stats-pages/index.ts';
 import { venuesAddress } from '../venues-area/index.ts';
@@ -45,7 +46,12 @@ import {
   saveGameAction,
   swapGamesAction,
 } from './actions.ts';
-import { backToTeamOf, backToTeamParam, removeTeamPanelAnchor } from './back-to-team.ts';
+import {
+  backToTeamOf,
+  backToTeamParam,
+  removeTeamPanelAnchor,
+  removeTeamPartQuery,
+} from './back-to-team.ts';
 import { DragGames, type DragWords } from './drag-games.tsx';
 import { GeneratePanel } from './generate-panel.tsx';
 import { MoveGamesPanel, type MoveRefusal } from './move-games-panel.tsx';
@@ -93,6 +99,8 @@ import {
   publishWarnings,
   type PublishLine,
 } from './publish-summary.ts';
+import { PlayoffSwitch } from './playoff-switch.tsx';
+import { BracketPanel } from './bracket-panel.tsx';
 import { RoundFacts, RoundRemoval, roundIsEmpty } from './round-parts.tsx';
 import { ScheduleHeading } from './schedule-heading.tsx';
 import { seasonControls } from './season-controls.ts';
@@ -396,6 +404,43 @@ export async function ScheduleBuilderPage({
     swapRefused: swapRefusal,
     gameHref: (gameId) => leagueUrl(addressee, 'admin-area', { area: 'games', subpath: [gameId] }),
   };
+  // Each round's "Playoffs" switch (step 2.302, S-298): only for a round holding published
+  // games, for someone who may publish, where the season and league can change.
+  const playoffRounds = basis.canPublish
+    ? await ports.scheduleAdmin.playoffRoundsOf(addressee.id, season.id)
+    : [];
+  const playoffNotice = takeNotice(context, 'playoffs', season.id);
+  const playoffSwitch = (round: GridRound): ReactNode => {
+    const found = playoffRounds.find((r) => r.roundId === round.id);
+    if (found === undefined) return null;
+    const said =
+      playoffNotice?.thing === round.id &&
+      (playoffNotice.said === 'marked' || playoffNotice.said === 'unmarked')
+        ? playoffNotice.said
+        : undefined;
+    return (
+      <PlayoffSwitch
+        round={found}
+        roundName={roundTitle(round)}
+        league={league}
+        seasonSlug={season.slug}
+        seasonId={season.id}
+        permalink={`${action}?season=${encodeURIComponent(season.slug)}#${roundAnchor(round.id)}`}
+        said={said}
+      />
+    );
+  };
+  // The season's playoff bracket (step 2.304): for whoever may publish, as the switch.
+  const bracket = basis.canPublish
+    ? await getBracket(context, { seasonId: season.id }, deps)
+    : undefined;
+  const playoffGames = grid.allGames
+    .filter((game) => playoffRounds.some((r) => r.playoff && r.roundId === game.roundId))
+    .map((game) => ({
+      id: game.id,
+      name: t('schedule.admin.gameVs', { away: game.awayName, home: game.homeName }),
+    }));
+  const bracketSaved = takeNotice(context, 'bracket', season.id) !== undefined;
   const preview =
     draft.draft === null
       ? undefined
@@ -531,7 +576,7 @@ export async function ScheduleBuilderPage({
           <a
             className="ui-button"
             data-kind="quiet"
-            href={`${leagueUrl(addressee, 'admin-area', { area: 'teams', subpath: [fromTeam.id] })}#${removeTeamPanelAnchor}`}
+            href={`${leagueUrl(addressee, 'admin-area', { area: 'teams', subpath: [fromTeam.id], query: removeTeamPartQuery })}#${removeTeamPanelAnchor}`}
           >
             {t('schedule.admin.backToTeam', { name: fromTeam.name })}
           </a>
@@ -752,6 +797,7 @@ export async function ScheduleBuilderPage({
             saved={savedAt({ round: round.id })}
             savedGame={savedGame}
             previousRoundId={grid.rounds[grid.rounds.indexOf(round) - 1]?.id ?? null}
+            playoffs={playoffSwitch(round)}
           />
           {savedAt({ afterRound: round.id })}
         </Fragment>
@@ -767,6 +813,18 @@ export async function ScheduleBuilderPage({
         saved={savedAt({ round: null })}
         savedGame={savedGame}
       />
+      {bracket?.ok === true ? (
+        <BracketPanel
+          view={bracket.value}
+          teams={seasonTeams.filter((team) => !team.removed)}
+          games={playoffGames}
+          league={league}
+          seasonSlug={season.slug}
+          seasonId={season.id}
+          permalink={`${action}?season=${encodeURIComponent(season.slug)}#bracket`}
+          saved={bracketSaved}
+        />
+      ) : null}
     </main>
   );
 }
@@ -977,6 +1035,7 @@ function RoundSection({
   saved,
   savedGame,
   previousRoundId,
+  playoffs = null,
 }: {
   readonly round: GridRound;
   readonly grid: Grid;
@@ -993,6 +1052,8 @@ function RoundSection({
   readonly savedGame: (gameId: string) => SavedGame;
   /** Where "the round was removed" is said if this one is: after the round before it. */
   readonly previousRoundId: string | null;
+  /** The round's "Playoffs" switch (step 2.302), where it may be drawn. */
+  readonly playoffs?: ReactNode;
 }) {
   const headingId = roundAnchor(round.id);
   // The box a refusal of a new name or day is about, and the sentence beside it naming it.
@@ -1023,6 +1084,7 @@ function RoundSection({
         <h2 id={headingId}>{roundTitle(round)}</h2>
         <RoundFacts round={round} />
       </div>
+      {playoffs}
       {saved}
       {problem === undefined || boxWrong !== undefined ? null : (
         <IntoView
@@ -1038,10 +1100,10 @@ function RoundSection({
         </IntoView>
       )}
       {basis.canEdit ? (
-        <details open={problem !== undefined} className="admin-round-edit">
+        <details open={problem !== undefined} className="admin-round-edit" data-round-edit="">
           <summary>{t('schedule.admin.roundEdit')}</summary>
           <div className="admin-round-forms">
-            <form action={renameRoundAction} className="staff-form">
+            <form action={renameRoundAction} className="staff-form" data-rename-round="">
               <BasisFields basis={basis} />
               <input type="hidden" name="roundId" value={round.id} />
               <Field

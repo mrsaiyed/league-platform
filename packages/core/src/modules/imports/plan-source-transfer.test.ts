@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { planSourceTransfer, shortNameOf, splitName } from './plan-source-transfer.ts';
 import { ids, sampleExport } from './source-transfer-sample.test-helper.ts';
-import { describeSourceTransfer } from './source-transfer-words.ts';
+import { describeSourceTransfer, notPlacedInWords } from './source-transfer-words.ts';
 
 const options = { timeZone: 'America/Chicago', statisticsShown: ['points', 'fg3', 'fg1', 'fouls'] };
 const plan = planSourceTransfer(sampleExport(), options);
@@ -71,7 +71,8 @@ describe('planSourceTransfer', () => {
           g.id === ids.g2 ? { ...g, score: { home: 20, away: 0 } } : g,
         ),
       },
-      options,
+      // The other answer (S-300): not counted, as before step 2.287.
+      { ...options, forfeitNumbers: 'not-counted' },
     );
     expect(scored.games.find((g) => g.sourceId === ids.g2)?.result).toEqual({
       kind: 'forfeit',
@@ -171,6 +172,8 @@ describe('planSourceTransfer', () => {
         ageNotKnown: ['Made-up Walk-up (Fall 2025)'],
         seasonsShown: ['Fall 2025', 'Spring 2026'],
         seasonsLeftRunning: ['Fall 2025'],
+        startingPages: [],
+        siteTexts: [],
       },
       true,
     );
@@ -213,7 +216,51 @@ const zero = {
   results: 0,
   awards: 0,
   sponsors: 0,
+  plays: 0,
 };
+
+describe('a did-not-play mark that cannot be placed (review M3 of lane 2.286)', () => {
+  it('is named, never dropped: a player of no team of the game, and one the export does not hold', () => {
+    const data = sampleExport();
+    const playerOf = new Map(data.players.map((p) => [p.id, p]));
+    const onGame = new Set(
+      data.rosters
+        .filter((r) => r.teamId === ids.teamA || r.teamId === ids.teamB)
+        .map((r) => playerOf.get(r.playerId)?.personId),
+    );
+    const g1 = data.games.find((g) => g.id === ids.g1)!;
+    const elsewhere = data.players.find(
+      (p) => p.seasonId === g1.seasonId && !onGame.has(p.personId),
+    );
+    expect(elsewhere, 'a player of the season on neither team of the game').toBeDefined();
+    const marked = planSourceTransfer(
+      {
+        ...data,
+        didNotPlay: [
+          ...data.didNotPlay,
+          { gameId: ids.g1, playerId: elsewhere!.id },
+          { gameId: ids.g1, playerId: '00000000-0000-4000-8000-0000000000ff' },
+        ],
+      },
+      options,
+    );
+    const named = marked.notPlaced.filter((n) => n.kind === 'did-not-play-not-placed');
+    expect(named).toEqual([
+      expect.objectContaining({ name: elsewhere!.name }),
+      expect.objectContaining({ name: null }),
+    ]);
+    const words = marked.notPlaced.map(notPlacedInWords);
+    expect(
+      words.some((l) =>
+        l.includes(`"did not play" mark of ${elsewhere!.name}, who is on neither team`),
+      ),
+    ).toBe(true);
+    expect(
+      words.some((l) => l.includes('"did not play" mark of a player the export does not hold')),
+    ).toBe(true);
+    expect(plan.notPlaced.some((n) => n.kind === 'did-not-play-not-placed')).toBe(false);
+  });
+});
 
 describe('a walk-up’s game (L3 of the 2.259 review)', () => {
   it('is the first BY DAY of their team’s own games, whatever the export’s order', () => {
@@ -243,5 +290,87 @@ describe('a walk-up’s game (L3 of the 2.259 review)', () => {
     expect(places.map((r) => [r.teamSourceId, r.addedAtGameSourceId])).toEqual([
       [ids.teamA, ids.g1],
     ]);
+  });
+});
+
+describe('a play-by-play player of the wrong team or season (S-296)', () => {
+  const nothingDone = {
+    made: zero,
+    found: zero,
+    skipped: zero,
+    refused: [],
+    ageNotKnown: [],
+    seasonsShown: [],
+    seasonsLeftRunning: [],
+    startingPages: [],
+    siteTexts: [],
+  };
+  const D = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+  const [ADA, BO, ADA_LATER] = [D(61), D(62), D(65)];
+  const score = (teamId: string, playerId: string) => ({
+    type: 'score',
+    teamId,
+    playerId,
+    points: 2,
+    period: 1,
+    clock: 600,
+    at: 1,
+  });
+  const log = {
+    version: 1,
+    events: [
+      score(ids.teamA, ADA),
+      // Bo has a place on the away team only; Ada's later registration is of another season.
+      score(ids.teamA, BO),
+      score(ids.teamA, ADA_LATER),
+    ],
+  };
+  const withPlays = planSourceTransfer(
+    {
+      ...sampleExport(),
+      // A place for Ada's later registration on the first season's team: still not of
+      // the game's season, so still no one.
+      rosters: [
+        ...sampleExport().rosters,
+        { playerId: ADA_LATER, teamId: ids.teamA, sortOrder: 9 },
+      ],
+      playLogs: [
+        { gameId: ids.g1, log },
+        { gameId: ids.g1, log },
+      ],
+    },
+    options,
+  );
+
+  it('names only a registration of the game’s season on the event’s team', () => {
+    const plays = withPlays.playLogs[0]?.plays ?? [];
+    expect(plays.map((p) => p['playerId'])).toEqual([ids.ada, null, null]);
+    expect(withPlays.notPlaced).toContainEqual(
+      expect.objectContaining({ kind: 'play-players-not-matched', players: 2 }),
+    );
+  });
+
+  it('says a second log of the same game in its own words', () => {
+    expect(withPlays.playLogs).toHaveLength(1);
+    const words = describeSourceTransfer(withPlays, nothingDone, true).join('\n');
+    expect(words).toContain('1 second play-by-play log of a game whose first log was read');
+    expect(words).not.toContain('of a game not brought');
+  });
+
+  it('says the plays past the limit and lists only the first 20 unreadable places', () => {
+    const many = Array.from({ length: 2003 }, () => ({ type: 'timeout', teamId: ids.teamA }));
+    const junk = Array.from({ length: 25 }, () => ({ type: 'rebound', teamId: ids.teamA }));
+    const big = planSourceTransfer(
+      {
+        ...sampleExport(),
+        playLogs: [{ gameId: ids.g1, log: { version: 1, events: [...junk, ...many] } }],
+      },
+      options,
+    );
+    const words = describeSourceTransfer(big, nothingDone, true).join('\n');
+    expect(words).toContain('3 plays of its play-by-play beyond the 2000 a game keeps: left out.');
+    expect(words).toContain(
+      '25 plays of its play-by-play could not be read (plays 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20 and 5 more of its log)',
+    );
   });
 });

@@ -21,6 +21,10 @@ export function plainText(text: string): string {
 }
 
 export const sourceWords = {
+  playoffWeeksNoSeason: (where: string) =>
+    `${where} marks playoff weeks for no season of the export, so no week of it was marked Playoffs.`,
+  playoffWeeksNotRead: (where: string, value: unknown) =>
+    `${where} should list the playoff weeks as { "<week>": true }, but holds ${echoValue(value)}; no week of its season was marked Playoffs.`,
   tooLarge: (where: string, bytes: number, limit: number) =>
     `${where} is too large (${Math.ceil(bytes / 1_000_000)} MB; the reader takes up to ${Math.floor(limit / 1_000_000)} MB). Nothing was read from it.`,
   notJson: (where: string) =>

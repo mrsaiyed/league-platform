@@ -90,7 +90,12 @@ describe('the order of rounds (S-61)', () => {
 
   it('gives the public schedule its rounds in date order, the current one the first open by date', () => {
     const placed = placeRounds(
-      [round(1, '2027-01-10'), round(3, '2027-01-24'), round(4, '2027-01-17'), round(2, null)],
+      [
+        round(1, '2027-01-10'),
+        round(3, '2027-01-24'),
+        round(4, '2027-01-17'),
+        round(2, null, [null]),
+      ],
       '2027-01-12',
     );
     expect(placed.map((r) => [r.number, r.phase])).toEqual([
@@ -99,5 +104,41 @@ describe('the order of rounds (S-61)', () => {
       [3, 'upcoming'],
       [2, 'upcoming'],
     ]);
+  });
+
+  // Step 2.322 (T-970): a week only its awards hold has no day and no game.
+  it('seats a week with no day and no game in its own week, not at the end and never as current', () => {
+    const placed = placeRounds(
+      [round(1, '2027-01-10'), round(4, '2027-01-24'), round(2, null), round(3, '2027-01-17')],
+      '2027-01-18',
+    );
+    expect(placed.map((r) => [r.number, r.phase])).toEqual([
+      [1, 'past'],
+      [2, 'upcoming'],
+      [3, 'past'],
+      [4, 'current'],
+    ]);
+  });
+
+  it('seats such weeks first, last or together by their numbers, and keeps weeks with games after the dated ones', () => {
+    const ids = (rounds: readonly RoundToPlace[]) => inRoundOrder(rounds).map((r) => r.number);
+    expect(ids([round(2, '2027-01-10'), round(1, null)])).toEqual([1, 2]);
+    expect(ids([round(1, '2027-01-10'), round(2, '2027-01-17'), round(5, null)])).toEqual([
+      1, 2, 5,
+    ]);
+    expect(
+      ids([round(5, '2027-01-24'), round(4, null), round(1, '2027-01-10'), round(3, null)]),
+    ).toEqual([1, 3, 4, 5]);
+    // A round with a game of no day is still an undated round after the dated ones (S-61).
+    expect(ids([round(1, '2027-01-10'), round(3, '2027-01-24'), round(2, null, [null])])).toEqual([
+      1, 3, 2,
+    ]);
+    // Callers with no games to give keep the old order.
+    expect(
+      inRoundOrder([
+        { number: 2, date: null },
+        { number: 1, date: '2027-01-10' },
+      ]).map((r) => r.number),
+    ).toEqual([1, 2]);
   });
 });

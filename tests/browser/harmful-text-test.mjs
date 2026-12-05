@@ -33,11 +33,13 @@ import {
   buildNext,
   freePort,
   launch,
+  openRosterLine,
   startNext,
   trackedPlayer,
   waitFor,
   whatWentWrong,
   settingAnswer,
+  openTeamPart,
 } from './web-browser-kit.mjs';
 
 const failures = [];
@@ -192,6 +194,8 @@ const FIELDS = {
     times: POSTED,
     skipDates: POSTED,
     'unavailable-{id}': POSTED,
+    // Step 2.302: a round's "Playoffs" switch, why a decided game moves.
+    reason: POSTED,
   },
   // Step 2.49: a venue's and a court's boxes share the name "name"; each is typed into.
   '/[league]/admin/schedule/venues': {
@@ -242,6 +246,8 @@ const FIELDS = {
     timeZone: "Profile's boxes",
     // League settings → Awards (step 2.282): each award's rename box is also `name`; it is
     // drawn only where awards are kept (a database), so here the Profile box stands for it.
+    // The "Add an award" name box (step 2.305) is `name` too, drawn only there as well: the
+    // Profile box stands for it here, and awards-page-test types an attack into it.
     // League settings → Your site → Sponsors (step 2.283): the sponsor's `name` is the same
     // (the Profile box stands for it here); its tier and link are typed in sponsors-page-test.
     tier: SPONSORS_TEST,
@@ -513,6 +519,8 @@ async function looked(who, address, shows = []) {
 }
 
 let teamAdmin = '';
+/** A roster line opened on its own (step 2.184 part 2), `?edit=<entry>`; read as a route too. */
+let lineEdit = '';
 let boxScore = '';
 /** Tigers at Lions, with no score yet: made final by hand, then reopened with the attack. */
 const decidedGame = '01900000-0000-7000-8000-006a00000001';
@@ -555,6 +563,8 @@ if (browser) {
   });
 
   await step('a person is added with the attack as both names', async () => {
+    // In "Add a player", the team's page's own part (step 2.184).
+    await openTeamPart(page, 'add');
     const form = page.locator('form', { has: page.locator('input[name=firstName]') });
     await form.locator('input[name=firstName]').fill(typed.first);
     await form.locator('input[name=lastName]').fill(typed.last);
@@ -595,18 +605,50 @@ if (browser) {
   await step("the coach is put on the attack team's roster", async () => {
     // The refused jersey number's page may still be finishing its own navigation (it aborted
     // this one once on the lane of step 2.97): once more if so, as the next step does.
-    await page.goto(origin + teamAdmin).catch(() => page.goto(origin + teamAdmin));
+    const adding = `${origin}${teamAdmin}?part=add`;
+    await page.goto(adding).catch(() => page.goto(adding));
     const form = page.locator('form', {
       has: page.getByRole('button', { name: 'Add to the roster', exact: true }),
     });
     await form.getByLabel('Person').selectOption({ label: 'Amal Nasser' });
-    // Said on the new line (step 2.155), with scripts on or off.
+    // Said in "Add a player", naming the player (step 2.184), with scripts on or off.
     await Promise.all([
       page
         .locator('[data-said-on] [role=status]', { hasText: 'Saved: Amal Nasser was added to' })
         .waitFor({ timeout: 10_000 }),
       form.getByRole('button', { name: 'Add to the roster', exact: true }).click(),
     ]);
+  });
+
+  // Step 2.184 part 2: a roster line opens on its own (`?edit=`), with a number box of its
+  // own; the attack is typed there and the refusal draws nothing of it.
+  await step("a roster line's own number box is typed the attack", async () => {
+    await openTeamPart(page, 'roster');
+    const line = await openRosterLine(page, 'Amal Nasser');
+    note('the roster line opened at its own address', /[?&]edit=[0-9a-f-]{36}/.test(page.url()));
+    lineEdit = new URL(page.url()).pathname + new URL(page.url()).search;
+    const form = line.locator('form', { has: page.locator('input[name=jerseyNumber]') });
+    await form.locator('input[name=jerseyNumber]').evaluate((input, text) => {
+      input.removeAttribute('pattern');
+      input.removeAttribute('maxlength');
+      input.value = text;
+    }, attack('line-number'));
+    await form.evaluate((element) => {
+      element.noValidate = true;
+    });
+    await Promise.all([
+      page.waitForLoadState('load'),
+      form.getByRole('button', { name: 'Save number and role' }).click(),
+    ]);
+    await page
+      .locator('main .admin-roster > li[data-editing] input[name=jerseyNumber][aria-invalid=true]')
+      .waitFor({ timeout: 10_000 });
+    const found = await harm(page);
+    note(
+      "a refused number on a roster line's own form made no element",
+      found.made.length === 0 && found.ran === null,
+      found.made.join(' | '),
+    );
   });
 
   await step('a round is renamed with the attack', async () => {
@@ -1361,6 +1403,9 @@ const ROUTES = {
   '/[league]/admin/settings/hand-over': () => '/north-valley/admin/settings/hand-over',
   // Step 2.269: the set-up's Name and place screen (North Valley is not set up in this test).
   '/[league]/admin/settings/setup': () => '/north-valley/admin/settings/setup?step=place',
+  // Edit site (step 2.308): the stand-in keeps no site, so the page says so and has no box;
+  // edit-site-test types an attack into the side panel's title and text boxes instead.
+  '/[league]/admin/site': () => '/north-valley/admin/site',
   '/[league]/admin/standings': () => '/north-valley/admin/standings',
   '/[league]/admin/teams': () => '/north-valley/admin/teams',
   '/[league]/admin/teams/[team]': () => teamAdmin,
@@ -1580,7 +1625,7 @@ const SETUP_PAGES = [
  * fields written down under the route and posted the attack by hand like any other page's.
  */
 const SETTING_PAGES = [
-  ...['league', 'scoring', 'privacy'].map((section) => `?section=${section}`),
+  ...['league', 'scoring', 'privacy', 'features'].map((section) => `?section=${section}`),
   ...[
     ['league', ['league-name', 'short-name', 'profile', 'who-plays', 'words', 'site']],
     ['scoring', ['minimum-games', 'who-may-score', 'reopen-minutes', 'change-format']],
@@ -1594,12 +1639,13 @@ const SETTING_PAGES = [
         'scorekeepers-names',
         'teams-choose-stats',
         'starting-stats',
-        'player-pages',
         'do-not-index',
         'site-notice',
         'start-page',
       ],
     ],
+    // Features (step 2.174, S-331): the feature switches.
+    ['features', ['player-pages', 'live-stats']],
   ].flatMap(([section, rows]) => rows.map((row) => `?section=${section}&setting=${row}`)),
 ]
   .map((query) => ['/[league]/admin/settings', `/north-valley/admin/settings${query}`])
@@ -1647,6 +1693,14 @@ async function walkEveryRoute() {
         .map(({ route }) => [route, ROUTES[route]?.(at) ?? '']),
       ...SETTING_PAGES,
       ...SETUP_PAGES,
+      // A team's page in parts (step 2.184): each part has an address of its own, its fields
+      // (the details' name boxes, the tick of "Remove this team") read and posted to as well.
+      ...['add', 'details', 'numbers', 'remove'].map((part) => [
+        '/[league]/admin/teams/[team]',
+        teamAdmin === '' ? '' : `${teamAdmin}?part=${part}`,
+      ]),
+      // And a roster line opened on its own (step 2.184 part 2).
+      ['/[league]/admin/teams/[team]', lineEdit],
     ];
     for (const [route, address] of visits) {
       note(`${route}: an address to open was found`, address !== '');

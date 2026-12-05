@@ -108,14 +108,19 @@ export const enGame = {
   'game.plays': 'Play by play',
   'game.playsAsOpened': 'These are the plays up to when you opened this page.',
   'game.playsBeforeStart': 'Before the start',
+  // Under "Play by play" of a game whose plays a transfer brought (step 2.284, P7, T-936).
+  'game.playsFromOldSite': 'Plays from the old site',
   'game.postponed': 'This game has been postponed.',
   // Beside the scoreboard of a live game while the page has lost its live connection a few
   // seconds (step 2.104; 2.106, M18); gone once it is back.
   'game.reconnecting': 'Reconnecting. The score will catch up.',
   'game.region': 'The game',
   'game.rosterNotShared': "This team's roster is not shared on the site: only its total is shown.",
+  // A played game the old site ruled a forfeit, counted as played by the owner's choice (S-300).
+  'game.ruledForfeitCounted': 'Ruled a forfeit by the league; the numbers count as played.',
   'game.scheduledFor': 'Scheduled for {when}',
   'game.spokenScore': '{away} {awayScore}, {home} {homeScore}.',
+  'game.stage.playoff': 'Playoffs',
   'game.startsAt': 'Starts {when}',
   'game.teamFouls': 'Team fouls this period: {away} {awayFouls}, {home} {homeFouls}.',
   'game.teamFouls.game': 'Team fouls this game: {away} {awayFouls}, {home} {homeFouls}.',

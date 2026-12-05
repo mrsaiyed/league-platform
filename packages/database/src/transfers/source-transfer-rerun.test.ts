@@ -83,6 +83,7 @@ const nothing = {
   results: 0,
   awards: 0,
   sponsors: 0,
+  plays: 0,
 };
 const decidedGames = async (leagueId: string) =>
   (

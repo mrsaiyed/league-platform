@@ -11,19 +11,44 @@ export const enAdminSettings = {
   'adminSettings.area.site': 'Public site',
   'adminSettings.area.statistics': 'Statistics',
   'adminSettings.area.teams': 'Team statistics',
+  'adminSettings.awards.add': 'Add an award',
+  'adminSettings.awards.award': 'Award',
+  'adminSettings.awards.cadence': 'Given',
+  'adminSettings.awards.cadenceRound': 'Each week',
+  'adminSettings.awards.cadenceSeason': 'Once a season',
+  'adminSettings.awards.change': 'Change',
   'adminSettings.awards.clearNote': 'Remove this name',
   'adminSettings.awards.field': 'Name',
+  'adminSettings.awards.give': 'Give an award',
+  'adminSettings.awards.given': 'Awards given in {season}',
+  'adminSettings.awards.givenLine': '{award}, {where}: {winner}',
   'adminSettings.awards.intro':
-    'The awards your league gives, as they show on the awards page. Rename one to your league’s own words.',
+    'The awards your league gives, as they show on the awards page: each week’s, and the season’s own. Rename one to your league’s own words, add one, or give one by hand below.',
+  'adminSettings.awards.noRound': 'No week (a season award)',
   'adminSettings.awards.none':
-    'Your league gives no awards yet. Awards brought from an old site show here.',
+    'Your league gives no awards yet. Add one below, or bring them from an old site.',
+  'adminSettings.awards.noneGiven': 'No awards given in this season yet.',
+  'adminSettings.awards.noteInBin': '(the season is in the bin)',
   'adminSettings.awards.noteLine': '{season}, {round}, {award}: {note}',
   'adminSettings.awards.notes': 'Names not matched',
   'adminSettings.awards.notesIntro':
     'These names from the old site matched nobody in the season. They are kept here, for you only: the awards page says “Name not matched”, and shows the name itself only in an adults’ league that shows full names. Remove a name you do not want kept.',
+  'adminSettings.awards.pickWinner': 'Choose a team or a player',
+  'adminSettings.awards.remove': 'Remove',
+  'adminSettings.awards.removeType': 'Remove this award',
   'adminSettings.awards.rename': 'Rename',
+  'adminSettings.awards.round': 'Week',
+  'adminSettings.awards.roundHelp':
+    'Choose a week for a weekly award; leave it on “No week” for a season award.',
   'adminSettings.awards.saved': 'Saved',
+  'adminSettings.awards.season': 'Season',
+  'adminSettings.awards.show': 'Show',
+  'adminSettings.awards.teamsOnly':
+    'You can give an award to a team. An award to a player needs someone in the league who may see its people, such as an admin.',
   'adminSettings.awards.title': 'Awards',
+  'adminSettings.awards.typeRound': '{award} (each week)',
+  'adminSettings.awards.typeSeason': '{award} (season)',
+  'adminSettings.awards.winner': 'Winner',
   // A Profile form refused because the league changed meanwhile (step 2.155 part 3): the
   // screen keeps what was typed and shows "Saved now" beside it, and this says so.
   'adminSettings.changedMeanwhile':
@@ -54,6 +79,13 @@ export const enAdminSettings = {
     'The league is archived. Everything in it is kept as it was, and nothing can be changed until it is brought back.',
   'adminSettings.done.published': 'The league is published. Visitors can see it now.',
   'adminSettings.done.unarchived': 'The league is published again. It can be changed as before.',
+  'adminSettings.featureOff.awards':
+    'Awards are switched off, so visitors see no awards page. Everything here is kept and shows again when awards are switched on.',
+  'adminSettings.featureOff.liveStats':
+    'Live stats are switched off, so games not yet started are not scored live: enter their results here. A game already under way is finished live.',
+  'adminSettings.featureOff.sponsors':
+    'Sponsors are switched off, so visitors see no sponsors. Everything here is kept and shows again when sponsors are switched on.',
+  'adminSettings.featureOff.switchOn': 'Switch on in Features',
   'adminSettings.field.value': 'Value',
   // A refused Profile box (step 2.155 part 3): the box's label, then why.
   'adminSettings.fieldRefused': '{field}: {why}',
@@ -185,12 +217,14 @@ export const enAdminSettings = {
   'adminSettings.row.audience.mixed': 'Both',
   'adminSettings.row.audience.youth': 'Under-18s',
   'adminSettings.row.awards.count': '{count} awards',
+  'adminSettings.row.awards.one': '1 award',
   // The league logo's row (step 2.274): whether a logo is kept.
   'adminSettings.row.logo.none': 'None',
   'adminSettings.row.logo.set': 'Set',
   'adminSettings.row.none': 'None',
   'adminSettings.row.profile': 'Contact and place',
   'adminSettings.row.site.none': 'Nothing written',
+  'adminSettings.row.site.sponsors': 'Sponsors',
   'adminSettings.row.site.written': 'Written',
   'adminSettings.row.value.allowed': 'Allowed',
   'adminSettings.row.value.allowedMarked': 'To review',
@@ -234,6 +268,8 @@ export const enAdminSettings = {
   'adminSettings.section.all': 'All settings',
   'adminSettings.section.alsoOn': 'More of {section}:',
   'adminSettings.section.backTo': 'Back to {section}',
+  'adminSettings.section.features': 'Features',
+  'adminSettings.section.features.hint': 'Player pages, live stats, sponsors',
   'adminSettings.section.game': 'Game rules',
   'adminSettings.section.game.hint': 'Clock, fouls, timeouts',
   'adminSettings.section.league': 'League',
@@ -248,6 +284,7 @@ export const enAdminSettings = {
   'adminSettings.section.standings.hint': 'Ranking, tiebreakers',
   'adminSettings.section.value.archived': 'Archived',
   'adminSettings.section.value.draft': 'Not published',
+  'adminSettings.section.value.featuresOn': '{on} of {all} on',
   'adminSettings.section.value.live': 'Published',
   'adminSettings.sections': 'Settings sections',
   'adminSettings.site.about': 'About',
@@ -270,9 +307,20 @@ export const enAdminSettings = {
   'adminSettings.sponsors.change': 'Change {name}',
   'adminSettings.sponsors.division': 'Sponsor of',
   'adminSettings.sponsors.intro':
-    'The sponsors of each current season, as they show on your home page and your sponsors page. Add, change, remove or reorder them here.',
+    'The sponsors of each current season, as they show on your home page and your sponsors page. Add, change, remove or reorder them here, and give each one its logo.',
   'adminSettings.sponsors.link': 'Web address (optional)',
   'adminSettings.sponsors.linkHelp': 'Starts with https:// or http://. Leave it empty for no link.',
+  'adminSettings.sponsors.logo': 'Logo (optional)',
+  'adminSettings.sponsors.logoCurrent': 'The logo of {name}',
+  'adminSettings.sponsors.logoHint':
+    'A PNG, JPEG or SVG picture, shown beside the name. Your device makes it at most 256 pixels wide and high and keeps it as a PNG. Leave it empty to keep the logo as it is.',
+  'adminSettings.sponsors.logoReady': 'This is the logo as it will be kept. Save to keep it.',
+  'adminSettings.sponsors.logoRemove': 'Remove logo',
+  'adminSettings.sponsors.logoRemoveOf': 'Remove the logo of {name}',
+  'adminSettings.sponsors.logoTooBig':
+    'That picture is too large a file even made smaller: a logo can be at most 64 KB. Choose a simpler picture.',
+  'adminSettings.sponsors.logoUnreadable':
+    'This browser cannot show that file as a picture. Choose another.',
   'adminSettings.sponsors.moveDown': 'Move down',
   'adminSettings.sponsors.moveDownOf': 'Move {name} down',
   'adminSettings.sponsors.moveUp': 'Move up',
@@ -796,6 +844,10 @@ export const enAdminSettings = {
     'Ask search engines not to show this league. A league with children in it is never shown by search engines, whatever this says.',
   'setting.site.doNotIndex.line': 'Never shown if children play',
   'setting.site.doNotIndex.name': 'Hide from search engines',
+  'setting.site.liveStats.label':
+    "Live stats: games are scored live at the scorer's table, play by play, and visitors follow them as they happen. Off, a game not yet started is not scored live: its result is entered in Games, as a box score or a final score. A game already under way is finished live, and every play already kept stays.",
+  'setting.site.liveStats.line': 'Off: results entered in Games',
+  'setting.site.liveStats.name': 'Live stats',
   'setting.site.notice.label':
     'A notice at the top of every public page, in your own words, for example "Unofficial demo". Leave it empty for none. At most 200 characters.',
   'setting.site.notice.name': 'The notice on public pages',

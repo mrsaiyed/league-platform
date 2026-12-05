@@ -11,8 +11,9 @@
 // page reads the same count by the engine itself (teamOwnCounts); the tests hold the two
 // to the same number. Only the count leaves the database, never a game's saved state.
 import { sql } from 'kysely';
-import type { TeamOwnTurnoversRecord } from '@srleagues/core';
+import type { PlayedStage, TeamOwnTurnoversRecord } from '@srleagues/core';
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
+import { stageFilter } from './stage-filter.ts';
 
 /** A play of the engine's charged to a team itself (packages/sports, `team-turnover`). */
 const teamTurnoverPlay = JSON.stringify([{ type: 'team-turnover' }]);
@@ -20,6 +21,7 @@ const teamTurnoverPlay = JSON.stringify([{ type: 'team-turnover' }]);
 export async function listTeamTurnoverGames(
   scope: LeagueScope,
   seasonId: string,
+  stage?: PlayedStage,
 ): Promise<TeamOwnTurnoversRecord[]> {
   // Bounded: one row a team of a game of one season.
   const result = await sql<{
@@ -46,7 +48,7 @@ export async function listTeamTurnoverGames(
           from games g
           join game_states s on s.league_id = g.league_id and s.game_id = g.id
           cross join (values ('home'), ('away')) as t (side)
-         where g.league_id = ${scope.leagueId} and g.season_id = ${seasonId}
+         where g.league_id = ${scope.leagueId} and g.season_id = ${seasonId} ${stageFilter(stage)}
            and g.status = 'final' and g.deleted_at is null
            and jsonb_typeof(s.state -> 'plays') = 'array'
            and s.state -> 'plays' @> ${teamTurnoverPlay}::jsonb

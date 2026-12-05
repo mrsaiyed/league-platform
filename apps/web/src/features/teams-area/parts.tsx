@@ -9,7 +9,7 @@ import type { AdminDivision } from '../../server/admin-teams.ts';
 import { t, type TextKey } from '../../server/messages.ts';
 import { requestTokenField } from '../../server/same-request.ts';
 import { IntoView } from '../list-forms/index.ts';
-import { doneKey, problemKey } from './answer.ts';
+import { doneKey, problemKey, removedPeopleOf } from './answer.ts';
 
 /** The notices that say something went to the bin, and so lead to it (step 2.77). */
 const removedKeys: ReadonlySet<TextKey> = new Set<TextKey>(['adminTeams.done.removed']);
@@ -28,11 +28,17 @@ export function Notice({
   query,
   saidBeside = false,
   binHref,
+  peopleHref,
 }: {
   readonly query: Readonly<Record<string, string | string[] | undefined>>;
   readonly saidBeside?: boolean;
   /** The bin's screen: a removal's notice leads to it, "Bring it back" (step 2.77). */
   readonly binHref?: string;
+  /**
+   * People, where the league list is (step 2.184): a removal's notice leads there, to the
+   * people of the team's roster; none for someone People is not open to.
+   */
+  readonly peopleHref?: string | undefined;
 }) {
   const problem = problemKey(query);
   const good = doneKey(query);
@@ -62,10 +68,42 @@ export function Notice({
             <a href={binHref}>{t('admin.bin.back')}</a>
           </>
         ) : null}
+        {peopleHref !== undefined && removedKeys.has(good) ? (
+          <RemovedPeople people={removedPeopleOf(query)} href={peopleHref} />
+        ) : null}
       </p>
     );
   }
   return null;
+}
+
+/**
+ * After a team goes to the bin, how many people were on its roster and where they are now
+ * (step 2.184 part 2): People, until the bin's own way back (step 2.77). Nobody on it: no link.
+ */
+function RemovedPeople({
+  people,
+  href,
+}: {
+  readonly people: number | undefined;
+  readonly href: string;
+}) {
+  if (people === 0) {
+    return <span data-removed-roster="0"> {t('adminTeams.done.removedRosterNone')}</span>;
+  }
+  return (
+    <>
+      {' '}
+      <span data-removed-roster={people ?? ''}>
+        {people === undefined
+          ? t('adminTeams.done.removedPeople')
+          : t.plural('adminTeams.done.removedRoster', people)}
+      </span>{' '}
+      <a href={href} data-removed-people="">
+        {t('adminTeams.done.removedToPeople')}
+      </a>
+    </>
+  );
 }
 
 /** The league's route value, and the form's one-time token: a second post is the same request (T-435). */

@@ -32,6 +32,7 @@ import {
   waitFor,
   whatWentWrong,
   worldAtNoon,
+  openTeamPart,
 } from './web-browser-kit.mjs';
 
 const failures = [];
@@ -125,6 +126,8 @@ if (built) {
     const openTeam = async (name) => {
       await openArea('Teams', /\/admin\/teams(\?season=[a-z0-9-]+)?$/);
       await tap(page.locator('main').getByRole('link', { name, exact: true }), /\/admin\/teams\//);
+      // Removing a team is its own part of the team's page (step 2.184).
+      await openTeamPart(page, 'remove');
     };
     const bin = () =>
       page.locator('section', { has: page.getByRole('heading', { name: 'Remove this team' }) });
@@ -162,6 +165,7 @@ if (built) {
       .getByRole('status')
       .filter({ hasText: `Saved: ${kestrels} was added to the season.` })
       .waitFor({ timeout: 10_000 });
+    await openTeamPart(page, 'remove');
     const freeText = await bin().innerText();
     note(
       'a new team says it has no games',
@@ -239,7 +243,7 @@ if (built) {
     await accessible('the grid with their games removed from the draft');
 
     at = 'removed in the draft: the panel says so and leads to publishing';
-    await tap(backToKestrels(), /\/admin\/teams\/[^?#]+#remove-team$/);
+    await tap(backToKestrels(), /\/admin\/teams\/[^?#]+\?part=remove#remove-team$/);
     const drafted = await heldLines();
     note(
       'the panel says the games are removed in the draft, not yet published',
@@ -270,7 +274,9 @@ if (built) {
     );
 
     at = 'an old address with a refusal draws none once its cause is gone';
-    await page.goto(`${teamAddress}?problem=teams.remove_team.team-has-games-to-play#remove-team`);
+    await page.goto(
+      `${teamAddress}?part=remove&problem=teams.remove_team.team-has-games-to-play#remove-team`,
+    );
     note(
       'no refusal drawn from the address',
       (await bin().locator('[data-remove-refused]').count()) === 0,

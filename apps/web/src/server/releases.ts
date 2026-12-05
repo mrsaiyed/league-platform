@@ -104,7 +104,7 @@ export const adminAreaReleases = {
   schedule: 'released',
   games: 'released',
   standings: 'released',
-  site: 'not-built',
+  site: 'released',
   messages: 'not-built',
   season: 'released',
   settings: 'released',

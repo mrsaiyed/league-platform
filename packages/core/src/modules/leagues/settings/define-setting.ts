@@ -41,6 +41,13 @@ export type SettingDeclaration<Schema extends z.ZodType> = {
    * archived or suspended; every other change is refused there (U-9).
    */
   readonly protectiveOrder?: readonly z.output<Schema>[];
+  /**
+   * For a feature switch (P4 §6, step 2.174): the optional part of the league it switches,
+   * one camelCase word (`sponsors`, `liveStats`). League settings lists every setting that
+   * names one in its Features section, so a part built later adds its own switch here. A
+   * switch is off at `false` (a yes-or-no) or `'off'` (a choice), so its type accepts one.
+   */
+  readonly feature?: string;
 };
 
 export type Setting<Value = unknown> = {
@@ -56,6 +63,8 @@ export type Setting<Value = unknown> = {
   readonly confirm: readonly Value[];
   /** From the most shown to the least (R-26); empty for most settings. */
   readonly protectiveOrder: readonly Value[];
+  /** The optional part it switches (P4 §6), or undefined when it is not a feature switch. */
+  readonly feature: string | undefined;
 };
 
 export class SettingDeclarationError extends Error {
@@ -166,7 +175,22 @@ function check(declaration: Record<string, unknown>): void {
   ) {
     throw refuse('its protective order must list none, or two or more of its values, each once');
   }
+  const { feature } = declaration;
+  if (
+    feature !== undefined &&
+    (typeof feature !== 'string' ||
+      !/^[a-z][a-zA-Z]{0,39}$/.test(feature) ||
+      !featureOffValues.some((off) => schema.safeParse(off).success))
+  ) {
+    throw refuse('a feature switch names its part in one camelCase word and can be switched off');
+  }
 }
+
+/** The values that switch a feature off (P4 §6): `false` for a yes-or-no, `'off'` for a choice. */
+const featureOffValues: readonly unknown[] = [false, 'off'];
+
+/** Whether a feature switch's value is off (P4 §6). Any other value of it is on, or depends. */
+export const isFeatureOff = (value: unknown): boolean => featureOffValues.includes(value);
 
 const sameValue = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -201,6 +225,7 @@ export function defineSetting<Schema extends z.ZodType>(
     upgrade: declaration.upgrade,
     confirm: Object.freeze([...(declaration.confirm ?? [])]),
     protectiveOrder: Object.freeze([...(declaration.protectiveOrder ?? [])]),
+    feature: declaration.feature,
   });
 }
 
@@ -217,6 +242,14 @@ export function settingRegistry(settings: readonly Setting[]): SettingRegistry {
       throw new SettingDeclarationError(setting.key, 'it is declared twice');
     }
     byKey.set(setting.key, setting);
+  }
+  const parts = new Set<string>();
+  for (const setting of settings) {
+    if (setting.feature === undefined) continue;
+    if (parts.has(setting.feature)) {
+      throw new SettingDeclarationError(setting.key, 'its feature has a switch already');
+    }
+    parts.add(setting.feature);
   }
   return { get: (key) => byKey.get(key), all: () => [...byKey.values()] };
 }

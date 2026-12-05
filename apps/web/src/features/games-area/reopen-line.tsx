@@ -9,8 +9,11 @@ export function ReopenLine({
   view,
   href,
   times,
+  ruledForfeit = false,
 }: {
   readonly view: ReopenView | undefined;
+  /** The old site's ruling sets its result (S-300): said before the reopen, as on its page. */
+  readonly ruledForfeit?: boolean;
   /** The game's reopen form: its page in the games area. */
   readonly href: string;
   readonly times: LeagueTimes;
@@ -28,6 +31,7 @@ export function ReopenLine({
           })}{' '}
         </>
       )}
+      {ruledForfeit ? <>{t('admin.boxScore.reopenRuledForfeit')} </> : null}
       <a className="ui-button" href={href}>
         {t('admin.games.correct')}
       </a>

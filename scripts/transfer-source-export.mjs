@@ -19,6 +19,7 @@ import { fileURLToPath } from 'node:url';
 import {
   describeSourceRead,
   describeSourceTransfer,
+  forfeitNumbersChoices,
   readSourceExport,
   sourceExportLimits,
 } from '@srleagues/core';
@@ -45,6 +46,7 @@ try {
       db: { type: 'string' },
       hosted: { type: 'boolean', default: false },
       apply: { type: 'boolean', default: false },
+      'forfeit-numbers': { type: 'string' },
       help: { type: 'boolean', default: false },
     },
     strict: true,
@@ -64,6 +66,13 @@ for (const name of ['from', 'league', 'as']) {
     console.error(words.usage);
     process.exit(2);
   }
+}
+const forfeitNumbersGiven = values['forfeit-numbers'] !== undefined;
+const forfeitNumbers = values['forfeit-numbers'] ?? 'as-old-site';
+if (!forfeitNumbersChoices.includes(forfeitNumbers)) {
+  console.error(words.forfeitNumbersChoice);
+  console.error(words.usage);
+  process.exit(2);
 }
 // Where, before anything is read: a hosted database's settings are checked first.
 let hostedSource;
@@ -130,21 +139,35 @@ const work = {
   league: values.league,
   actorEmail: values.as,
   data: read.data,
-  waiting: read.waiting.map((w) => ({ table: w.table, rows: w.rows })),
+  // What is not brought (step 2.288): the media rows and the reader's count of every table,
+  // kept in the transfer's record by a run that writes; the report ends with them.
+  leftBehind: {
+    media: read.media,
+    tables: read.tables,
+    seasons: read.data.seasons.map((s) => ({ id: s.id, label: s.label })),
+  },
+  exportName: input.form === 'single' ? input.name : path.basename(from),
   dryRun: !values.apply,
+  forfeitNumbers,
 };
 
 /** The report, then the exit code: 1 when anything was refused. */
 function report(outcome, where) {
   if (!outcome.ok) {
     console.error(words.problems[outcome.problem]);
+    for (const game of outcome.games ?? []) console.error(words.otherWayGame(game));
     return 1;
   }
   console.log('');
-  for (const line of describeSourceTransfer(outcome.plan, outcome.done, !values.apply)) {
+  console.log(where);
+  for (const line of describeSourceTransfer(
+    outcome.plan,
+    outcome.done,
+    !values.apply,
+    work.leftBehind,
+  )) {
     console.log(line);
   }
-  console.log(where);
   return outcome.done.refused.length === 0 ? 0 : 1;
 }
 
@@ -188,6 +211,7 @@ async function runHosted() {
       const dry = await transferSourceExport({ ...work, dryRun: true, on: target });
       if (!dry.ok) {
         console.error(words.problems[dry.problem]);
+        for (const game of dry.games ?? []) console.error(words.otherWayGame(game));
         return 1;
       }
       console.log('');
@@ -225,6 +249,46 @@ async function runHosted() {
       // Closing cannot change what was made, and its error may name the address.
     }
   }
+}
+
+// The question (step 2.287, S-300): asked only before --apply, at a terminal, when the
+// export has a game the old site scored and then ruled a forfeit and no --forfeit-numbers
+// was given. Enter keeps the old site's way; a run with no terminal takes the default.
+const ruledScored = read.data.games.filter(
+  (g) => g.final && g.forfeitTeamId !== null && g.score !== null,
+);
+if (
+  !forfeitNumbersGiven &&
+  values.apply &&
+  process.stdin.isTTY === true &&
+  ruledScored.length > 0
+) {
+  const teamName = new Map(read.data.teams.map((t) => [t.id, t.name]));
+  console.log('');
+  console.log(words.forfeitQuestionHeading);
+  for (const g of ruledScored) {
+    console.log(
+      words.forfeitQuestionGame(
+        teamName.get(g.homeTeamId) ?? '',
+        teamName.get(g.awayTeamId) ?? '',
+        g.score.home,
+        g.score.away,
+      ),
+    );
+  }
+  let answer;
+  try {
+    answer = await askLine(words.forfeitQuestion);
+  } catch (error) {
+    if (error !== stoppedAtQuestion) throw error;
+    answer = null;
+  }
+  const choice = answer === null ? undefined : words.forfeitAnswer(answer);
+  if (choice === undefined) {
+    console.log(answer === null ? words.forfeitNoAnswer : words.forfeitNotUnderstood);
+    process.exit(answer === null ? 130 : 2);
+  }
+  work.forfeitNumbers = choice;
 }
 
 if (hostedSource !== undefined) process.exit(await runHosted());

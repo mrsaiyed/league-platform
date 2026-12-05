@@ -11,6 +11,7 @@ import {
   updateSponsor,
   type CommandDeps,
   type ContentTx,
+  type LogosTx,
 } from '@srleagues/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { commandTransaction } from '../db/command-transaction.ts';
@@ -18,7 +19,13 @@ import { createDatabase } from '../db/create-database.ts';
 import { transactionOf } from '../db/transaction-scope.ts';
 import { withTransaction } from '../db/with-transaction.ts';
 import { freshSchema, newLeague, newSeason, one } from '../schema/schema.test-helper.ts';
-import { accessStore, activityLogStore, contentStore, jobsStore } from '../stores/index.ts';
+import {
+  accessStore,
+  activityLogStore,
+  contentStore,
+  jobsStore,
+  logosStore,
+} from '../stores/index.ts';
 import { ids, sampleExport } from './source-transfer-sample.test-helper.ts';
 import { transferSourceExport } from './source-transfer.ts';
 
@@ -109,7 +116,7 @@ const landed: SponsorRow[] = [
   },
 ];
 
-function contentDeps(): CommandDeps<ContentTx> {
+function contentDeps(): CommandDeps<ContentTx & LogosTx> {
   const db = createDatabase({ kind: 'pglite', pglite });
   return {
     transaction: commandTransaction(db, (scope) => ({
@@ -117,6 +124,7 @@ function contentDeps(): CommandDeps<ContentTx> {
       access: accessStore(scope),
       activity: activityLogStore(scope),
       content: contentStore(scope),
+      logos: logosStore(scope),
     })),
     events: [],
     log: () => {},
@@ -139,7 +147,7 @@ describe('a league’s sponsors come across (step 2.283)', () => {
     expect(first.done.refused.filter((r) => r.what === 'sponsor')).toEqual([]);
     expect(await sponsorsOf(at.leagueId)).toEqual(landed);
     expect(describeSourceTransfer(first.plan, first.done, false)).toContain(
-      '- In Spring 2026, the sponsor Made-up Bank: logo not brought: add it in League settings when sponsors can carry a picture.',
+      '- In Spring 2026, the sponsor Made-up Bank: logo not brought: add it in League settings → Your site → Sponsors.',
     );
 
     const again = await run(at);
@@ -147,7 +155,7 @@ describe('a league’s sponsors come across (step 2.283)', () => {
     expect(again.done.made.sponsors).toBe(0);
     expect(again.done.found.sponsors).toBe(3);
     expect(describeSourceTransfer(again.plan, again.done, false).join('\n')).toMatch(
-      /Already there from an earlier run, left as they are: .* and 3 sponsors\./,
+      /Already there from an earlier run, left as they are: .*, 3 sponsors and the play-by-play of 0 games\./,
     );
     expect(await sponsorsOf(at.leagueId)).toEqual(landed);
   });

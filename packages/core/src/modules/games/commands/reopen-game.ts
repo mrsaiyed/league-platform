@@ -8,7 +8,8 @@
 // tracker (step 2.30, T6 §8): live again with the score its plays give, to be fixed
 // with the tracker's own tools and ended again (finish-tracked-game.ts). It takes the
 // game's lock first, as every command that writes a live game does (T-111). Announces
-// `games.reopened` (T-24), so standings can follow in the same transaction.
+// `games.reopened` (T-24), so standings can follow in the same transaction. A ruled
+// forfeit's two standings adjustments (S-300) are binned with the reopening.
 import { z } from 'zod';
 import { recordActivity } from '../../access/index.ts';
 import { defineCommand, fail, ok, type Result } from '../../../command/index.ts';
@@ -16,6 +17,7 @@ import { gameReopened, type GameReopened } from '../../../events/game-events.ts'
 import { correctionReason, gameVersion, isDecided } from '../game-fields.ts';
 import { handBackTrackedGame } from '../finish-tracked-game.ts';
 import { sheetToKeep } from '../kept-sheet.ts';
+import { binRulingAdjustments } from '../ruled-forfeit-adjustments.ts';
 import { gameScope, mayChangeGames } from '../policy.ts';
 import type { TrackerTx } from '../ports.ts';
 
@@ -84,9 +86,12 @@ export const reopenGame = defineCommand({
       input.version,
     );
     if (updated === undefined) return fail({ code: 'changed-since-read' });
+    // A ruled forfeit's two standings adjustments go with it (S-300, H1).
+    const binned = await binRulingAdjustments(tx, context, game.id);
     await recordActivity(tx, context, {
       action: 'games.reopen_game',
       target: { type: 'game', id: game.id },
+      ...(binned === 0 ? {} : { details: { adjustmentsRemoved: binned } }),
     });
     const event: GameReopened = {
       type: gameReopened,

@@ -116,6 +116,8 @@ export type LeagueRecords = MadeLeague & {
   noteAwardId: string;
   /** A sponsor of the season, on its division (0056), its name holding the league's marker. */
   sponsorId: string;
+  /** The sponsor's logo (0065), its file holding the league's marker. */
+  sponsorLogoId: string;
   /** The pending invitation's email as sent (0049): its job's id and the email service's id for it, holding the league's marker. */
   deliveryJobId: string;
   deliveryMessageId: string;
@@ -712,6 +714,31 @@ export async function seededLeague(
       twoLeaguesSponsorKey,
     ],
   );
+  // Its sponsor's logo (0065), as the team's.
+  const sponsorLogoId = await id(
+    pglite,
+    `insert into logos (league_id, sponsor_id, png, width, height)
+     values ($1, $2, ${logoPng}, 16, 16)`,
+    [leagueId, sponsorId, `${m}-sponsor-logo`],
+  );
+  // Its season's bracket (0063): one slot, its team against the first seed, on its game.
+  await pglite.query(
+    `insert into bracket_slots (league_id, season_id, round, position, home_kind, home_team_id,
+       away_kind, away_seed, game_id)
+     values ($1, $2, 1, 1, 'team', $3, 'seed', 1, $4)`,
+    [leagueId, seasonId, teamId, gameId],
+  );
+  // Its game's plays from the old site (0057): one play naming its person, marked.
+  await pglite.query(
+    `insert into old_site_plays (league_id, game_id, plays) values ($1, $2, $3::jsonb)`,
+    [
+      leagueId,
+      gameId,
+      JSON.stringify([
+        { type: 'score', side: 'home', playerId: personId, points: 2, id: `${m}-play`, period: 1 },
+      ]),
+    ],
+  );
   // Its invitation's email as sent (0049): one delivery row, its address kept as a key
   // only, the email service's id for it holding the league's marker.
   const deliveryJobId = randomUUID();
@@ -832,6 +859,7 @@ export async function seededLeague(
     awardId,
     noteAwardId,
     sponsorId,
+    sponsorLogoId,
     deliveryJobId,
     deliveryMessageId,
     siteReleaseId,

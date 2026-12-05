@@ -6,7 +6,13 @@
 // (answer-notice.ts, T-435). A form sent twice (its one-time token, LeagueField) is the same
 // request, answered as the first while that answer still holds (server/same-request.ts).
 // Plain forms, so it all works with no script in the page.
-import { leagueUrl, listRoster, type CommandContext } from '@srleagues/core';
+import {
+  leagueUrl,
+  listRoster,
+  markTeamLeft,
+  undoTeamLeft,
+  type CommandContext,
+} from '@srleagues/core';
 import { refresh } from 'next/cache';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
@@ -20,6 +26,7 @@ import { requestKeyOf, sameRequestsHere } from '../../server/same-request.ts';
 import type { Answer } from './answer.ts';
 import { answerHolds, teamsAnswerSaid, teamsListThing, type KeptTruth } from './answer-notice.ts';
 import type { Fields } from './form-input.ts';
+import { editParam, partOfAnswer, teamPartQuery } from './team-parts.ts';
 import { formSeasonId } from './teams-season.ts';
 
 export type TeamsAction = {
@@ -82,10 +89,6 @@ export async function runTeamsAction(
     result.teamId !== undefined && uuidShape.test(result.teamId)
       ? result.teamId.toLowerCase()
       : undefined;
-  const address = leagueUrl(view.context.league, 'admin-area', {
-    area: 'teams',
-    ...(teamId === undefined ? {} : { subpath: [teamId] }),
-  });
   // A refusal in an archived or suspended league is said by its state (step 2.167).
   const answer =
     result.answer.kind === 'refused'
@@ -94,7 +97,16 @@ export async function runTeamsAction(
           code: lockedRefusalCode(result.answer.code, view.context.league.status),
         }
       : result.answer;
-  const { said, anchor } = teamsAnswerSaid(answer);
+  const { said, anchor: place } = teamsAnswerSaid(answer);
+  // Back to the part of the team's page the form was in (step 2.184).
+  const { part, anchor } = partOfAnswer(answer, place, [
+    markTeamLeft.commandName,
+    undoTeamLeft.commandName,
+  ]);
+  const address = leagueUrl(view.context.league, 'admin-area', {
+    area: 'teams',
+    ...(teamId === undefined ? {} : { subpath: [teamId], query: teamPartQuery(part) }),
+  });
   const holder = noticeHolderOf(context);
   if (holder !== undefined) {
     savedNoticesHere().leave(holder, { screen: 'teams', thing: teamId ?? teamsListThing, said });
@@ -111,11 +123,16 @@ export async function runTeamsAction(
   redirect(`${address}${anchor}`);
 }
 
-/** Whether the page a post came from is `address` (its path and query; the #… aside). */
+/**
+ * Whether the page a post came from is `address` (its path and query; the #… aside). A
+ * roster line opened for editing (step 2.184) is the same page: drawn again in place, the
+ * line it was opened at closes or stays as the answer leaves it.
+ */
 export function sameAddress(from: string | null, address: string): boolean {
   if (from === null) return false;
   try {
     const was = new URL(from);
+    was.searchParams.delete(editParam);
     const to = new URL(address, was);
     return was.pathname === to.pathname && was.search === to.search;
   } catch {

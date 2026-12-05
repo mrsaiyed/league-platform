@@ -803,7 +803,14 @@ const cases = [
       'Nothing to do here yet',
     ],
   ],
-  ['editor', '/quiet-pines/admin', 200, ['Nothing to do here yet'], ['data-todo=""']],
+  // An editor (content.edit) reaches League settings for Awards and Your site (2.299, T-921).
+  [
+    'editor',
+    '/quiet-pines/admin',
+    200,
+    [adminLink('quiet-pines', 'settings')],
+    ['Nothing to do here yet', 'data-todo=""'],
+  ],
   // A league with no published schedule: the first-time list, each line ticked when done.
   [
     'otherAdmin',
@@ -918,6 +925,16 @@ const cases = [
     ['Admin areas', noAccess],
     '/signin?next=%2Fnorth-valley%2Fadmin%2Fschedule%2Fvenues',
   ],
+  // Step 2.308: Edit site is `site.edit`'s; the stand-in keeps no site, so it says so. A
+  // scorekeeper is refused it.
+  [
+    'owner',
+    '/north-valley/admin/site',
+    200,
+    ['Edit site', 'no site to edit yet', staffFrameAt('/north-valley/admin/site'), oneHeading],
+    [adminPlaceholder],
+  ],
+  ['scorekeeper', '/north-valley/admin/site', 403, [noAccess], ['no site to edit yet']],
   // Step 2.56: Standings and stats, the season's adjustments, is the owner's and the
   // admins' (standings.adjust); every other kind of person is refused it or sent to sign in.
   [
@@ -1084,6 +1101,18 @@ const cases = [
       'Lions',
       staffFrameAt('/north-valley/admin/teams'),
       oneHeading,
+      'data-team-part="roster"',
+      'data-team-part="details"',
+    ],
+    [adminPlaceholder, 'If this team leaves the league', 'Remove from the league list'],
+  ],
+  // Step 2.184: a team's page opens on its roster; the leaving panel is in its details.
+  [
+    'owner',
+    `/north-valley/admin/teams/${lionsTeam}?part=details`,
+    200,
+    [
+      'Lions',
       // S-87: what marking a team as having left does, its button, and its later games.
       'If this team leaves the league',
       'data-team-left-panel="playing"',
@@ -1164,6 +1193,17 @@ const cases = [
     '/north-valley/admin/settings?section=scoring&setting=change-format',
     200,
     ['We start every league on: Yes.', 'Now: Yes', oneHeading],
+  ],
+  // An editor (content.edit, no league.settings; 2.299, T-921, T-935) opens League settings
+  // and is drawn none of the league's own settings. The stand-in keeps no awards or
+  // sponsors, so its Awards and Your site rows are not drawn here (a browser test on the
+  // made-up database must show them).
+  [
+    'editor',
+    '/quiet-pines/admin/settings',
+    200,
+    ['<h1 dir="auto">League settings</h1>'],
+    ['setting=who-plays', 'section=scoring', 'section=league&amp;setting=profile'],
   ],
   ['scheduler', '/north-valley/admin/settings', 403, [noAccess]],
   ['coach', '/north-valley/admin/settings', 403, [noAccess]],
@@ -3016,7 +3056,9 @@ async function checkTeams(origin) {
   // A team with no one on it yet has two ways to add a player: someone new (first, step
   // 2.194) and one of the league's people (the league has people, step 2.152). The new
   // player's form is the one with a first name.
-  const player = await post('owner', page, 'firstName', {
+  // Step 2.184 part 3: both add forms are in the team's "Add a player" part.
+  const addPart = `${page}?part=add`;
+  const player = await post('owner', addPart, 'firstName', {
     league: 'harbor-city',
     team,
     firstName: 'Casey',
@@ -3024,30 +3066,42 @@ async function checkTeams(origin) {
     jerseyNumber: '7',
     role: 'captain',
   });
-  // Step 2.155: added, the browser goes to the team's page, and the new line says so once.
-  if (player === undefined || player.status !== 303 || to(player) !== page) {
+  // Step 2.155: added, the browser goes back to the team's page, and the answer says so
+  // once; since 2.184 part 3 it stays in the "Add a player" part for the next one.
+  if (player === undefined || player.status !== 303 || !to(player).startsWith(addPart)) {
     problems.push(`adding a player answers ${player?.status} to ${player && to(player)}`);
     return problems;
   }
+  // The answer is said once, in the part the add came from: read it before the roster.
+  const addedAnswer = await pageOf('owner', to(player));
   const withPlayer = await pageOf('owner', page);
-  if (!withPlayer.includes('Casey Walker') || !withPlayer.includes('value="7"')) {
+  // Step 2.184: the line is one line, its number on it; "Edit" opens its own form.
+  if (!withPlayer.includes('Casey Walker') || !withPlayer.includes('>#7<')) {
     problems.push('the roster does not show the player added with a number');
   }
-  if (!withPlayer.includes('Saved: Casey Walker was added to Blue Jays.')) {
+  if (!addedAnswer.includes('Saved: Casey Walker was added to Blue Jays.')) {
     problems.push('the new line does not say the player was added');
   }
-  const entry = /name="entry" value="([^"]+)"/.exec(withPlayer)?.[1];
-  const version = /name="version" value="([^"]+)"[^>]*\/><p><label>Number/.exec(withPlayer)?.[1];
-  const forms = [...pageForms(withPlayer).matchAll(/name="(\$ACTION_ID_[^"]+)"/g)].length;
+  const entry = /data-roster-entry="([^"]+)"/.exec(withPlayer)?.[1];
+  const editPage = `${page}?edit=${entry}`;
+  const opened = await pageOf('owner', editPage);
+  const version = /name="version" value="([^"]+)"[^>]*\/><p><label>Number/.exec(opened)?.[1];
+  const forms = [...pageForms(opened).matchAll(/name="(\$ACTION_ID_[^"]+)"/g)].length;
   // The one player's "mark as left" form is the one with a day they left.
-  const gone = await post('owner', page, 'leftOn', {
-    league: 'harbor-city',
-    team,
-    entry,
-    version: version ?? '1',
-    // Twelve days before the world's today: a day that has passed, whatever day this runs.
-    leftOn: leagueDay(worldNow, -12),
-  });
+  const gone = await post(
+    'owner',
+    page,
+    'leftOn',
+    {
+      league: 'harbor-city',
+      team,
+      entry,
+      version: version ?? '1',
+      // Twelve days before the world's today: a day that has passed, whatever day this runs.
+      leftOn: leagueDay(worldNow, -12),
+    },
+    editPage,
+  );
   // The answer lands on the marked player's own line (step 2.161); since step 2.155 part 6
   // it is the server's one-time notice, so the address is the team's page and nothing more.
   if (gone === undefined || entry === undefined || gone.status !== 303 || to(gone) !== page) {
@@ -3078,12 +3132,19 @@ async function checkTeams(origin) {
   if (lions === undefined) {
     problems.push('the north valley list does not link its teams');
   } else {
-    const hijack = await post('owner', page, 0, {
-      league: 'harbor-city',
-      team: lions,
-      version: '1',
-      name: 'Hijacked',
-    });
+    // The details' form, the first of the details part (step 2.184).
+    const hijack = await post(
+      'owner',
+      page,
+      0,
+      {
+        league: 'harbor-city',
+        team: lions,
+        version: '1',
+        name: 'Hijacked',
+      },
+      `${page}?part=details`,
+    );
     // Step 2.155: refused in the answer to the post itself, the form drawn again.
     const hijackSaid = hijack === undefined ? '' : await hijack.text();
     if (

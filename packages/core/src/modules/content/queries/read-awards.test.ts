@@ -22,7 +22,7 @@ const grantOf = (accountId: string, role: Grant['role']): Grant => ({
 });
 
 const types: AwardTypeRecord[] = [
-  { id: 'type-1', name: 'Akhlaq', sourceKey: 'akhlaq', sortOrder: 0, version: 1 },
+  { id: 'type-1', name: 'Akhlaq', sourceKey: 'akhlaq', sortOrder: 0, cadence: 'round', version: 1 },
 ];
 const notes: KeptAwardNote[] = [
   {
@@ -31,6 +31,7 @@ const notes: KeptAwardNote[] = [
     roundNumber: 2,
     typeName: 'Akhlaq',
     note: 'Yusuf A',
+    seasonInBin: false,
   },
 ];
 const content: ContentStore = {
@@ -40,6 +41,18 @@ const content: ContentStore = {
   insertAwardType: async () => false,
   renameAwardType: async () => undefined,
   insertAward: async () => false,
+  addAwardType: async () => '',
+  awardTypeInUse: async () => false,
+  removeAwardType: async () => false,
+  listGivenAwards: async () => [],
+  awardChoices: async () => ({ rounds: [], teams: [], people: [] }),
+  seasonAwardRows: async () => [],
+  leagueAudience: async () => undefined,
+  leagueSettingRows: async () => [],
+  findAward: async () => undefined,
+  giveAward: async () => '',
+  changeAward: async () => undefined,
+  removeAward: async () => false,
   seasonThere: async () => false,
   seasonHoldsAll: async () => false,
   clearAwardNote: async () => false,

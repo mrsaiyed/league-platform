@@ -26,6 +26,7 @@
 import { randomUUID } from 'node:crypto';
 import type { PGlite } from '@electric-sql/pglite';
 import {
+  firstStartingDesign,
   leagueTypePreset,
   maxCommandsPerBatch,
   seasonRulesPreset,
@@ -38,6 +39,8 @@ import {
 import {
   applyFixtureImport,
   applyLeagueType,
+  placeLeagueTypePages,
+  publishSitePages,
   applyTrackerCommands,
   cancelGame,
   createDivision,
@@ -500,7 +503,9 @@ async function setUpLeague(
   );
   const seasonId = created.firstSeasonId;
   if (seasonId === null) throw new Error('The simulation failed at the season: there is none.');
-  const design = 'clean-court';
+  // A league with a kind opens in the first starting design, as one our tools make does, so
+  // its kind's own design takes its place in the draft (step 2.311); any other, neutral.
+  const design = plan.leagueType === null ? 'clean-court' : firstStartingDesign;
   must(
     'the site design',
     await publishSiteDesign(
@@ -536,6 +541,35 @@ async function setUpLeague(
     must(
       'the kind of league',
       await applyLeagueType(owner, { type: plan.leagueType, version }, setUp),
+    );
+    // The kind's starting pages in the site's draft (step 2.311), as the set-up's choice
+    // writes them: the association's schedule and standings first, and its own design
+    // (part b). Not published.
+    const pages = await placeLeagueTypePages(owner, plan.leagueType, setUp);
+    if (pages.outcome !== 'written' || pages.design.outcome !== 'written') {
+      throw new Error(`The simulation failed at the starting pages: ${JSON.stringify(pages)}.`);
+    }
+    // And published (step 2.319, as the transfer's starting pages are, T-956): nobody presses
+    // Publish in a made-up league, so a visitor opens its Home in the kind's look and pages.
+    // Through the owner's own publish command, the same one Edit site calls. A real owner's
+    // new league is not made here and keeps the draft until they publish.
+    const release = (
+      await pglite.query<{ number: number }>(
+        'select max(number)::int as number from site_releases where league_id = $1',
+        [owner.leagueId],
+      )
+    ).rows[0]?.number;
+    const site = (
+      await pglite.query<{ version: number }>('select version from sites where league_id = $1', [
+        owner.leagueId,
+      ])
+    ).rows[0];
+    if (release === undefined || release === null || site === undefined) {
+      throw new Error('The simulation failed at publishing the starting pages: no site.');
+    }
+    must(
+      'the starting pages published',
+      await publishSitePages(owner, { sinceRelease: release, draftVersion: site.version }, setUp),
     );
   }
   if (plan.program?.default === true) {

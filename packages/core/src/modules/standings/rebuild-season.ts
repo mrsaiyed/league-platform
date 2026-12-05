@@ -136,7 +136,9 @@ export async function calculateSeason(
     (counted: readonly SeasonAdjustment[]): StandingsResult =>
       calculateStandings({
         teams: teams.map((t) => ({ teamId: t.teamId, divisionId: t.divisionId })),
-        games: games.map(standingsGame),
+        // The regular season only (step 2.302, S-298): a playoff game counts for player
+        // totals, never for the table.
+        games: games.filter((g) => g.playoff !== true).map(standingsGame),
         rules: withCoinFlipLast(rules ?? results.rules, flips),
         adjustments: counted.map((a) => ({
           adjustmentId: a.id,

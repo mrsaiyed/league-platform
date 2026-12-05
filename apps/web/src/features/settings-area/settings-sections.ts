@@ -1,11 +1,13 @@
 // League settings in six sections (step 2.267, design `docs/design/league-types-and-presets.md`
-// §4, S-234): every setting on League settings and Season settings is placed in exactly one
-// section here, and both pages draw from this one map. Pure: no words (the screen takes
+// §4, S-234), and a seventh, Features (step 2.174, P4 §6, S-331): every setting on League
+// settings and Season settings is placed in exactly one section here, and both pages draw from
+// this one map. Features holds every feature switch core declares (featureSwitches) and
+// nothing else, so a part built later adds its switch there. Pure: no words (the screen takes
 // them from the message files, `adminSettings.section.<id>` and `.hint`, T-187).
 
-import { childrenInFullConfirmed, publicNames } from '@srleagues/core';
+import { childrenInFullConfirmed, featureSwitches, publicNames } from '@srleagues/core';
 
-/** The six sections, in the order they are listed and drawn. */
+/** The seven sections, in the order they are listed and drawn. */
 export const settingsSections = [
   'league',
   'season',
@@ -13,6 +15,7 @@ export const settingsSections = [
   'scoring',
   'standings',
   'privacy',
+  'features',
 ] as const;
 export type SettingsSection = (typeof settingsSections)[number];
 
@@ -121,21 +124,59 @@ export const settingPlaces: Readonly<Record<string, SettingPlace>> = {
     line: true,
     values: { everyone: 'everyone', staff: 'teamStaff' },
   },
-  'site.playerPages': {
-    section: 'privacy',
-    row: 'player-pages',
-    values: { on: 'on', off: 'off', byAudience: { adults: 'on', others: 'off' } },
-  },
   'site.doNotIndex': { section: 'privacy', row: 'do-not-index', line: true },
-  'site.awards': { section: 'privacy', row: 'awards-page' },
-  'site.sponsors': { section: 'privacy', row: 'sponsors-page' },
   'site.notice': { section: 'privacy', row: 'site-notice' },
   'members.startPage': {
     section: 'privacy',
     row: 'start-page',
     values: { leagueHome: 'leagueHome', myTeam: 'ownTeam' },
   },
+  // Features (step 2.174, P4 §6, S-331): the feature switches, each on or off.
+  'site.playerPages': {
+    section: 'features',
+    row: 'player-pages',
+    values: { on: 'on', off: 'off', byAudience: { adults: 'on', others: 'off' } },
+  },
+  'site.liveStats': { section: 'features', row: 'live-stats', line: true },
+  'site.awards': { section: 'features', row: 'awards-page' },
+  'site.sponsors': { section: 'features', row: 'sponsors-page' },
 };
+
+/** The keys of core's feature switches (P4 §6): the settings Features holds. */
+export const featureKeys: readonly string[] = featureSwitches.map((setting) => setting.key);
+
+/**
+ * Features' value on the list (step 2.174): how many of the league's switches are on, as
+ * `{ on, all }`. A switch whose value follows who plays counts as its row shows it.
+ */
+export function featuresOn(
+  rows: readonly { readonly key: string; readonly value: unknown }[],
+  audience: string | undefined,
+): { readonly on: number; readonly all: number } {
+  const switches = rows.filter((row) => featureKeys.includes(row.key));
+  const on = switches.filter((row) => {
+    const short = shortValueOf(row.key, row.value, audience);
+    return short === undefined ? row.value === true : short === 'on';
+  });
+  return { on: on.length, all: switches.length };
+}
+
+/**
+ * The section a declared setting's row has moved to (step 2.174), when an older address names
+ * it under another section of League settings: player pages, awards and sponsors were under
+ * Privacy and public site until Features was built. Undefined when the row is where it is asked.
+ */
+export function movedRowSection(
+  asked: SettingsSection,
+  row: string | undefined,
+): SettingsSection | undefined {
+  if (row === undefined) return undefined;
+  const place = Object.values(settingPlaces).find((p) => p.row === row);
+  if (place === undefined || place.section === asked) return undefined;
+  return sectionHome(asked) === 'settings' && sectionHome(place.section) === 'settings'
+    ? place.section
+    : undefined;
+}
 
 /**
  * A setting's section. One with no place (only a setting a test declares) is drawn under
@@ -206,8 +247,8 @@ export const seasonPartsOf = <Part extends SeasonPanel>(
 ): Part[] => parts.filter((part) => seasonPanelPlaces[part] === section);
 
 /**
- * Which page holds a section (step 2.267 part 2, T-820): League, Scoring and stats and
- * Privacy and public site on League settings (`admin/settings`), Season, Game rules and
+ * Which page holds a section (step 2.267 part 2, T-820): League, Scoring and stats,
+ * Privacy and public site and Features (step 2.174) on League settings (`admin/settings`), Season, Game rules and
  * Standings on Season settings (`admin/season`), each at `?section=<id>`. The season's own
  * part of Scoring and stats is on Season settings at `?section=scoring`, linked from League's.
  */

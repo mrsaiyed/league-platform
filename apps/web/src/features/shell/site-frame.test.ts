@@ -92,6 +92,27 @@ describe('header, menu and footer', () => {
     expect(signedIn).not.toContain(en['account.signInOrCreate']);
   });
 
+  it('lists Awards in the menu only while the league’s awards page exists (2.313 fix 1)', () => {
+    const off = renderToStaticMarkup(
+      createElement(SiteHeader, { league, name: 'x', account: null, signInHref }),
+    );
+    expect(off).not.toContain('href="/north-valley/awards"');
+    const on = renderToStaticMarkup(
+      createElement(SiteHeader, {
+        league,
+        name: 'x',
+        account: null,
+        signInHref,
+        awardsShown: true,
+      }),
+    );
+    expect(on).toContain(`href="/north-valley/awards">${en['nav.awards']}</a>`);
+    // After Teams, as the old site's menu had it after the season's pages.
+    expect(on.indexOf('href="/north-valley/teams"')).toBeLessThan(
+      on.indexOf('href="/north-valley/awards"'),
+    );
+  });
+
   it('holds the season picker, between the name and sign in, when the page has one', () => {
     const html = renderToStaticMarkup(
       createElement(SiteHeader, {
@@ -500,6 +521,10 @@ describe('header, menu and footer', () => {
       // And one fewer while a game is being played (its board already heads the page):
       // the next game that will be played is always there.
       ".home-next[data-live='true'] .ui-card-grid > li:has(> .ui-game-card[data-status='scheduled']) ~ li:has(> .ui-game-card[data-status='scheduled'])",
+      // A sponsor with a logo stacks the picture over its name (a browser without `:has()` puts them side by side).
+      '.sponsor-card .sponsor-name:has(.sponsor-logo)',
+      // The championship card spans the award grid's row (a browser without `:has()` keeps it one card wide).
+      '.award-cards > .award-card:has(.champion-card)',
     ]);
     // No coming game is ever put away by its place in the list.
     expect(css).not.toMatch(/\.home-next[^{]*nth-child/);

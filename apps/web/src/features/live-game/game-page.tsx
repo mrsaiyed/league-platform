@@ -135,6 +135,8 @@ export async function GamePage({
                 home: String(page.game.forfeitOldScore.home),
                 away: String(page.game.forfeitOldScore.away),
               }),
+        ruledForfeitCounted:
+          page.game.ruledForfeitCounted === true ? t('game.ruledForfeitCounted') : null,
         snapshot: snapshot,
         reopenMinutes,
         snapshotAddress: leagueApiUrl(addressee, ['games', snapshot.gameId, 'snapshot']),
@@ -147,6 +149,7 @@ export async function GamePage({
         },
         // A sport with no tracker shows no plays (step 2.291), whatever it was given before.
         plays: parts.plays && page.game.finalScoreOnly !== true ? buildPlays(page, words) : [],
+        ...(page.playsFromOldSite === true ? { playsFromOldSite: true as const } : {}),
         // Back to the schedule the game is on: an earlier season's, when it is one of those.
         // Each side's name leads to its team's page (step 2.164), drawn here on the server:
         // the board itself is drawn on the device, and the page has no room to grow there.
@@ -169,6 +172,7 @@ export async function GamePage({
           'schedule',
           listed === undefined || listed.season.isCurrent ? {} : { season: listed.season.slug },
         ),
+        ...(listed?.playoff === true ? { stageText: t('game.stage.playoff') } : {}),
         ...(listed === undefined || listed.number === null
           ? {}
           : { numberText: t('schedule.gameNumber', { number: listed.number }) }),

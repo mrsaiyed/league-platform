@@ -65,6 +65,7 @@ import {
   startNext,
   waitFor,
   whatWentWrong,
+  openRosterLine,
 } from './web-browser-kit.mjs';
 
 process.setMaxListeners(32);
@@ -308,19 +309,15 @@ async function setUp(browser, origin) {
     ]);
     const teamPage = page.url().split('?')[0];
     for (const name of bears) {
-      const line = page
-        .locator('main ol > li', { hasText: name })
-        .filter({ has: page.getByRole('button', { name: 'Mark as left' }) });
+      // Each line's "Mark as left" is in its own form, opened by "Edit" (step 2.184).
+      const line = await openRosterLine(page, name);
       await line.locator('input[name=leftOn]').fill(yesterday);
       // The answer is a one-time notice on the same page (step 2.155 part 6): with scripts
       // on, the page is redrawn in place and fires no load, so wait for what it says.
       await line.getByRole('button', { name: 'Mark as left' }).click();
       await answered(page, `${name} was marked as having left`, 30_000);
     }
-    const stillOn = await page
-      .locator('main ol > li')
-      .filter({ has: page.getByRole('button', { name: 'Mark as left' }) })
-      .count();
+    const stillOn = await page.locator('main .admin-roster > li').count();
     note('the owner marked every visiting player as left: no roster', stillOn === 0, `${stillOn}`);
     await page.goto(`${origin}/${league}/admin/season?season=fall-2026&edit=rosters`);
     await page.locator('input[name=uniqueJerseys]').check();
@@ -347,9 +344,7 @@ async function ownersRoster(browser, origin, teamPage) {
   page.setDefaultTimeout(30_000);
   try {
     await page.goto(teamPage);
-    const open = page
-      .locator('main ol > li')
-      .filter({ has: page.getByRole('button', { name: 'Mark as left' }) });
+    const open = page.locator('main .admin-roster > li');
     return {
       lines: await open.count(),
       review: await open.filter({ has: page.locator('[data-flag="review"]') }).count(),

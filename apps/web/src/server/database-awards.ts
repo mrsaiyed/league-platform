@@ -4,12 +4,19 @@
 // same transaction as the awards, so a name is never shown by another moment's rules.
 // The switch is read the most protective way (record 065, as readNamePolicy does): a stored
 // `site.awards` row that cannot be read is OFF, never the default (fix 1, M5).
-import { lookupSetting, publicSeasonAwards, readNamePolicy, siteAwards } from '@srleagues/core';
+import {
+  lookupSetting,
+  publicSeasonAwards,
+  publicSeasonHonours,
+  publicViewer,
+  readNamePolicy,
+  siteAwards,
+} from '@srleagues/core';
 import type { CommandDeps } from '@srleagues/core';
 import type * as DatabaseModule from '@srleagues/database';
 import type { DatabaseHandle, LeagueScope } from '@srleagues/database';
 import type { ContentTx } from '@srleagues/core';
-import type { AwardsPorts } from './awards.ts';
+import type { AwardsPorts, SeasonHonourWinner } from './awards.ts';
 import { coreEventHandlers } from './database-event-handlers.ts';
 import { isDatabaseId } from './database-id.ts';
 
@@ -19,6 +26,7 @@ export type AwardsQueries = Pick<
   | 'withTransaction'
   | 'commandTransaction'
   | 'listSeasonAwards'
+  | 'listPublicRoster'
   | 'listSettingValues'
   | 'findLeagueAudience'
   | 'contentStore'
@@ -79,6 +87,50 @@ export function databaseAwards(
               const audience = (await database.findLeagueAudience(scope)) ?? 'youth';
               const policy = await readNamePolicy({ settingRows });
               return publicSeasonAwards(rows, { leagueId, audience, policy });
+            },
+            { snapshot: 'page' },
+          )
+        : [],
+    seasonHonoursOf: async (leagueId, seasonId) =>
+      isDatabaseId(seasonId)
+        ? database.withTransaction(
+            db,
+            { leagueId },
+            async (scope) => {
+              const settingRows = (
+                key: string,
+                places: Parameters<typeof database.listSettingValues>[2],
+              ) => database.listSettingValues(scope, key, places);
+              if (!(await switchOn(database, scope))) return undefined;
+              const rows = await database.listSeasonAwards(scope, seasonId.toLowerCase());
+              if (rows.length === 0) return [];
+              // An unknown audience is read as youth: the careful reading (R-15).
+              const audience = (await database.findLeagueAudience(scope)) ?? 'youth';
+              const policy = await readNamePolicy({ settingRows });
+              const display = { viewer: publicViewer(leagueId), policy };
+              // A team winner's roster as its public page reads it (S-259, T-81): its own
+              // roster setting and the league's name rules, in this one transaction.
+              return Promise.all(
+                publicSeasonHonours(rows, { leagueId, audience, policy }).map(async (award) => ({
+                  typeName: award.typeName,
+                  winners: await Promise.all(
+                    award.winners.map(
+                      async (winner): Promise<SeasonHonourWinner> =>
+                        winner.kind === 'team'
+                          ? {
+                              kind: 'team',
+                              text: winner.text,
+                              roster: await database.listPublicRoster(
+                                scope,
+                                winner.teamId,
+                                display,
+                              ),
+                            }
+                          : winner,
+                    ),
+                  ),
+                })),
+              );
             },
             { snapshot: 'page' },
           )

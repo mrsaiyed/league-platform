@@ -3,7 +3,7 @@
 // Bound to one league by the caller, so nothing here takes a league from the request (T-28).
 // The seasons themselves come from the standings port (public-stats.ts), so both kinds of
 // page offer the same seasons.
-import type { PublicGame, PublicSchedule } from '@srleagues/core';
+import type { PublicBracket, PublicGame, PublicSchedule } from '@srleagues/core';
 
 /** The league's own clock: the day it is there, and the zone its game times are written in. */
 export type LeagueClock = {
@@ -27,6 +27,8 @@ export type LeagueClock = {
  */
 export type PublicGameFacts = Pick<PublicGame, 'number' | 'localDate' | 'venue' | 'courtName'> & {
   readonly season: { readonly slug: string; readonly isCurrent: boolean };
+  /** The game is in its season's playoff stage: its page says "Playoffs" (step 2.303). */
+  readonly playoff: boolean;
 };
 
 export type PublicSchedulePorts = {
@@ -46,6 +48,11 @@ export type PublicSchedulePorts = {
     seasonId: string,
     gameId: string,
   ) => Promise<PublicGameFacts | undefined>;
+  /**
+   * The season's playoff bracket, filled as the admin's is (step 2.304 part b); undefined
+   * when the season is not one the public may see or has no bracket laid out.
+   */
+  readonly bracketOf: (leagueId: string, seasonId: string) => Promise<PublicBracket | undefined>;
   /** The season's published games by round; undefined when the season is not one the public may see. */
   readonly scheduleOf: (
     leagueId: string,

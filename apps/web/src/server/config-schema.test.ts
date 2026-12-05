@@ -37,6 +37,7 @@ const valid: Record<ConfigName, string> = {
   LOCAL_SIMULATED_LEAGUE: 'off',
   LOCAL_SIMULATED_ASSOCIATION: 'off',
   LOCAL_SOURCE_EXPORT: '',
+  LOCAL_FORFEIT_NUMBERS: '',
   LOCAL_DESIGN: 'crest-light',
   LOCAL_NOW: '2026-11-15T20:01:00Z',
   LOCAL_NO_CURRENT_SEASON: 'harbor-city',
@@ -77,6 +78,7 @@ const hosted = {
   LOCAL_SIMULATED_LEAGUE: undefined,
   LOCAL_SIMULATED_ASSOCIATION: undefined,
   LOCAL_SOURCE_EXPORT: undefined,
+  LOCAL_FORFEIT_NUMBERS: undefined,
   LOCAL_DESIGN: undefined,
   LOCAL_NOW: undefined,
   LOCAL_NO_CURRENT_SEASON: undefined,
@@ -534,6 +536,35 @@ describe('loadConfig', () => {
       expect(
         failure({ ...production, APP_ENV: appEnv, LOCAL_SIMULATED_LEAGUE: 'on' }).invalid,
       ).toEqual(['LOCAL_SIMULATED_LEAGUE: invalid, may be set only when APP_ENV is local or test']);
+    }
+  });
+
+  it('takes LOCAL_FORFEIT_NUMBERS with an export, in local work and tests only (step 2.287)', () => {
+    const withExport = {
+      ...localOnly,
+      LOCAL_DATA: 'made-up-database',
+      LOCAL_SOURCE_EXPORT: 'export.json',
+    };
+    expect(loadConfig(withExport).LOCAL_FORFEIT_NUMBERS).toBeUndefined();
+    for (const value of ['as-old-site', 'not-counted']) {
+      expect(
+        loadConfig({ ...withExport, LOCAL_FORFEIT_NUMBERS: value }).LOCAL_FORFEIT_NUMBERS,
+      ).toBe(value);
+    }
+    expect(failure({ ...withExport, LOCAL_FORFEIT_NUMBERS: 'counted' }).invalid).toHaveLength(1);
+    expect(
+      failure({
+        ...localOnly,
+        LOCAL_DATA: 'made-up-database',
+        LOCAL_FORFEIT_NUMBERS: 'not-counted',
+      }).invalid,
+    ).toEqual([
+      'LOCAL_FORFEIT_NUMBERS: invalid, it chooses how the export brought in at start counts its ruled forfeits, so it may be set only with LOCAL_SOURCE_EXPORT',
+    ]);
+    for (const appEnv of ['staging', 'production']) {
+      expect(
+        failure({ ...production, APP_ENV: appEnv, LOCAL_FORFEIT_NUMBERS: 'not-counted' }).invalid,
+      ).toContain('LOCAL_FORFEIT_NUMBERS: invalid, may be set only when APP_ENV is local or test');
     }
   });
 

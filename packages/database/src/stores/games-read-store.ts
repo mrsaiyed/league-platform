@@ -8,6 +8,7 @@ import {
   findSeason,
   findGameCorrectedDate,
   findGameState,
+  findOldSitePlays,
   findSavedGameState,
   findGameSideAsTeam,
   findGameTransferNotes,
@@ -46,6 +47,7 @@ export function gamesReadStore(scope: LeagueScope): GameSnapshotStore {
         ...(asTeam === undefined ? {} : { sideAsTeam: asTeam }),
         ...(notes.dayNotRecorded ? { dayNotRecorded: true as const } : {}),
         ...(notes.forfeitOldScore === null ? {} : { forfeitOldScore: notes.forfeitOldScore }),
+        ...(notes.ruledForfeitCounted ? { ruledForfeitCounted: true as const } : {}),
       };
     },
     // What the season keeps, as the statistics page reads it (standings-read-store.ts):
@@ -64,6 +66,7 @@ export function gamesReadStore(scope: LeagueScope): GameSnapshotStore {
     },
     teams: (teamIds) => listGameTeams(scope, teamIds),
     state: (gameId) => findGameState(scope, gameId),
+    oldSitePlays: (gameId) => findOldSitePlays(scope, gameId),
     savedState: (gameId) => findSavedGameState(scope, gameId),
     lines: (gameId) => listGamePlayerLines(scope, gameId),
     people: (personIds) => listPeopleForDisplay(scope, personIds),

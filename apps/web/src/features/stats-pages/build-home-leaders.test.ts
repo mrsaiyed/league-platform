@@ -9,6 +9,7 @@ import {
   fitHomeLeaders,
   homeLeaderLimit,
   homeLeadersOf,
+  homeLeadingStat,
   loadHomeLeaders,
 } from './build-home-leaders.ts';
 import { loadStatsPage } from './build-stats.ts';
@@ -113,14 +114,15 @@ describe('the home page’s leaders', () => {
     });
     expect(leaders.length).toBeGreaterThan(0);
     for (const leader of leaders) expect(leader.label).toMatch(/^\d\d \/ Points$/);
-    // Once the admin switches fouls and turnovers leaders on, fouls may lead (step 2.169).
+    // Once the admin switches fouls and turnovers leaders on, the statistics page leads with
+    // them too (step 2.169); the home page still leads with points (fix round 1 of 2.313).
     const asked = await loadHomeLeaders(
       fouled,
       { ...(await stats.settingsOf(adult)), leadersForFoulsAndTurnovers: true },
       { leagueId: adult, seasonId: season.id },
     );
     expect(asked.length).toBeGreaterThan(0);
-    for (const leader of asked) expect(leader.label).toMatch(/^\d\d \/ Fouls$/);
+    for (const leader of asked) expect(leader.label).toMatch(/^\d\d \/ Points$/);
     // A sport with nothing but those two has no leader card at all.
     const only: StandingsReadStore = {
       ...store,
@@ -277,5 +279,21 @@ describe('the home page’s leaders', () => {
         seasonId: '01900000-0000-7000-8000-00000000ffff',
       }),
     ).toEqual([]);
+  });
+});
+
+describe('the statistic the home page leads with (fix round 1 of 2.313)', () => {
+  const plain = { leadersForFoulsAndTurnovers: false };
+  it('is points even when the league’s columns start with minutes', () => {
+    expect(homeLeadingStat(['minutes', 'points', 'rebounds'], plain)).toBe('points');
+    expect(homeLeadingStat(['rebounds', 'assists', 'points'], plain)).toBe('points');
+  });
+  it('is never minutes: without points, the first other statistic that leads a card', () => {
+    expect(homeLeadingStat(['minutes', 'fouls', 'rebounds'], plain)).toBe('rebounds');
+    expect(homeLeadingStat(['minutes'], plain)).toBeUndefined();
+    expect(homeLeadingStat(['minutes', 'fouls'], plain)).toBeUndefined();
+    expect(homeLeadingStat(['minutes', 'fouls'], { leadersForFoulsAndTurnovers: true })).toBe(
+      'fouls',
+    );
   });
 });

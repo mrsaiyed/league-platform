@@ -36,6 +36,57 @@ function matchLabel(m: PeopleImportView['duplicates'][number]['matches'][number]
   return t('admin.import.people.duplicateUse', { name: m.name });
 }
 
+/**
+ * Step 2.321: the divisions a file names that the season has not got, where each team goes
+ * (those already in theirs are counted, not listed), and the teams not moved (S-326).
+ */
+function DivisionsPreview({ view }: { readonly view: PeopleImportView }) {
+  const plan = view.divisions;
+  const changes = plan.placements.filter((p) => p.change !== 'stays');
+  const stays = plan.placements.length - changes.length;
+  if (plan.placements.length === 0 && plan.refused.length === 0) return null;
+  return (
+    <section aria-labelledby="people-import-divisions" data-people-divisions="">
+      <h3 id="people-import-divisions">{t('admin.import.people.divisionsTitle')}</h3>
+      {plan.divisionsToCreate.length > 0 ? (
+        <p data-divisions-to-create="" dir="auto">
+          {t('admin.import.people.divisionsToCreate', {
+            divisions: nameList.format(plan.divisionsToCreate),
+          })}
+        </p>
+      ) : null}
+      {changes.length > 0 ? (
+        <ul>
+          {changes.map((p) => (
+            <li key={p.rowNumber} data-division-change={p.change} dir="auto">
+              {t(`admin.import.people.division.${p.change}`, {
+                team: p.teamName,
+                division: p.divisionName,
+                from: p.from ?? '',
+              })}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {stays > 0 ? <p>{t.plural('admin.import.people.divisionStays', stays)}</p> : null}
+      {plan.refused.length > 0 ? (
+        <ul data-division-refused={plan.refused.length}>
+          {plan.refused.map((r) => (
+            <li key={r.rowNumber} dir="auto">
+              {t('admin.import.people.divisionRefused', {
+                row: r.rowNumber,
+                team: r.teamName,
+                division: r.divisionName,
+                from: r.from,
+              })}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </section>
+  );
+}
+
 export function PeopleImportReport({
   league,
   view,
@@ -106,6 +157,7 @@ export function PeopleImportReport({
               })}
             </p>
           ) : null}
+          <DivisionsPreview view={view} />
           <form action={applyPeopleAction} className="staff-form">
             <Fields league={league} view={view} />
             {view.duplicates.length > 0 ? (
@@ -237,6 +289,14 @@ export function PeopleImportReport({
               entries: view.created.entries,
             })}
           </p>
+          {view.created.divisions > 0 || view.created.moved > 0 ? (
+            <p data-divisions-created="">
+              {t('admin.import.people.createdDivisions', {
+                divisions: view.created.divisions,
+                moved: view.created.moved,
+              })}
+            </p>
+          ) : null}
           {view.refused.length > 0 ? (
             <section
               aria-labelledby="people-import-refused"
@@ -245,15 +305,17 @@ export function PeopleImportReport({
               <h3 id="people-import-refused">{t('admin.import.people.refusedTitle')}</h3>
               <ul>
                 {view.refused.map((r) => (
-                  <li key={r.rowNumber}>
-                    {t('admin.import.people.refusedRow', {
-                      row: r.rowNumber,
-                      reason: t(
-                        r.code === 'roster-full' || r.code === 'roster-locked'
-                          ? `admin.import.people.refused.${r.code}`
-                          : 'admin.import.people.refused.team-left',
-                      ),
-                    })}
+                  <li key={`${r.code}-${r.rowNumber}`}>
+                    {r.code === 'team-has-games'
+                      ? t('admin.import.people.refusedDivisionRow', { row: r.rowNumber })
+                      : t('admin.import.people.refusedRow', {
+                          row: r.rowNumber,
+                          reason: t(
+                            r.code === 'roster-full' || r.code === 'roster-locked'
+                              ? `admin.import.people.refused.${r.code}`
+                              : 'admin.import.people.refused.team-left',
+                          ),
+                        })}
                   </li>
                 ))}
               </ul>

@@ -16,13 +16,20 @@ export const enActivity = {
   'activity.access.resend_invitation': 'Re-sent an invitation as {role}',
   'activity.access.revoke_grant': "Removed someone's access as {role}",
   'activity.access.withdraw_ownership_offer': 'Withdrew the offer to hand the league over',
+  'activity.content.add_award_type': 'Added an award',
   'activity.content.add_sponsor': 'Added a sponsor',
   'activity.content.bring_transferred_awards': 'Brought a season’s awards from the old site',
   'activity.content.bring_transferred_sponsors': 'Brought a season’s sponsors from the old site',
+  'activity.content.change_award': 'Changed an award given',
   'activity.content.clear_award_note': 'Removed a name kept on an award',
+  'activity.content.give_award': 'Gave an award',
   'activity.content.move_sponsor': 'Moved a sponsor in the order',
+  'activity.content.remove_award': 'Removed an award given',
+  'activity.content.remove_award_type': 'Removed an award',
   'activity.content.remove_sponsor': 'Removed a sponsor',
+  'activity.content.remove_sponsor_logo': 'Removed a sponsor’s logo',
   'activity.content.rename_award_type': 'Renamed an award',
+  'activity.content.set_sponsor_logo': 'Set a sponsor’s logo',
   'activity.content.update_sponsor': 'Changed a sponsor',
   'activity.exports.download': 'Downloaded an export',
   'activity.exports.request': 'Asked for an export',
@@ -35,6 +42,8 @@ export const enActivity = {
   'activity.games.give_game_format': 'Gave a game its own format',
   'activity.games.keep_forfeit_old_score':
     "Kept the old site's score of a transferred forfeit as a note",
+  'activity.games.keep_ruled_forfeit':
+    "Kept the old site's ruling on a transferred game counted as played",
   'activity.games.mark_day_not_recorded': 'Marked a transferred game "day not recorded"',
   'activity.games.mark_not_started': 'Marked a started game not started',
   'activity.games.postpone_game': 'Postponed a game',
@@ -51,8 +60,11 @@ export const enActivity = {
   'activity.imports.apply_fixture_import':
     'Added the games of a fixtures file to the schedule draft',
   'activity.imports.apply_people_import': 'Added the people and teams of an import',
+  'activity.imports.bring_old_site_plays': 'Brought a game’s play-by-play from the old site',
   'activity.imports.discard_fixture_import': 'Gave up on a fixtures file that was not read',
   'activity.imports.discard_people_import': 'Gave up on a people file that was not read',
+  'activity.imports.keep_source_transfer_record':
+    'Kept a record of what did not come across from the old site',
   'activity.imports.record_imported_scores': 'Recorded final scores from a fixtures import',
   'activity.imports.start_fixture_import': 'Uploaded a fixtures file to import',
   'activity.imports.start_people_import': 'Uploaded a people and teams file to import',
@@ -72,6 +84,7 @@ export const enActivity = {
   'activity.leagues.make_setup_divisions': 'Made the {word:divisions} in the set-up',
   'activity.leagues.publish_site_design':
     "Published a design for the league's site (version {number})",
+  'activity.leagues.publish_site_pages': "Published the site's pages (version {number})",
   'activity.leagues.remove_division': 'Moved a {word:division} to the bin',
   'activity.leagues.remove_logo': "Removed the league's logo",
   'activity.leagues.rename_short_name': "Changed the league's address to {slug}",
@@ -80,7 +93,11 @@ export const enActivity = {
   'activity.leagues.restore_division': 'Restored a {word:division} from the bin',
   'activity.leagues.restore_game': 'Restored a game from the bin',
   'activity.leagues.restore_person': 'Restored a person from the bin',
+  'activity.leagues.restore_site_release_to_draft':
+    'Put version {number} of the site back in its draft',
   'activity.leagues.restore_team': 'Restored a team from the bin',
+  'activity.leagues.save_site_design_draft': "Saved a draft of the site's design",
+  'activity.leagues.save_site_pages': "Saved a draft of the site's pages",
   'activity.leagues.set_audience': 'Changed who plays in the league',
   'activity.leagues.set_current_season': 'Changed the current season',
   'activity.leagues.set_logo': "Changed the league's logo",
@@ -122,6 +139,7 @@ export const enActivity = {
   'activity.scheduling.rename_draft_round': 'Renamed a {word:round} in the schedule draft',
   'activity.scheduling.restore_court': 'Restored a court from the bin',
   'activity.scheduling.restore_venue': 'Restored a venue from the bin',
+  'activity.scheduling.set_bracket': 'Laid out the playoff bracket',
   'activity.scheduling.set_draft_recording': 'Changed how a game is recorded in the schedule draft',
   'activity.scheduling.start_schedule_generation': 'Started generating the schedule into the draft',
   'activity.scheduling.swap_draft_games': 'Swapped two games in the schedule draft',
@@ -129,6 +147,10 @@ export const enActivity = {
   'activity.scheduling.update_venue': 'Changed a venue',
   'activity.standings.add_adjustment': 'Added a standings adjustment',
   'activity.standings.award_game': 'Awarded a game not played',
+  // A transfer's command, logged as two adjustments added; its own words for completeness.
+  'activity.standings.keep_ruled_forfeit_adjustments':
+    "Set a transferred game's ruled forfeit by two standings adjustments",
+  'activity.standings.mark_playoff_round': 'Marked a {word:round} "Playoffs" or took the mark off',
   'activity.standings.overturn_result': 'Overturned a result',
   'activity.standings.rebuild_season': "Worked out a season's standings and totals again",
   'activity.standings.record_coin_flip': 'Recorded a coin flip for teams level in the standings',
@@ -208,6 +230,8 @@ export const enActivity = {
   'activityNamed.scheduling.update_venue': 'Changed the venue {name}',
   'activityNamed.standings.add_adjustment': 'Added a standings adjustment for the team {name}',
   'activityNamed.standings.award_game': 'Awarded a game not played to the team {name}',
+  'activityNamed.standings.mark_playoff_round':
+    'Marked a {word:round} of the season {name} "Playoffs" or took the mark off',
   'activityNamed.standings.overturn_result': 'Overturned a result in favour of the team {name}',
   'activityNamed.standings.rebuild_season':
     'Worked out the standings and totals of the season {name} again',

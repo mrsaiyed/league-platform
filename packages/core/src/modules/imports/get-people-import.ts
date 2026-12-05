@@ -18,6 +18,8 @@ import {
   type KnownPerson,
   type PeopleImportTx,
 } from './people-import-documents.ts';
+import { planDivisions, type DivisionPlan } from './division-plan.ts';
+import { parseFixtureReport } from './import-documents.ts';
 import type { ImportStatus } from './ports.ts';
 import type { RowProblem } from './read-fixtures.ts';
 import type { PersonRow } from './read-people.ts';
@@ -44,6 +46,11 @@ export type PeopleImportView = {
   readonly peopleCount: number;
   readonly teamsToCreate: readonly string[];
   readonly rosterCount: number;
+  /**
+   * Step 2.321, while the preview waits: the divisions the file names that the season has
+   * not got, where each team goes ('stays' ones too), and the teams not moved (S-326).
+   */
+  readonly divisions: DivisionPlan;
   readonly rows: readonly PersonRow[];
   readonly duplicates: readonly {
     readonly rowNumber: number;
@@ -74,7 +81,14 @@ export type PeopleImportView = {
   readonly omittedProblems: number;
   readonly problemsNote: string | null;
   /** Once applied: what it created. */
-  readonly created: { readonly people: number; readonly teams: number; readonly entries: number };
+  readonly created: {
+    readonly people: number;
+    readonly teams: number;
+    readonly entries: number;
+    /** Step 2.321: divisions created, and teams of the season put in or moved to one. */
+    readonly divisions: number;
+    readonly moved: number;
+  };
   /** Once applied: the rows whose place on a roster a roster rule refused. */
   readonly refused: readonly { readonly rowNumber: number; readonly code: string }[];
   /** A preview erased unused: older than its lifetime, or a person was erased. */
@@ -116,12 +130,20 @@ export const getPeopleImport = defineCommand({
       status: found.status,
       fileName: found.fileName,
       version: found.version,
-      fileProblem: report?.fileProblem ?? null,
+      // An import that failed before step 2.296 kept a fixtures-shaped report: its reason is
+      // still read from it (2.296 review L2), never shown as a failure with no reason.
+      fileProblem:
+        report?.fileProblem ??
+        (report === undefined ? parseFixtureReport(found.report)?.fileProblem : null) ??
+        null,
       rowsRead: report?.rowsRead ?? 0,
       columnsFound: report?.columnsFound ?? [],
       peopleCount: summary?.people ?? 0,
       teamsToCreate: summary?.teamsToCreate ?? [],
       rosterCount: summary?.roster ?? 0,
+      divisions: ready
+        ? await planDivisions(tx, found.seasonId, rows)
+        : { divisionsToCreate: [], placements: [], refused: [] },
       rows: rows.slice(0, previewPeopleLimit),
       duplicates: [...duplicates].map(([rowNumber, matches]) => ({
         rowNumber,
@@ -153,6 +175,8 @@ export const getPeopleImport = defineCommand({
         people: created?.personIds.length ?? 0,
         teams: created?.teamIds.length ?? 0,
         entries: created?.entryIds.length ?? 0,
+        divisions: created?.divisionIds?.length ?? 0,
+        moved: created?.movedTeams?.length ?? 0,
       },
       refused: created?.refused ?? [],
       expired: report?.expired === true,

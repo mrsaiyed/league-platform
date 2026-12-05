@@ -159,7 +159,7 @@ if (browser) {
       const template = await (await fetch(origin + href)).text();
       note(
         'the template names the columns',
-        template === 'First name,Last name,Birth date,Team,Number,Role\n',
+        template === 'First name,Last name,Birth date,Team,Number,Role,Division\n',
         template,
       );
 
@@ -256,6 +256,46 @@ if (browser) {
       await page.goto(origin + screen);
       await upload(page, 'made-up-again.csv', fileB);
       note('nothing of A is left', (await page.locator('[data-people-duplicates]').count()) === 0);
+    } finally {
+      await context.close();
+    }
+  });
+
+  // Step 2.321: a file of schools only, each with its district, at 390 wide.
+  await step('schools into districts: preview, apply and undo', async () => {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    try {
+      await context.addCookies([{ name: 'srl_session', value: ownerSession, url: origin }]);
+      const page = await context.newPage();
+      await page.goto(origin + screen);
+      const schools = [
+        'Team,District',
+        'Made-up School 1,Made-up District North',
+        'Made-up School 2,Made-up District South',
+        'Made-up School 3,Made-up District North',
+      ].join('\n');
+      await upload(page, 'made-up-schools.csv', schools);
+      const create = await page.locator('[data-divisions-to-create]').innerText();
+      note(
+        'the preview names the districts to create',
+        /to create: Made-up District North( &| and|,) Made-up District South$/.test(create.trim()),
+        create,
+      );
+      const into = await page.locator('[data-division-change="new-team"]').allInnerTexts();
+      note(
+        'the preview says which district each school goes into',
+        into.length === 3 && into[1] === 'Made-up School 2: created in Made-up District South',
+        into.join(' | '),
+      );
+      await checkPage(page, 'the schools preview');
+      await press(page, 'Add the people and teams', 'The people and teams were added.');
+      const made = await page.locator('[data-divisions-created]').innerText();
+      note('the apply says 2 districts made', made.includes('created: 2.'), made);
+      await press(page, 'Undo this import', 'The import was undone. The people');
+      note(
+        'the schools import is undone',
+        (await page.locator('[data-people-import="undone"]').count()) === 1,
+      );
     } finally {
       await context.close();
     }

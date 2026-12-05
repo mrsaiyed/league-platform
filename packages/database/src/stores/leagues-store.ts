@@ -29,6 +29,15 @@ import {
   insertLeague,
   insertSeason,
   insertSiteRelease,
+  listSiteReleases,
+  listAccessNames,
+  findSiteRelease,
+  updateSiteDraft,
+  findPublishedPages,
+  findSitePagesDraft,
+  findSiteDesignDraft,
+  updateSitePagesDraft,
+  updateSiteDesignDraft,
   listSettingValues,
   lockLeagueRow,
   markLeagueDeleted,
@@ -148,6 +157,42 @@ export function leaguesStore(
         // A design is a checked typed document in core and plain JSON in the database.
         design: toJson(release.design) as JsonObject,
         publishedByAccountId: release.publishedByAccountId,
+        pages: release.pages === undefined ? undefined : (toJson(release.pages) as JsonObject),
       }),
+    latestSiteRelease: () => findPublishedDesign(scope),
+    latestSitePages: async () => (await findPublishedPages(scope))?.pages,
+    sitePagesDraft: () => findSitePagesDraft(scope),
+    saveSitePagesDraft: (pages, version) =>
+      updateSitePagesDraft(scope, toJson(pages) as JsonObject, version),
+    siteDesignDraft: () => findSiteDesignDraft(scope),
+    saveSiteDesignDraft: (draft, version) =>
+      updateSiteDesignDraft(
+        scope,
+        { startingDesign: draft.startingDesign, design: toJson(draft.design) as JsonObject },
+        version,
+      ),
+    siteReleases: async () => {
+      const releases = await listSiteReleases(scope);
+      if (releases.length === 0) return [];
+      // The publisher's name where the league still names them (0045): null otherwise.
+      const names = new Map(
+        (await listAccessNames(scope)).map((name) => [name.accountId, name.displayName]),
+      );
+      return releases.map((release) => ({
+        ...release,
+        publishedByName: names.get(release.publishedByAccountId) ?? null,
+      }));
+    },
+    siteRelease: (number) => findSiteRelease(scope, number),
+    saveSiteDraft: (draft, version) =>
+      updateSiteDraft(
+        scope,
+        {
+          startingDesign: draft.startingDesign,
+          design: toJson(draft.design) as JsonObject,
+          pages: toJson(draft.pages) as JsonObject,
+        },
+        version,
+      ),
   };
 }
