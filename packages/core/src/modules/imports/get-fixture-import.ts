@@ -6,7 +6,7 @@ import { defineCommand, fail, ok, type Result } from '../../command/index.ts';
 import { parseCreatedFixtures, parseFixtureReport } from './import-documents.ts';
 import { importRounds } from './import-rounds.ts';
 import { maySeeImport } from './policy.ts';
-import { applyDraft, parseDraftDocument } from '../scheduling/index.ts';
+import { applyDraft, parseDraftDocument, type ScheduleState } from '../scheduling/index.ts';
 import type { ImportStatus, ImportsTx } from './ports.ts';
 import type { DraftFixture, RowProblem } from './read-fixtures.ts';
 
@@ -44,6 +44,12 @@ export type FixtureImportView = {
    * (step 2.237, S-265). Empty when the draft cannot be read (applying then refuses).
    */
   readonly roundsToAdd: readonly string[];
+  /**
+   * While ready: the rows (of all the file's games, not only those listed) whose game is
+   * already in the schedule or its draft, on the same day between the same home and away
+   * teams and not cancelled, said before anything is added (step 2.166).
+   */
+  readonly alreadyScheduled: readonly number[];
 };
 
 export const getFixtureImport = defineCommand({
@@ -61,10 +67,11 @@ export const getFixtureImport = defineCommand({
     }
     const report = parseFixtureReport(found.report);
     const created = parseCreatedFixtures(found.created);
-    const roundsToAdd =
+    const state =
       found.status === 'ready' && report !== undefined
-        ? await newRounds(tx, found.seasonId, report.fixtures)
-        : [];
+        ? await draftState(tx, found.seasonId)
+        : undefined;
+    const fixtures = report?.fixtures ?? [];
     return ok({
       id: found.id,
       seasonId: found.seasonId,
@@ -87,22 +94,39 @@ export const getFixtureImport = defineCommand({
       warnings: report?.warnings ?? [],
       scoresRecorded: created?.scores.filter((s) => s.recorded).length ?? 0,
       scoresWaiting: created?.scores.filter((s) => !s.recorded).length ?? 0,
-      roundsToAdd,
+      roundsToAdd: state === undefined ? [] : newRounds(state, fixtures),
+      alreadyScheduled: state === undefined ? [] : alreadyScheduled(state, fixtures),
     });
   },
 });
 
-/** The rounds the file names that the season's draft (or published schedule) has not got. */
-async function newRounds(
-  tx: ImportsTx,
-  seasonId: string,
-  fixtures: readonly DraftFixture[],
-): Promise<readonly string[]> {
-  if (!fixtures.some((f) => f.round !== null)) return [];
+/** The season's draft replayed on its published schedule, or undefined if it cannot be read. */
+async function draftState(tx: ImportsTx, seasonId: string): Promise<ScheduleState | undefined> {
   const draft = await tx.scheduling.findDraft(seasonId);
   const document = draft === undefined ? { changes: [] } : parseDraftDocument(draft.changes);
-  if (document === undefined) return [];
+  if (document === undefined) return undefined;
   const published = await tx.scheduling.loadSchedule(seasonId);
-  const state = applyDraft(published, document.changes, []).state;
+  return applyDraft(published, document.changes, []).state;
+}
+
+/** The rounds the file names that the season's draft (or published schedule) has not got. */
+function newRounds(state: ScheduleState, fixtures: readonly DraftFixture[]): readonly string[] {
+  if (!fixtures.some((f) => f.round !== null)) return [];
   return importRounds(state.rounds, fixtures).added.map((r) => r.label);
+}
+
+/** The rows whose game the schedule has already: same day, same home and away teams. */
+function alreadyScheduled(
+  state: ScheduleState,
+  fixtures: readonly DraftFixture[],
+): readonly number[] {
+  const key = (date: string, home: string, away: string) => `${date} ${home} ${away}`;
+  const there = new Set(
+    state.games
+      .filter((g) => g.status !== 'cancelled')
+      .map((g) => key(g.date, g.homeTeamId, g.awayTeamId)),
+  );
+  return fixtures
+    .filter((f) => there.has(key(f.date, f.homeTeamId, f.awayTeamId)))
+    .map((f) => f.rowNumber);
 }

@@ -4,6 +4,8 @@ Moved out of `STATUS.md` on 2026-11-22 so that the status stays short (USAGE.md,
 
 ## Entries
 
+- 2026-12-05 02:44 UTC — 2.166 landed: past fixture imports stay listed with their undo while it can work; games already in the schedule are named before anything is added; an unknown team's problem lists the season's teams (S-332 decided for you, T-975).
+
 - 2026-12-05 02:06 UTC — 2.184 part 2 landed: the removal answer counts the team's roster; harmful-text opens a roster line.
 
 - 2026-12-05 02:04 UTC — 2.174 landed: League settings has a Features section (player pages, live stats, awards page, sponsors page), every switch on as before; a part switched off is not found and its data kept; live stats off offers no new game for live scoring (S-331, T-974, S-234 change).

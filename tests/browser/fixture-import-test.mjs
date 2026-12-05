@@ -220,7 +220,11 @@ if (browser) {
         );
       }
 
-      await page.getByRole('button', { name: 'Undo this import' }).click();
+      // The report's own undo; the list of past imports (step 2.166) has one too.
+      await page
+        .locator('.admin-import-report')
+        .getByRole('button', { name: 'Undo this import' })
+        .click();
       await page.getByText('The import was undone.', { exact: false }).first().waitFor();
       note('undo empties the draft again', await shows(page, 'The schedule draft is empty'));
       note(
@@ -279,6 +283,113 @@ if (browser) {
       }
     },
   );
+
+  // Step 2.166's Done test, with scripts on and off at 390 wide: a file's "Week 1" and
+  // "Week 2" become the draft's rounds; the owner leaves, comes back and undoes it from the
+  // list of past imports; the same file again is answered before anything is added.
+  for (const [scripts, label, offset] of [
+    [true, 'scripts on', 430],
+    [false, 'scripts off', 460],
+  ]) {
+    await step(`rounds, a past import's undo and a file added twice (${label})`, async () => {
+      const day = (n) => leagueDay(worldNow, offset + n);
+      const fileName = `weeks-${scripts ? 'on' : 'off'}.csv`;
+      const weeks = [
+        'Date,Time,Home,Away,Venue,Court,Round',
+        `${day(0)},18:00,Lions,Tigers,Central Gym,Court 1,Week 1`,
+        `${day(0)},19:30,Hawks,Bears,Central Gym,Court 2,Week 1`,
+        `${day(7)},18:00,Tigers,Hawks,Central Gym,Court 1,Week 2`,
+        `${day(7)},19:30,Bears,Lions,Central Gym,Court 2,Week 2`,
+      ].join('\n');
+      const context = await browser.newContext({
+        javaScriptEnabled: scripts,
+        viewport: { width: 390, height: 844 },
+      });
+      try {
+        await context.addCookies([
+          { name: 'srl_session', value: 'local-scheduler-token', url: origin },
+        ]);
+        const page = await context.newPage();
+        const upload = async () => {
+          await open(page, screen);
+          await page.getByLabel('Spreadsheet file (CSV)').setInputFiles({
+            name: fileName,
+            mimeType: 'text/csv',
+            buffer: Buffer.from(weeks),
+          });
+          await Promise.all([
+            page.waitForURL((url) => url.searchParams.has('import')),
+            page.getByRole('button', { name: 'Upload and check' }).click(),
+          ]);
+          await page.getByText('4 games can be added.').waitFor();
+        };
+        await upload();
+        note(
+          `the first upload names no game as already there (${label})`,
+          (await page.locator('[data-already-scheduled]').count()) === 0,
+        );
+        await page.getByRole('button', { name: 'Add 4 games to the schedule draft' }).click();
+        await page.getByText('The games were added to the schedule draft.').waitFor();
+        note(
+          `the draft holds two rounds and four games (${label})`,
+          await shows(page, 'The schedule draft has 6 changes that are not published yet.'),
+        );
+
+        // The owner leaves for the schedule, which shows the file's rounds, and comes back.
+        await open(page, '/north-valley/admin/schedule');
+        const schedule = await page.locator('main').innerText();
+        note(
+          `the schedule shows the rounds "Week 1" and "Week 2" (${label})`,
+          schedule.includes('Week 1') && schedule.includes('Week 2'),
+        );
+        await upload();
+        const already = page.locator('.ui-notice[data-already-scheduled]');
+        note(
+          `the same file again is answered before anything is added (${label})`,
+          (await already.count()) === 1 &&
+            (await already.innerText()).startsWith(
+              '4 of these games are already in the schedule (rows 2, 3, 4, and 5).',
+            ),
+        );
+        note(
+          `each game already there is marked in its row (${label})`,
+          (await page.locator('tbody tr[data-already-scheduled]').count()) === 4,
+        );
+        note(
+          `nothing was added by the second upload (${label})`,
+          await shows(page, 'The schedule draft has 6 changes that are not published yet.'),
+        );
+        await accessible(page, `a file added twice (${label})`);
+        await noSidewaysScroll(page, `a file added twice (${label})`);
+
+        await open(page, screen);
+        const past = page.locator('[data-past-imports] li').filter({ hasText: fileName });
+        note(`the past import is listed after leaving (${label})`, (await past.count()) === 1);
+        note(
+          `the past import says what it added (${label})`,
+          (await past.innerText()).includes('4 games'),
+        );
+        await accessible(page, `the past imports (${label})`);
+        await noSidewaysScroll(page, `the past imports (${label})`);
+        await past.getByRole('button', { name: 'Undo this import' }).click();
+        await page.getByText('The import was undone.', { exact: false }).first().waitFor();
+        note(
+          `undo from the list empties the draft (${label})`,
+          await shows(page, 'The schedule draft is empty'),
+        );
+        await open(page, screen);
+        const undone = page.locator('[data-past-imports] li').filter({ hasText: fileName });
+        note(
+          `the undone import stays listed, says so and offers no undo (${label})`,
+          (await undone.getAttribute('data-undo')) === 'undone' &&
+            (await undone.innerText()).includes('Undone') &&
+            (await undone.getByRole('button').count()) === 0,
+        );
+      } finally {
+        await context.close();
+      }
+    });
+  }
 
   await step('a file just over the import limit gets our own notice', async () => {
     // About 850 KB: over the import's limit (800 KB), under the 2 MB a server action may

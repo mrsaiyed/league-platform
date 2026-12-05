@@ -15,7 +15,7 @@ import type {
   SchedulingStore,
   VenueRecord,
 } from '@srleagues/core';
-import { maxRounds, peoplePreviewHours, recordingOf } from '@srleagues/core';
+import { maxRounds, pastImportLimit, peoplePreviewHours, recordingOf } from '@srleagues/core';
 import { newId } from './stand-in-world-ids.ts';
 import { dayIn, momentIn, timeIn } from './stand-in-world-clock.ts';
 import { replacedAt } from './stand-in-world-rows.ts';
@@ -453,6 +453,17 @@ export function worldImportsStore(s: LeagueWorld, now: () => Date): ImportsStore
       return { id, version: 1 };
     },
     find: async (importId) => s.imports.find((x) => x.id === importId),
+    // As list-past-fixture-imports.ts: applied ones, undone or not, newest applied first.
+    listPastFixtureImports: async (seasonId) =>
+      s.imports
+        .filter(
+          (x) =>
+            x.seasonId === seasonId &&
+            x.kind === 'fixtures' &&
+            (x.status === 'applied' || x.status === 'undone'),
+        )
+        .sort((a, b) => (b.appliedAt ?? '').localeCompare(a.appliedAt ?? ''))
+        .slice(0, pastImportLimit),
     save: async (importId, change, version) => {
       const at = s.imports.findIndex((x) => x.id === importId);
       const found = s.imports[at];
