@@ -61,3 +61,7 @@ T5 §4 and T-95 say a league's page is the same for everyone and may be kept by 
 ## Revisit if
 
 A screen needs more about a league than these columns (a logo, a next game): add it to the league's own fenced read, opened per league from this list, not to this function. Or the product gets a second read across leagues for a person (the one inbox, U-11): it gets its own reviewed function and record, never a widening of this one.
+
+## Step 2.176 part 2 (T-995, 2026-12-05)
+
+The refusal screen inside every page, the page title, "You are signed out." and the team page's "my team" form no longer depend on who asks (T5 §4 says how). Left: the league home's member redirect and the byte-for-byte test. Before a shared cache keeps a league page, the changes listed in T5 §4 each clear the pages that show them, and no page is kept longer than five minutes. Until then every answer stays `private, no-store`.

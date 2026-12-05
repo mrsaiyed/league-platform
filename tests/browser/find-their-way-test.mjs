@@ -664,6 +664,12 @@ if (browser) {
         'signed in, back on the page that says "signed out"',
         page.url() === `${origin}${again}`,
       );
+      // Step 2.176 part 2: the page holds the notice for everyone (its HTML names nobody);
+      // the account-menu read has answered (the button is drawn), so it is not in the page.
+      note(
+        'signed in, nobody is told "You are signed out." though the address asks',
+        (await page.getByText('You are signed out.', { exact: true }).count()) === 0,
+      );
       await page.locator('.site-account > summary').click();
       await Promise.all([
         page.waitForResponse((r) => r.request().method() === 'POST', { timeout: 15_000 }),
@@ -676,6 +682,14 @@ if (browser) {
           () => true,
           () => false,
         );
+      const told = await page
+        .getByText('You are signed out.', { exact: true })
+        .waitFor({ timeout: 10_000 })
+        .then(
+          () => true,
+          () => false,
+        );
+      note('signed out again, the same page now says "You are signed out."', told);
       note(
         'after signing out to the same address, no button of the person who left',
         gone &&

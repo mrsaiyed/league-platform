@@ -4,7 +4,7 @@
 // drawn (a tracker address is no admin address), so the tracker carries no admin stylesheet.
 import { cookies } from 'next/headers';
 import {
-  accountMenuAddress,
+  RefusalAfter,
   RefusalFresh,
   RefusalPage,
   refusalScreenOf,
@@ -12,6 +12,7 @@ import {
 } from '../features/shell/index.ts';
 import { isStaffAddress, StaffFrame } from '../features/staff/index.ts';
 import type { LeagueView } from '../server/league-gate.ts';
+import { publicPageOf } from '../server/refusal-status.ts';
 import { siteOfThisRequest } from '../server/league-site.ts';
 import {
   leagueViewOfAddress,
@@ -59,19 +60,36 @@ async function nameOf(view: LeagueView | null): Promise<string | null> {
  * they may not know. Everyone else meets it on SR Leagues' own plain screen, with no
  * league frame (U-9); the mark (U-8) belongs to pages a league shows.
  *
- * The session is read once per request, shared with the page (this-request.ts); if it
- * cannot be read the screen is a visitor's. Next.js keeps this screen from the last whole
+ * Since step 2.176 part 2 (T-995) the copy Next.js draws into every page is a visitor's and
+ * reads no session (RefusalAfter, features/shell/refusal-after.tsx): it asks for the whole
+ * page when it comes into view, and only a whole page the proxy answered 403 (record 108,
+ * never kept) is drawn here for the person who asked. The session is read once per request,
+ * shared with the page (this-request.ts); if it cannot be read the screen is a visitor's. Next.js keeps this screen from the last whole
  * page it sent; when it comes into view after the browser moved on without one, nothing
  * is drawn until it has been drawn again for whoever is signed in now (RefusalFresh,
  * features/shell/refusal-fresh.tsx). Staff are told their own roles in this league.
  */
 export async function ForbiddenScreen() {
-  // Next.js draws this screen into every page it sends, before it is known whether the
-  // page refuses. Reading the session cookie first makes every page that carries it drawn
-  // per request, never at build time or kept for others: this screen can name the person.
+  // Step 2.176 part 2 (T-995): the copy Next.js draws into every public league page names no
+  // one and reads no session, so that page's HTML is the same for everyone. A whole page the
+  // proxy answered 403 (record 108: never kept) is drawn for the person who asked, and so is
+  // every other address (the admin's, "my", the tracker, the account's), which is never
+  // kept: there a page refuses by its own rule too (only the owner may hand the league over,
+  // say), which the proxy does not answer 403, and the person is still told who they are.
+  const path = await requestPath();
+  if (publicPageOf(path) !== null && !(await proxyAnswered403())) {
+    return (
+      <RefusalAfter>
+        <StandalonePage>
+          <RefusalPage
+            screen={refusalScreenOf({ email: null, view: null, leagueName: null, path })}
+          />
+        </StandalonePage>
+      </RefusalAfter>
+    );
+  }
   await cookies();
   const email = await signedInEmail();
-  const path = await requestPath();
   const view = email === null ? null : await orNull(leagueViewOfAddress);
   const screen = refusalScreenOf({
     email,
@@ -80,12 +98,6 @@ export async function ForbiddenScreen() {
     path,
     roles: email === null ? [] : ((await orNull(rolesHere)) ?? []),
   });
-  // Step 2.176: inside every other page Next.js sends, "You are signed in as …" is read
-  // after the page; only a 403 the proxy answered (the whole answer, never kept) holds it.
-  const whoAfter =
-    view === null || (await proxyAnswered403())
-      ? undefined
-      : accountMenuAddress(view.context.league, path);
   const staff =
     screen.kind === 'staff' && view !== null && isStaffAddress(view.context.league, path)
       ? await orNull(staffViewOfAddress)
@@ -96,7 +108,7 @@ export async function ForbiddenScreen() {
     return (
       <RefusalFresh>
         <StaffFrame view={staff}>
-          <RefusalPage screen={screen} whoAfter={whoAfter} />
+          <RefusalPage screen={screen} />
         </StaffFrame>
       </RefusalFresh>
     );
@@ -104,7 +116,7 @@ export async function ForbiddenScreen() {
   return (
     <RefusalFresh>
       <StandalonePage>
-        <RefusalPage screen={screen} whoAfter={whoAfter} />
+        <RefusalPage screen={screen} />
       </StandalonePage>
     </RefusalFresh>
   );

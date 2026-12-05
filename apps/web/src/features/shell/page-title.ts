@@ -37,7 +37,11 @@ export function pageWordsAt(
   league: LeagueAddressee,
   leagueName: string,
   path: string,
-  viewer: PageViewer,
+  /**
+   * Who is looking, asked only at the admin's and "my" addresses, which are never kept: every
+   * other page's words are the same for everyone (step 2.176 part 2, T-995).
+   */
+  viewer: () => PageViewer,
   shownArea: (area: AdminArea) => boolean,
   /** The league's own pages it has written (step 2.285); an unwritten one is "not found". */
   written: readonly OwnTextPage[] = [],
@@ -57,7 +61,7 @@ export function pageWordsAt(
     return { name: t('page.team'), sentence: t('page.preview.team', named) };
   const admin = under(at, plain(leagueUrl(league, 'admin')));
   if (admin !== null) {
-    if (!viewer.runsTheLeague) return null;
+    if (!viewer().runsTheLeague) return null;
     const area = adminAreas.find((one) => one === admin[0] && shownArea(one));
     const adminName = t('admin.title');
     return {
@@ -69,7 +73,7 @@ export function pageWordsAt(
     };
   }
   const home = plain(leagueUrl(league, 'home'));
-  if (under(at, `${home}/my`) !== null && !viewer.signedIn) return null;
+  if (under(at, `${home}/my`) !== null && !viewer().signedIn) return null;
   // The copy of a game the tracker could not send (T-29) and an invitation: the page's own
   // name, given here so that the layout builds every title (review L4).
   const upload = under(at, `${home}/score`);

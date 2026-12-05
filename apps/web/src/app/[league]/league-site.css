@@ -1065,6 +1065,13 @@ html {
     display: none;
   }
 }
+/* "You are signed out." waits, unseen where scripts run, until the account-menu read has
+   said nobody is signed in (SignedOutNotice, step 2.176 part 2); with scripts off it shows. */
+@media (scripting: enabled) {
+  .signed-out-wait {
+    display: none;
+  }
+}
 /* "This is your team." says something of the team rather than offering an action, so it
    stands on a line of its own under the team's head at every width (step 2.168), never
    beside the title where the head's actions go on a laptop. */

@@ -583,6 +583,11 @@ await step('signing out from a league page leaves the person on it, saying so (R
         await tap(page, button(page, 'Sign out'), (url) => url.pathname !== '/account');
       }
       const session = (await context.cookies()).find((c) => c.name === 'srl_session');
+      // Step 2.176 part 2: the notice is shown once the page's account-menu read has said
+      // nobody is signed in, a moment after the page.
+      if (scripts) {
+        await page.getByText('You are signed out.', { exact: true }).waitFor({ timeout: 10_000 });
+      }
       note(
         scripts
           ? `signed out, still on the standings, told "You are signed out." (${label})`
@@ -597,6 +602,14 @@ await step('signing out from a league page leaves the person on it, saying so (R
       // Signed in again, the same address does not say it.
       await page.goto(`${origin}/signin?next=${encodeURIComponent(pathOf(page))}`);
       await signIn(page, signedUp, chosen);
+      // Where scripts run the notice waits for the account-menu read: once the person's
+      // account button is drawn the read has answered, and the notice must be gone.
+      if (scripts) {
+        await page
+          .locator('.site-header .site-account')
+          .first()
+          .waitFor({ state: 'attached', timeout: 10_000 });
+      }
       note(
         `signed in again at the same address, nobody is told they are signed out (${label})`,
         (await page.getByText('You are signed out.', { exact: true }).count()) === 0,
