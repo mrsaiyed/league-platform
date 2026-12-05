@@ -8,6 +8,9 @@ import type * as DatabaseModule from '@srleagues/database';
 import type { DatabaseHandle, LeagueScope } from '@srleagues/database';
 import { coreEventHandlers } from './database-event-handlers.ts';
 import { isDatabaseId } from './database-id.ts';
+
+/** The sponsors' transaction: content and the logo store (2.323). */
+type SponsorsTx = ContentTx & LogosTx;
 import type { SponsorsPorts } from './sponsors.ts';
 
 /** What these ports use of packages/database. */
@@ -57,7 +60,7 @@ export function databaseSponsors(
         standings: database.standingsStore(scope),
         games: database.gamesStore(scope),
       })),
-      events: coreEventHandlers<ContentTx & LogosTx>(),
+      events: coreEventHandlers<SponsorsTx>(),
       log,
       now: () => performance.now(),
     },
