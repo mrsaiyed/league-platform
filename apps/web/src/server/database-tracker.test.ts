@@ -618,6 +618,7 @@ describe('"Live" and "Fill in stats" on the database ports (step 2.153, step 2.2
       ok: true,
       value: {
         games: [{ gameId, recording: 'live', finalScoreOnly: false, live: true, fill: false }],
+        liveStatsOff: false,
       },
     });
     expect(await listScoringOffers(w.contextOf('coach'), asked, w.ports.games.deps)).toEqual(
