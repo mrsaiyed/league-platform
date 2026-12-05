@@ -196,6 +196,7 @@ export {
   type PlayerRef,
   type ReadGamePageError,
 } from './queries/read-game-page.ts';
+export { readGameShown } from './queries/read-game-shown.ts';
 export {
   liveMessageOf,
   readGameSnapshot,

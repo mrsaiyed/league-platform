@@ -4,7 +4,15 @@ import { readdirSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { LeagueWant, ResolvedLeagueRequest } from './league-gate.ts';
-import { refusalOf, refusalOfResolved, wantOfPath } from './refusal-status.ts';
+import { isSystemShortName } from '@srleagues/core';
+import { publicGameShown } from './public-game-shown.ts';
+import {
+  gameOfPath,
+  refusalOf,
+  refusalOfResolved,
+  routedOwnWords,
+  wantOfPath,
+} from './refusal-status.ts';
 import { standInPeople, standInPorts } from './stand-in-ports.ts';
 
 describe('wantOfPath', () => {
@@ -64,6 +72,45 @@ describe('wantOfPath', () => {
     for (const path of ['/signin', '/account', '/account/inbox', '/api', '/privacy']) {
       expect(wantOfPath(path, () => false)).toBeNull();
     }
+  });
+
+  it('asks for a word of ours with no route as for an unknown league, in every mode (part 2)', () => {
+    for (const path of ['/admin', '/news', '/admin/people', '/news/x']) {
+      for (const shown of [true, false]) {
+        expect(
+          wantOfPath(path, () => shown),
+          path,
+        ).toEqual(wantOfPath('/zqxunknownzqx'));
+      }
+    }
+  });
+});
+
+describe('routedOwnWords', () => {
+  it('is every folder of ours with a route at the root', () => {
+    const app = join(import.meta.dirname, '..', 'app');
+    const words = [
+      ...readdirSync(join(app, '(platform)'), { withFileTypes: true }),
+      ...readdirSync(app, { withFileTypes: true }),
+    ]
+      .filter((entry) => entry.isDirectory() && /^[a-z][a-z0-9-]*$/.test(entry.name))
+      .map((entry) => entry.name)
+      .sort();
+    expect(words).toEqual([...routedOwnWords].sort());
+    for (const word of words) expect(isSystemShortName(word), word).toBe(true);
+  });
+});
+
+describe('gameOfPath', () => {
+  it("finds a game's page only, decoded as the route hands it on", () => {
+    expect(gameOfPath('/north-valley/games/x1?y=1')).toBe('x1');
+    expect(gameOfPath('/north-valley/games/%78%31')).toBe('x1');
+    for (const path of ['/north-valley/games', '/north-valley/games/', '/north-valley/games/x/y']) {
+      expect(gameOfPath(path), path).toBeNull();
+    }
+    expect(gameOfPath('/north-valley/admin/games/x1')).toBeNull();
+    expect(gameOfPath('/north-valley/games/%zz')).toBeNull();
+    expect(gameOfPath('/signin/games/x1')).toBeNull();
   });
 });
 
@@ -196,6 +243,68 @@ describe('refusalOf, identifications counted', () => {
       status: null,
       identified: 0,
     });
+  });
+});
+
+describe("refusalOf, a game's page (part 2, T-988)", () => {
+  const ports = standInPorts({
+    appEnv: 'test',
+    publicBaseUrl: 'http://localhost:3000',
+    log: () => {},
+    emailFrom: 'hello@example.test',
+  });
+  const deps = { ...ports, siteOrigin: 'http://localhost:3000' };
+  const game = (n: number) => `01900000-0000-7000-8000-006a${n.toString(16).padStart(8, '0')}`;
+  async function asked(who: 'visitor' | 'stranger', path: string) {
+    let identified = 0;
+    let read = 0;
+    const identify =
+      who === 'visitor'
+        ? null
+        : () => {
+            identified += 1;
+            return ports.identify(standInPeople[who].token);
+          };
+    const own = {
+      gameShown: (leagueId: string, id: string) => {
+        read += 1;
+        return publicGameShown(ports, leagueId, id);
+      },
+    };
+    const status = await refusalOf({ host: 'localhost:3000', path }, identify, deps, own);
+    return { status, identified, read };
+  }
+  it('says nothing for a game the page shows, with one read and no identification', async () => {
+    for (const n of [1, 2, 5]) {
+      for (const who of ['visitor', 'stranger'] as const) {
+        expect(await asked(who, `/north-valley/games/${game(n)}`)).toEqual({
+          status: null,
+          identified: 0,
+          read: 1,
+        });
+      }
+    }
+  });
+  it('answers 404 for a game not there, not public yet, or not an id', async () => {
+    for (const who of ['visitor', 'stranger'] as const) {
+      expect(await asked(who, `/north-valley/games/${game(99)}`)).toEqual({
+        status: 404,
+        identified: 0,
+        read: 1,
+      });
+      expect((await asked(who, `/north-valley/games/${game(6)}`)).status).toBe(404);
+      expect(await asked(who, '/north-valley/games/not-a-game')).toEqual({
+        status: 404,
+        identified: 0,
+        read: 0,
+      });
+    }
+  });
+  it("answers 404 for another league's game, and a hidden league's as no league's", async () => {
+    expect((await asked('visitor', `/harbor-city/games/${game(2)}`)).status).toBe(404);
+    const hidden = await asked('stranger', `/quiet-pines/games/${game(2)}`);
+    expect(hidden).toEqual(await asked('stranger', `/nobody-has-this/games/${game(2)}`));
+    expect(hidden).toEqual({ status: 404, identified: 1, read: 0 });
   });
 });
 

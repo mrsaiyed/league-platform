@@ -7,8 +7,8 @@
 // on its answer, and the layouts, asking the same request worked out once
 // (load-league-page.ts, leagueViewAndRefusal), draw the refusal screen in place of the page
 // when the proxy set that status on this answer (fix round 1). The page decides as before
-// when the proxy says nothing, and for the app's own data requests (RSC). A
-// page's own "not found" (a missing game) is not known here.
+// when the proxy says nothing, and for the app's own data requests (RSC). Of a page's own
+// "not found", the proxy knows a missing game only (part 2, T-988, by one read more).
 import {
   adminAreas,
   isShortNameFormat,
@@ -24,6 +24,7 @@ import {
   type LeagueWant,
   type ResolvedLeagueRequest,
 } from './league-gate.ts';
+import { isGameIdFormat } from './league-api.ts';
 import { platformPageReleases, shownHere } from './releases.ts';
 
 export type Refusal = 404 | 403;
@@ -76,6 +77,35 @@ const unbuiltOwnWords: ReadonlySet<string> = new Set(
 );
 
 /**
+ * The first words of our own pages not built yet, of any length: where those pages are drawn
+ * (local work, tests), an address under one is left to its placeholder (part 2).
+ */
+const unbuiltFirstWords: ReadonlySet<string> = new Set(
+  Object.entries(platformPages).flatMap(([page, words]) =>
+    platformPageReleases[page as keyof typeof platformPages] === 'not-built' &&
+    words[0] !== undefined
+      ? [words[0]]
+      : [],
+  ),
+);
+
+/**
+ * Our own words with a route of their own (the folders under `app/(platform)` and `app/api`):
+ * those, and every address under them, are left to their routes. Any other word of ours
+ * (`/admin`, `/news`) has none and is answered by an unknown league's route, so it is asked
+ * for as an unknown league's address is (part 2, T-988): both answer alike. Written by hand;
+ * `refusal-status.test.ts` walks the folders.
+ */
+export const routedOwnWords: ReadonlySet<string> = new Set([
+  'account',
+  'api',
+  'privacy',
+  'signin',
+  'signup',
+  'terms',
+]);
+
+/**
  * `unreleasedShown` says whether pages not built yet are drawn here (releases.ts): where they
  * are not (staging, production), one of our own one-word pages not built yet is asked for as
  * an unknown league's address is, so both answer alike, byte for byte (fix round 2,
@@ -89,6 +119,10 @@ export function wantOfPath(
   const first = parts[0] ?? '';
   if (unbuiltOwnWords.has(first)) {
     if (unreleasedShown()) return null;
+    return { page: 'site' };
+  }
+  if (isSystemShortName(first) && !routedOwnWords.has(first)) {
+    if (unbuiltFirstWords.has(first) && unreleasedShown()) return null;
     return { page: 'site' };
   }
   // Only an address whose first word could be a league's short name: the app's public
@@ -120,29 +154,73 @@ export function wantOfPath(
 }
 
 /**
+ * The game a league's game page (`/{league}/games/{game}`) is asked for, decoded as the route
+ * hands it to the page, or null for any other address (step 2.217 part 2, T-988).
+ */
+export function gameOfPath(path: string): string | null {
+  const parts = (path.split(/[?#]/)[0] ?? '').split('/').slice(1);
+  if (parts.length !== 3 || parts[1] !== 'games' || parts[2] === '') return null;
+  if (wantOfPath(path)?.page !== 'site') return null;
+  try {
+    return decodeURIComponent(parts[2] ?? '');
+  } catch {
+    return null;
+  }
+}
+
+/** A page's own reads the proxy asks for, before the page draws (T-988). */
+export type PageOwnReads = {
+  /** Whether the league's game page shows this game (public-game-shown.ts). */
+  readonly gameShown: (leagueId: string, game: string) => Promise<boolean>;
+};
+
+/**
+ * A page's own "not found" where the gate shows the league: today a game's page, whose game
+ * is not there, not public, another league's, or not an id. Null when not asked or shown.
+ */
+async function ownNotFound(
+  path: string,
+  resolved: ResolvedLeagueRequest,
+  own: PageOwnReads | null,
+): Promise<Refusal | null> {
+  const game = gameOfPath(path);
+  if (game === null || own === null) return null;
+  const outcome = leaguePageOutcome(resolved, { page: 'site' });
+  if (outcome.kind !== 'show') return null;
+  if (!isGameIdFormat(game)) return 404;
+  return (await own.gameShown(outcome.view.context.league.id, game)) ? null : 404;
+}
+
+/**
  * The status the gate gives this address, or null when it shows, forwards or sends to
  * sign-in (a visitor at the admin or the tracker): those are the page's own to answer.
  * `identify` identifies the session cookie, null with none. For a public page it is called
  * only when the page is refused to a visitor: a league open to a visitor is open to anyone
  * signed in (mayOpenLeague: live and archived leagues to all), so a public page of a shown
  * league costs no identification here (the review of step 2.217). A hidden league and no
- * league are refused to a visitor alike, and then take the same second way.
+ * league are refused to a visitor alike, and then take the same second way. Where the gate
+ * shows a game's page, `own` asks whether the game is there (part 2, T-988): one read more,
+ * no identification, as the page reads the game as a visitor.
  */
 export async function refusalOf(
   facts: Omit<RequestFacts, 'session'>,
   identify: (() => Promise<RequestFacts['session']>) | null,
   deps: GateDeps,
+  own: PageOwnReads | null = null,
 ): Promise<Refusal | null> {
   const want = wantOfPath(facts.path);
   if (want === null) return null;
   if (identify === null || want.page === 'site') {
     const asVisitor = await resolveLeagueRequest({ ...facts, session: null }, deps);
     if (identify === null || leaguePageOutcome(asVisitor, want).kind === 'show') {
-      return refusalOfResolved(facts.path, asVisitor);
+      return (
+        refusalOfResolved(facts.path, asVisitor) ?? (await ownNotFound(facts.path, asVisitor, own))
+      );
     }
   }
   const session = await identify();
-  return refusalOfResolved(facts.path, await resolveLeagueRequest({ ...facts, session }, deps));
+  const resolved = await resolveLeagueRequest({ ...facts, session }, deps);
+  return refusalOfResolved(facts.path, resolved) ?? (await ownNotFound(facts.path, resolved, own));
 }
 
 /** The same, from a request already worked out (the proxy's, or the page's own). */

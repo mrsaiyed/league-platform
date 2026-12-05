@@ -4,9 +4,10 @@
 // status as before this step: a scheduler at People (403, inside the admin's frame), no such
 // league, a league hidden from the visitor (a draft) and the same draft for a signed-in
 // stranger (404, the same screen as no league, U-9). The 403's answer is kept by no cache
-// (it names the account signed in). A page's own "not found" (a missing game) is still
-// drawn only by the script (record 108): it is not checked here. Builds the app first
-// unless given --no-build.
+// (it names the account signed in). Part 2 (T-988): a missing game and a game address that
+// is no id (404, inside the league's frame), a coach at the tracker (403), and `/admin` and
+// `/news`, words of ours with no route (404, as no league). Builds the app first unless
+// given --no-build.
 import {
   buildNext,
   freePort,
@@ -25,6 +26,8 @@ const step = async (name, run) => {
   }
 };
 
+// The stand-in's games (stand-in-games.ts): 2 is under way, 99 is none.
+const game = (n) => `01900000-0000-7000-8000-006a${n.toString(16).padStart(8, '0')}`;
 const notFound = {
   status: 404,
   heading: 'Page not found',
@@ -44,6 +47,31 @@ const cases = [
   { who: null, address: '/nobody-has-this', ...notFound },
   { who: null, address: '/quiet-pines', ...notFound },
   { who: 'local-stranger-token', address: '/quiet-pines/schedule', ...notFound },
+  // Part 2 (T-988): a page's own "not found", inside the league's frame; the tracker's 403;
+  // a word of ours with no route, answered as an address of no league.
+  {
+    who: null,
+    address: `/north-valley/games/${game(99)}`,
+    ...notFound,
+    way: { name: 'Back to the league home', href: '/north-valley?start=league' },
+  },
+  {
+    who: 'local-stranger-token',
+    address: '/north-valley/games/not-a-game',
+    ...notFound,
+    way: { name: 'Back to the league home', href: '/north-valley?start=league' },
+  },
+  {
+    who: 'local-coach-token',
+    address: `/north-valley/score/${game(2)}`,
+    status: 403,
+    heading: 'You do not have access',
+    sentence: 'This page is for the people who run North Valley League.',
+    way: { name: 'Back to North Valley League', href: '/north-valley?start=league' },
+    private: true,
+  },
+  { who: null, address: '/admin', ...notFound },
+  { who: 'local-stranger-token', address: '/news', ...notFound },
 ];
 
 let built = true;

@@ -21,6 +21,7 @@ import {
   SiteNotice,
   isOwnTextPage,
   LeagueDeleted,
+  LeagueNotFound,
   PlatformNotFound,
   ownTextPages,
   type LeagueRouteProps,
@@ -199,7 +200,10 @@ export default async function LeagueLayout({
       <SignedOutNotice path={path} signedIn={account !== null} />
       <LeagueNotice status={view.context.league.status} />
       <div className="site-body" id="content">
-        {children}
+        {/* A page's own "not found" the proxy answered 404 (a missing game, part 2, T-988):
+            the screen `not-found.tsx` draws inside a shown league, drawn in place of the
+            page, so it shows with scripts off; the page is not drawn. */}
+        {refusal === 404 ? <LeagueNotFound league={league} /> : children}
         <TableEdge />
         <PickersTrue />
       </div>
