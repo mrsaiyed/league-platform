@@ -9,7 +9,7 @@ const staff: PageViewer = { signedIn: true, runsTheLeague: true };
 const visitor: PageViewer = { signedIn: false, runsTheLeague: false };
 const all = shownWhen(true).adminArea;
 const wordsAt = (path: string, viewer: PageViewer = staff, leagueName = name) => {
-  const words = pageWordsAt(league, leagueName, path, viewer, all);
+  const words = pageWordsAt(league, leagueName, path, () => viewer, all);
   if (words === null) throw new Error('no words');
   return words;
 };
@@ -37,12 +37,12 @@ describe('a league page tab title (step 2.134)', () => {
 
   it('gives no words for the admin or "my" pages to someone sent away from them (review L5)', () => {
     const admin = leagueUrl(league, 'admin-area', { area: 'people' });
-    expect(pageWordsAt(league, name, admin, visitor, all)).toBeNull();
+    expect(pageWordsAt(league, name, admin, () => visitor, all)).toBeNull();
     expect(
-      pageWordsAt(league, name, admin, { signedIn: true, runsTheLeague: false }, all),
+      pageWordsAt(league, name, admin, () => ({ signedIn: true, runsTheLeague: false }), all),
     ).toBeNull();
-    expect(pageWordsAt(league, name, leagueUrl(league, 'my'), visitor, all)).toBeNull();
-    expect(pageWordsAt(league, name, leagueUrl(league, 'schedule'), visitor, all)?.name).toBe(
+    expect(pageWordsAt(league, name, leagueUrl(league, 'my'), () => visitor, all)).toBeNull();
+    expect(pageWordsAt(league, name, leagueUrl(league, 'schedule'), () => visitor, all)?.name).toBe(
       'Schedule',
     );
   });
@@ -50,13 +50,13 @@ describe('a league page tab title (step 2.134)', () => {
   it('names About and Rules only when written: an empty one is "not found" (step 2.285)', () => {
     const about = leagueUrl(league, 'about');
     const rules = leagueUrl(league, 'rules');
-    expect(pageWordsAt(league, name, about, visitor, all)).toBeNull();
-    expect(pageWordsAt(league, name, rules, visitor, all, ['about'])).toBeNull();
-    expect(pageWordsAt(league, name, about, visitor, all, ['about'])).toEqual({
+    expect(pageWordsAt(league, name, about, () => visitor, all)).toBeNull();
+    expect(pageWordsAt(league, name, rules, () => visitor, all, ['about'])).toBeNull();
+    expect(pageWordsAt(league, name, about, () => visitor, all, ['about'])).toEqual({
       name: 'About',
       sentence: 'About North Valley League: who it is.',
     });
-    expect(pageWordsAt(league, name, rules, visitor, all, ['rules'])?.name).toBe('Rules');
+    expect(pageWordsAt(league, name, rules, () => visitor, all, ['rules'])?.name).toBe('Rules');
   });
 
   it('builds every title whole, so no name is garbled by a template (review L4)', () => {
@@ -69,16 +69,18 @@ describe('a league page tab title (step 2.134)', () => {
     const at = (area: 'registration' | 'site' | 'messages' | 'zqxunknownzqx') =>
       `${leagueUrl(league, 'admin')}/${area}`;
     const released = shownWhen(false).adminArea;
-    const nowhere = pageWordsAt(league, name, at('zqxunknownzqx'), staff, released);
+    const nowhere = pageWordsAt(league, name, at('zqxunknownzqx'), () => staff, released);
     for (const area of ['registration', 'messages'] as const) {
-      expect(pageWordsAt(league, name, at(area), staff, released)).toEqual(nowhere);
-      expect(pageWordsAt(league, name, at(area), staff, all)?.name).not.toBe(nowhere?.name);
+      expect(pageWordsAt(league, name, at(area), () => staff, released)).toEqual(nowhere);
+      expect(pageWordsAt(league, name, at(area), () => staff, all)?.name).not.toBe(nowhere?.name);
     }
     expect(
-      pageWordsAt(league, name, `${leagueUrl(league, 'admin')}/teams`, staff, released)?.name,
+      pageWordsAt(league, name, `${leagueUrl(league, 'admin')}/teams`, () => staff, released)?.name,
     ).toBe(`Teams · Admin`);
     // Edit site has its screen since step 2.308 (S-307): named where released.
-    expect(pageWordsAt(league, name, at('site'), staff, released)?.name).not.toBe(nowhere?.name);
+    expect(pageWordsAt(league, name, at('site'), () => staff, released)?.name).not.toBe(
+      nowhere?.name,
+    );
   });
 
   it('names an admin page by its area', () => {
@@ -104,5 +106,30 @@ describe('a league page tab title (step 2.134)', () => {
 
   it('an address the league has no words for gets the league name alone', () => {
     expect(titleAt(`${leagueUrl(league, 'home')}/somewhere`)).toBe(name);
+  });
+});
+
+describe("a public page's words are the same for everyone (step 2.176 part 2, T-995)", () => {
+  it('never asks who is looking anywhere but the admin and "my" pages', () => {
+    const asked = () => {
+      throw new Error('asked who is looking');
+    };
+    const publicPaths = [
+      leagueUrl(league, 'home'),
+      leagueUrl(league, 'schedule'),
+      `${leagueUrl(league, 'standings')}?season=2025`,
+      leagueUrl(league, 'stats'),
+      leagueUrl(league, 'teams'),
+      leagueUrl(league, 'team', { team: 'lions' }),
+      leagueUrl(league, 'player', { player: 'p1' }),
+      `${leagueUrl(league, 'home')}/games/g1`,
+      `${leagueUrl(league, 'home')}/nowhere`,
+    ];
+    for (const path of publicPaths) {
+      expect(pageWordsAt(league, name, path, asked, all)).toEqual(wordsAt(path, staff));
+      expect(pageWordsAt(league, name, path, asked, all)).toEqual(wordsAt(path, visitor));
+    }
+    expect(() => pageWordsAt(league, name, leagueUrl(league, 'admin'), asked, all)).toThrow();
+    expect(() => pageWordsAt(league, name, leagueUrl(league, 'my'), asked, all)).toThrow();
   });
 });

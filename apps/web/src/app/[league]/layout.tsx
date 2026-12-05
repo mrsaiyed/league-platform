@@ -80,7 +80,7 @@ export async function generateMetadata({ params }: LeagueRouteProps): Promise<Me
     league,
     site.name,
     path,
-    { signedIn: view.context.account !== null, runsTheLeague: view.runsTheLeague },
+    () => ({ signedIn: view.context.account !== null, runsTheLeague: view.runsTheLeague }),
     shownHere().adminArea,
     ownTextPages.filter((page) => paragraphsOf(site.texts?.[page]).length > 0),
   );
