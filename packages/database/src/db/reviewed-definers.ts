@@ -5,13 +5,18 @@
 // role it may become, may use, of any return type and whoever may run it (T-499: PostgreSQL
 // checks the right to run an aggregate's transition function, an operator's or a cast's
 // against another role than the caller); the isolation check (isolation-coverage.test.ts)
-// proves this list is exactly the security-definer functions the migrations make in a
-// schema app_user may use, so adding a line here is a review. Each reason was written from
+// proves this list is exactly the security-definer functions the migrations make, in any
+// schema (step 2.124: one in a schema only Supabase's browser roles may use, which the
+// guard still reports for a login that reaches it), so adding a line here is a review. Each reason was written from
 // the function's body as the migrations leave it. Trigger functions are here too since
 // T-499: no one can call them, but the rule no longer asks who may.
 
 /** `schema.name(arguments)` as the catalog states it, and the reviewed reason. */
 export const reviewedDefiners: ReadonlyMap<string, string> = new Map([
+  [
+    'live_listening.may_listen(topic text)',
+    'whether a browser may listen to one hosted Realtime channel (step 2.124, T-233): answers no unless its owner sees every league; reads only whether the league named in the channel exists, is live or archived and not in the bin, and for a game channel whether that game is in that league and not in the bin; returns a boolean, no row leaves it; executed by anon and authenticated only, in a schema of its own (0069)',
+  ],
   [
     'public.access_list_names()',
     'names on the access list of the league the transaction set (current_league_id): the id and display name of each account holding a grant there, and its owner; no league set, no rows (0012, record 008)',
