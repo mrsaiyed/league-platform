@@ -4,6 +4,8 @@ Moved out of `STATUS.md` on 2026-11-22 so that the status stays short (USAGE.md,
 
 ## Entries
 
+- 2026-12-05 19:20 UTC — docs/build/SHORTCUTS.md: 73 shortcuts in 10 areas with the step that ends each (58 no step yet); the lead read it and added step 2.325 for game night's gaps
+
 - 2026-12-05 11:43 UTC — the server marks a copy upload's plays (migration 0068, game_events.recorded_through; T-990); another account naming the holder's play IDs has its new plays refused game-moved; reviewed: no High or Medium
 
 - 2026-12-05 10:33 UTC — part 1: the account button and the refusal's signed-in line read after the page by one private read (T-989; reviewed: two Highs and two Mediums fixed; one GitHub fix round: a prop name, 70 KB of core in the browser, the sign-out test)
