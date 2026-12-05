@@ -30,6 +30,7 @@ import { t } from './server/messages.ts';
 import { formTooLargePage, isNoScriptFormTooLarge } from './server/form-too-large.ts';
 import { isLogoAddress, logoContentSecurityPolicy } from './server/logos.ts';
 import { isPageAskedUnderOtherHost } from './server/other-host-render.ts';
+import { publicGameShown } from './server/public-game-shown.ts';
 import { refusalOf, type Refusal } from './server/refusal-status.ts';
 import { pathHeader, refusalHeader } from './server/request-facts-header.ts';
 import { sessionCookieName } from './server/session-cookie.ts';
@@ -222,7 +223,8 @@ async function answer(request: NextRequest): Promise<NextResponse> {
 /**
  * The gate's refusal for a whole league page asked for, or null. A second identification of
  * the session for an admin or tracker page, or a public page refused to a visitor (the page
- * identifies it again, record 108); none for a public page of a shown league. A gate that
+ * identifies it again, record 108); none for a public page of a shown league. A game's page
+ * of a shown league reads its game once more (part 2, T-988). A gate that
  * cannot be asked just now says nothing: the page answers as it did before step 2.217.
  */
 async function refusalHere(
@@ -240,6 +242,7 @@ async function refusalHere(
       { host: request.headers.get('host') ?? '', path: url.pathname + url.search },
       token === '' ? null : () => ports.identify(token),
       { ...ports, siteOrigin },
+      { gameShown: (leagueId, game) => publicGameShown(ports, leagueId, game) },
     );
   } catch {
     return null;

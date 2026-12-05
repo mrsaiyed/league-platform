@@ -42,7 +42,7 @@ import {
   type LeagueWant,
   type ResolvedLeagueRequest,
 } from './league-gate.ts';
-import { refusalOfResolved, type Refusal } from './refusal-status.ts';
+import { gameOfPath, refusalOfResolved, type Refusal } from './refusal-status.ts';
 import { pathHeader, refusalHeader } from './request-facts-header.ts';
 import { thisRequestFacts } from './this-request.ts';
 
@@ -263,8 +263,12 @@ export async function leagueViewAndRefusal(
   const { path, resolved } = await resolvedRequest();
   if (!addressMatchesRoute(path, routeLeague)) return { view: null, refusal: null };
   const outcome = leaguePageOutcome(resolved, page === 'admin' ? { page, area } : { page });
-  const refusal = refusalOfResolved(path, resolved);
   const set = (await headers()).get(refusalHeader);
+  // A page's own "not found" the proxy found (a missing game, part 2, T-988): the gate shows
+  // the league, and only the proxy's own read knows; its header alone draws the screen.
+  const refusal =
+    refusalOfResolved(path, resolved) ??
+    (outcome.kind === 'show' && page === 'site' && gameOfPath(path) !== null ? 404 : null);
   return {
     view: outcome.kind === 'show' ? outcome.view : null,
     refusal: refusal !== null && set === String(refusal) ? refusal : null,
