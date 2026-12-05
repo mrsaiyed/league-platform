@@ -60,7 +60,7 @@ Online registration with a form and waiver in place of whatever is used now; an 
 6. All existing players exist as profiles without accounts (R-3). Accounts attach when they register for the next season or claim their profile.
 7. `farajleague.org` is pointed at `oursite.com/farajleague`. The old site is kept, unlinked, for one season as a fallback.
 
-**F-2 (recommended): move Faraj between seasons, never during one.** In plain terms: the real league switches to the new site in the gap between two seasons, so no season is ever split across the old site and the new one. The first real season on the platform runs registration, draft, schedule and game days from the start.
+**F-2 (decided for you): move Faraj between seasons, never during one.** In plain terms: the real league switches to the new site in the gap between two seasons, so no season is ever split across the old site and the new one. The first real season on the platform runs registration, draft, schedule and game days from the start.
 
 **F-11 (agreed, the founder's idea, November 12): a "Faraj test" league runs a whole test season first.** Faraj's seasons are not scheduled in advance, so we do not wait for one. A private copy of Faraj on the platform, with its real history transferred, is used to run a complete pretend season: registration, draft, schedule, scored games, reminders, recaps, awards, and a champion added to the trophy. The founder and a few helpers play the parts. What goes wrong is found there and not in a real season. When the test season passes, the real league moves at its next gap between seasons (F-2).
 
@@ -140,7 +140,7 @@ Al-Hadi is a team we run ourselves. It is not a kind of customer (B-2).
 3. A game scored live in front of them on a phone, appearing on a second screen within two seconds.
 4. The admin: roles for a school's staff, a schedule change, a corrected score.
 
-**F-10 (new, recommended; needs the founder's yes): until TCSAAL agrees, the demo league does not present itself as TCSAAL.** It carries a clear "unofficial demo, not run by TCSAAL" notice, does not use TCSAAL's logo, and stays out of `/find` and search engines. Using an organization's public schedule and results to pitch it is normal. A public site that looks like its official one is how a pitch turns into a complaint. The day TCSAAL agrees, renaming and listing the league is a setting. The notice and "do not index" are two League settings any league has (step 2.60): the notice's words are typed by the league's admin, never written into the code. Whatever the demo league chooses, it is never indexed while it holds a child (U-18).
+**F-10 (decided for you): until TCSAAL agrees, the demo league does not present itself as TCSAAL.** It carries a clear "unofficial demo, not run by TCSAAL" notice, does not use TCSAAL's logo, and stays out of `/find` and search engines. Using an organization's public schedule and results to pitch it is normal. A public site that looks like its official one is how a pitch turns into a complaint. The day TCSAAL agrees, renaming and listing the league is a setting. The notice and "do not index" are two League settings any league has (step 2.60): the notice's words are typed by the league's admin, never written into the code. Whatever the demo league chooses, it is never indexed while it holds a child (U-18).
 
 ### Timing, honestly
 
