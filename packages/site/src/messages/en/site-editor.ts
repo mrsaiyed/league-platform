@@ -70,6 +70,16 @@ export const enSiteEditor = {
   'siteEditor.edit': 'Edit',
   'siteEditor.hidden': 'Hidden: visitors do not see it',
   'siteEditor.hide': 'Hide',
+  'siteEditor.history': 'History',
+  'siteEditor.history.by': 'Published by {name}',
+  'siteEditor.history.byNobody': 'Published by someone who no longer has a role here',
+  'siteEditor.history.byYou': 'Published by you',
+  'siteEditor.history.empty': 'Nothing has been published yet.',
+  'siteEditor.history.live': 'Visitors see this one',
+  'siteEditor.history.note':
+    'Restore to draft puts that version in your draft. Visitors see nothing new until you publish. Games, scores and teams are never changed.',
+  'siteEditor.history.restore': 'Restore to draft',
+  'siteEditor.history.version': 'Version {number}',
   'siteEditor.intro':
     'Your changes are a draft. Visitors see your site as it is until you press Publish.',
   'siteEditor.noOptions': 'This block has nothing to choose.',
@@ -115,11 +125,15 @@ export const enSiteEditor = {
     'Someone else changed this page. Your change was not saved: here is the page as it is now.',
   'siteEditor.said.draft-refused': 'The draft could not be published. Change it, then try again.',
   'siteEditor.said.invalid-input': 'That was not saved: a box holds something a block cannot take.',
+  'siteEditor.said.no-release': 'That version is not in the history. Pick one from the list.',
   'siteEditor.said.no-site': 'This league has no site to edit yet.',
   'siteEditor.said.not-allowed':
     'That was not saved: you may not change this site, or the league is read-only.',
   'siteEditor.said.nothing': 'Nothing to change there.',
   'siteEditor.said.published': 'Published. Visitors now see these pages.',
+  'siteEditor.said.release-refused':
+    'That version could not be restored: it was saved in a form this editor no longer reads.',
+  'siteEditor.said.restored': 'Restored to your draft. Visitors see nothing new until you publish.',
   'siteEditor.said.saved': 'Saved to the draft.',
   'siteEditor.said.too-large': 'That was not saved: the pages hold too much text.',
   // {pair}: one siteEditor.design.pair line; {ratio}: its contrast, like "2.1"; {suggestion}:
@@ -128,7 +142,12 @@ export const enSiteEditor = {
     'That was not saved: {pair} is too hard to read (contrast {ratio} to 1; at least 4.5 to 1 is needed). Choose a lighter or darker color: the nearest that reads is {suggestion}.',
   'siteEditor.save': 'Save',
   'siteEditor.show': 'Show',
+  'siteEditor.size': 'Preview size',
+  'siteEditor.size.laptop': 'Laptop',
+  'siteEditor.size.phone': 'Phone',
+  'siteEditor.size.tablet': 'Tablet',
   'siteEditor.title': 'Edit site',
+  'siteEditor.unpublished': 'Unpublished changes',
   'siteEditor.up': 'Move up',
   'siteEditor.write': 'Write your text here.',
 } as const;

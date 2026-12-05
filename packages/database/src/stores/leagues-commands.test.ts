@@ -5,12 +5,15 @@ import type { PGlite } from '@electric-sql/pglite';
 import {
   createLeague,
   createSeason,
+  listSiteReleases,
   placeLeagueTypePages,
   publishSiteDesign,
   publishSitePages,
   readSiteDraft,
   renameShortName,
+  restoreSiteReleaseToDraft,
   saveSiteDesignDraft,
+  saveSitePages,
   setCurrentSeason,
   setLeagueStatus,
   type CommandDeps,
@@ -27,8 +30,12 @@ import type { DatabaseHandle } from '../db/database-handle.ts';
 import {
   freshSchema,
   newAccount,
+  newGame,
   newLeague,
+  newProgram,
   newSeason,
+  newStage,
+  newTeam,
   one,
   unique,
 } from '../schema/schema.test-helper.ts';
@@ -629,5 +636,133 @@ describe("a new league's starting design from its kind on the database (step 2.3
         [owner.leagueId],
       ),
     ).toBe(3);
+  });
+});
+
+describe("Edit site's History on the database (step 2.324, T-972, C-3)", () => {
+  const pagesWith = (id: string) => ({
+    version: 1 as const,
+    pages: { home: { sections: [{ id, type: 'awards' as const, options: {} }] } },
+  });
+  async function draftOf(owner: ReturnType<typeof as>) {
+    const read = await readSiteDraft(owner, {}, deps);
+    if (!read.ok || read.value.kind !== 'draft') throw new Error('no draft');
+    return read.value;
+  }
+  async function publishPages(owner: ReturnType<typeof as>, id: string) {
+    const before = await draftOf(owner);
+    const saved = await saveSitePages(
+      owner,
+      { pages: pagesWith(id), draftVersion: before.draftVersion },
+      deps,
+    );
+    expect(saved.ok).toBe(true);
+    const after = await draftOf(owner);
+    return publishSitePages(
+      owner,
+      { sinceRelease: after.sinceRelease, draftVersion: after.draftVersion },
+      deps,
+    );
+  }
+  const counts = async (leagueId: string) =>
+    (
+      await pglite.query<{ table_name: string; row_count: number }>(
+        `select table_name, row_count::int from public.league_rows($1)
+         where table_name <> 'public.activity_log' order by table_name`,
+        [leagueId],
+      )
+    ).rows;
+
+  it('restores the first release into the draft only, touching no game, team or score', async () => {
+    const made = await create(unique('site-history'), { design: { startingDesign: 'crest' } });
+    const owner = as(made.leagueId, made.ownerAccountId);
+    const program = await newProgram(pglite, made.leagueId);
+    const season = await newSeason(pglite, made.leagueId, program);
+    const stage = await newStage(pglite, made.leagueId, season);
+    const home = await newTeam(pglite, made.leagueId, season);
+    const away = await newTeam(pglite, made.leagueId, season);
+    await newGame(pglite, {
+      leagueId: made.leagueId,
+      seasonId: season,
+      stageId: stage,
+      homeTeamId: home,
+      awayTeamId: away,
+      columns: {
+        status: 'final',
+        home_score: 50,
+        away_score: 41,
+        finalized_at: '2026-11-01T18:00:00Z',
+      },
+    });
+    expect(await publishPages(owner, 'first')).toEqual({ ok: true, value: { number: 2 } });
+    expect(await publishPages(owner, 'second')).toEqual({ ok: true, value: { number: 3 } });
+
+    const listed = await listSiteReleases(owner, {}, deps);
+    expect(listed.ok && listed.value.live).toBe(3);
+    expect(listed.ok && listed.value.releases.map((r) => [r.number, r.byYou])).toEqual([
+      [3, true],
+      [2, true],
+      // The league's first release was written when our staff made it.
+      [1, false],
+    ]);
+
+    const before = await counts(made.leagueId);
+    const games = await one(
+      pglite,
+      'select home_score, away_score, status from games where league_id = $1',
+      [made.leagueId],
+    );
+    const draft = await draftOf(owner);
+    expect(draft.unpublished).toBe(false);
+    expect(
+      await restoreSiteReleaseToDraft(owner, { number: 2, draftVersion: draft.draftVersion }, deps),
+    ).toEqual({ ok: true, value: { number: 2 } });
+    // Only the draft: visitors still see release 3, and nothing else of the league moved.
+    expect(await counts(made.leagueId)).toEqual(before);
+    expect(before.find((r) => r.table_name === 'public.games')?.row_count).toBe(1);
+    expect(before.find((r) => r.table_name === 'public.teams')?.row_count).toBe(2);
+    expect(
+      await one(pglite, 'select home_score, away_score, status from games where league_id = $1', [
+        made.leagueId,
+      ]),
+    ).toEqual(games);
+    expect(
+      await one<{ n: number }>(
+        pglite,
+        'select max(number)::int as n from site_releases where league_id = $1',
+        [made.leagueId],
+      ),
+    ).toEqual({ n: 3 });
+    const restored = await draftOf(owner);
+    expect(restored).toMatchObject({ pages: pagesWith('first'), unpublished: true });
+    expect(restored.draftVersion).toBe(draft.draftVersion + 1);
+    // An older page's restore is refused: the draft moved on (T-949).
+    expect(
+      await restoreSiteReleaseToDraft(owner, { number: 3, draftVersion: draft.draftVersion }, deps),
+    ).toEqual({ ok: false, error: { code: 'changed-since-read' } });
+    expect(
+      await publishSitePages(owner, { sinceRelease: 3, draftVersion: restored.draftVersion }, deps),
+    ).toEqual({ ok: true, value: { number: 4 } });
+    expect(
+      await one(pglite, 'select pages from site_releases where league_id = $1 and number = 4', [
+        made.leagueId,
+      ]),
+    ).toEqual({ pages: pagesWith('first') });
+  });
+
+  it('refuses a restore in an archived league, which still lists its History (U-9)', async () => {
+    const made = await create(unique('site-history-archived'), {
+      design: { startingDesign: 'crest' },
+    });
+    const owner = as(made.leagueId, made.ownerAccountId);
+    expect(await publishPages(owner, 'first')).toMatchObject({ ok: true });
+    const draft = await draftOf(owner);
+    await pglite.exec(`begin; set local session_replication_role = replica;
+      update leagues set status = 'archived' where id = '${made.leagueId}'; commit;`);
+    expect(
+      await restoreSiteReleaseToDraft(owner, { number: 1, draftVersion: draft.draftVersion }, deps),
+    ).toEqual({ ok: false, error: { code: 'not-allowed' } });
+    expect(await draftOf(owner)).toMatchObject({ draftVersion: draft.draftVersion });
+    expect(await listSiteReleases(owner, {}, deps)).toMatchObject({ ok: true });
   });
 });

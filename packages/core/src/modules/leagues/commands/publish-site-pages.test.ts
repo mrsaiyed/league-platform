@@ -93,6 +93,8 @@ describe('publishSitePages', () => {
         draftVersion: 2,
         design: red,
         startingDesign: 'crest',
+        // The draft drawn (every page in its default) is what visitors see.
+        unpublished: false,
       },
     });
   });

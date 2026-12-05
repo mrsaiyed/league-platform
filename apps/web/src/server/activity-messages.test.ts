@@ -40,6 +40,8 @@ const reads = new Set([
   'leagues.read_setup',
   // What Edit site draws from (step 2.308): a read.
   'leagues.read_site_draft',
+  // Edit site's History, the site's published versions (step 2.324): a read.
+  'leagues.list_site_releases',
   // The admin home's search box (step 2.129, T-869): a read.
   'leagues.search_by_name',
   'leagues.preview_season_rules',

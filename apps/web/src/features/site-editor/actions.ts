@@ -10,6 +10,7 @@ import { startingDesign, startingDesignKeys } from '@srleagues/contracts';
 import {
   publishSitePages,
   readSiteDraft,
+  restoreSiteReleaseToDraft,
   saveSiteDesignDraft,
   saveSitePages,
 } from '@srleagues/core';
@@ -21,7 +22,7 @@ import { shownHere } from '../../server/releases.ts';
 import { t } from '../../server/messages.ts';
 import { checkedDesign, designFieldsOf } from './design-fields.ts';
 import { applyDraftEdit, type DraftEdit } from './draft-edits.ts';
-import { editSiteAddress, pageKeyOf } from './site-address.ts';
+import { editSiteAddress, pageKeyOf, previewSizeOf } from './site-address.ts';
 
 function fieldsOf(form: FormData): Record<string, string> {
   const fields: Record<string, string> = {};
@@ -29,6 +30,12 @@ function fieldsOf(form: FormData): Record<string, string> {
     if (typeof value === 'string' && !Object.hasOwn(fields, name)) fields[name] = value;
   }
   return fields;
+}
+
+/** The preview size the page was drawn at (step 2.324), kept in the address sent back to. */
+function sizeKept(fields: Readonly<Record<string, string>>): Record<string, string> {
+  const size = previewSizeOf(fields['size']);
+  return size === undefined ? {} : { size };
 }
 
 function editOf(fields: Readonly<Record<string, string>>): DraftEdit | undefined {
@@ -85,7 +92,7 @@ export async function editSiteAction(form: FormData): Promise<never> {
   }
   // No `#` part in the address sent back to: with scripts on, Next.js would take it for a
   // mere scroll and not draw the page afresh. The redirect alone redraws it.
-  return redirect(editSiteAddress(view.context.league, { page, said }));
+  return redirect(editSiteAddress(view.context.league, { page, said, ...sizeKept(fields) }));
 }
 
 /** Publish: the draft becomes the site's next release, its design unchanged. */
@@ -97,7 +104,37 @@ export async function publishSiteAction(form: FormData): Promise<never> {
     deps,
   );
   const said = published.ok ? 'published' : published.error.code;
-  return redirect(editSiteAddress(view.context.league, { page: pageKeyOf(fields['page']), said }));
+  return redirect(
+    editSiteAddress(view.context.league, {
+      page: pageKeyOf(fields['page']),
+      said,
+      ...sizeKept(fields),
+    }),
+  );
+}
+
+/**
+ * History's "Restore to draft" (step 2.324, T-972, S-329): that published version's design
+ * and pages go into the draft, by leagues.restore_site_release_to_draft, which names the
+ * draft's version (T-949). Nothing is published and no game, score or team is touched
+ * (C-3): the page comes back with History open, the mirror drawn from the restored draft.
+ */
+export async function restoreSiteAction(form: FormData): Promise<never> {
+  const { fields, view, context, deps } = await editorOf(form);
+  const restored = await restoreSiteReleaseToDraft(
+    context,
+    { number: Number(fields['number'] ?? ''), draftVersion: Number(fields['draft'] ?? '') },
+    deps,
+  );
+  const said = restored.ok ? 'restored' : restored.error.code;
+  return redirect(
+    editSiteAddress(view.context.league, {
+      page: pageKeyOf(fields['page']),
+      history: 'open',
+      said,
+      ...sizeKept(fields),
+    }),
+  );
 }
 
 /**

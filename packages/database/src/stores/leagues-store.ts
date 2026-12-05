@@ -29,6 +29,10 @@ import {
   insertLeague,
   insertSeason,
   insertSiteRelease,
+  listSiteReleases,
+  listAccessNames,
+  findSiteRelease,
+  updateSiteDraft,
   findPublishedPages,
   findSitePagesDraft,
   findSiteDesignDraft,
@@ -165,6 +169,29 @@ export function leaguesStore(
       updateSiteDesignDraft(
         scope,
         { startingDesign: draft.startingDesign, design: toJson(draft.design) as JsonObject },
+        version,
+      ),
+    siteReleases: async () => {
+      const releases = await listSiteReleases(scope);
+      if (releases.length === 0) return [];
+      // The publisher's name where the league still names them (0045): null otherwise.
+      const names = new Map(
+        (await listAccessNames(scope)).map((name) => [name.accountId, name.displayName]),
+      );
+      return releases.map((release) => ({
+        ...release,
+        publishedByName: names.get(release.publishedByAccountId) ?? null,
+      }));
+    },
+    siteRelease: (number) => findSiteRelease(scope, number),
+    saveSiteDraft: (draft, version) =>
+      updateSiteDraft(
+        scope,
+        {
+          startingDesign: draft.startingDesign,
+          design: toJson(draft.design) as JsonObject,
+          pages: toJson(draft.pages) as JsonObject,
+        },
         version,
       ),
   };
