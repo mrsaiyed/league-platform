@@ -52,7 +52,7 @@ export const BUILD_ENV_SECRETS = [
 ];
 
 /** The setting names that are public by design and so not in BUILD_ENV_SECRETS. */
-export const PUBLIC_SETTINGS = ['TURNSTILE_SITE_KEY'];
+export const PUBLIC_SETTINGS = ['TURNSTILE_SITE_KEY', 'SUPABASE_PUBLISHABLE_KEY'];
 
 /**
  * Whether a built file, its path relative to apps/web/.next, is one a browser is sent and

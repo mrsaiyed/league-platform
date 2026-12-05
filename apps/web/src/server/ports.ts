@@ -38,6 +38,9 @@ import type { SignInMail } from './sign-in/sign-in-mail.ts';
 import type { PublishPlays } from './tracker-commands-endpoint.ts';
 import type { TrackerPorts } from './tracker-ports.ts';
 
+/** The real service's Realtime address and its public key (never the secret one). */
+export type LiveListening = { readonly url: string; readonly publishableKey: string };
+
 export type WebPorts = Omit<ContextDeps, 'siteOrigin'> & {
   /**
    * "Who is this?" for a session cookie's access token (T-6), as one of our accounts:
@@ -171,6 +174,13 @@ export type WebPorts = Omit<ContextDeps, 'siteOrigin'> & {
    * only lets a page listen; null where pages listen to the live service itself (T-8).
    */
   readonly liveFeed: ((request: Request) => Promise<Response>) | null;
+  /**
+   * Where a page listens to live scores on the real service (step 2.124, T-991): its Realtime
+   * address and public key, written into the home and schedule pages and named in the page
+   * policy's connect-src. Null where there is none (the local hub, or the database without the
+   * real service's public key): pages ask for snapshots again every 5 seconds (T-119).
+   */
+  readonly liveListening: LiveListening | null;
   /**
    * The email service's callbacks (step 2.137, email-status.ts): null where no signing
    * secret is set, and on the made-up world, which sends no real email.

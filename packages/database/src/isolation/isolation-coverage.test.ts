@@ -694,9 +694,11 @@ describe('every query and command is in the two-league harness (T-65)', () => {
 // Step 2.238 (T-469): a SECURITY DEFINER function runs as its owner, past the league
 // fence, so each one the app's role may run is a review. Its reason stands beside it in
 // reviewed-definers.ts, which the start-up guard reads; this holds that list to exactly
-// the security-definer functions, of any return type, in a schema app_user may use, whoever
-// may run them (T-499).
-describe('every security-definer function in a schema app_user may use is reviewed (T-469, T-499)', () => {
+// the security-definer functions, of any return type, in any schema, whoever may run them
+// (T-499). Since step 2.124 that is wider than the schemas app_user may use: one (0069's
+// may_listen) is in a schema only Supabase's browser roles may use, and the guard reports
+// it to any login that reaches it.
+describe('every security-definer function the migrations make is reviewed (T-469, T-499)', () => {
   it('lists each, with its reason, and nothing the migrations do not make', async () => {
     const db = await freshSchema();
     try {
@@ -705,7 +707,6 @@ describe('every security-definer function in a schema app_user may use is review
           pg_get_function_identity_arguments(p.oid) || ')' as signature
         from pg_proc p join pg_namespace n on n.oid = p.pronamespace
         where p.prosecdef and n.nspname !~ '^pg_' and n.nspname <> 'information_schema'
-          and has_schema_privilege('app_user', n.oid, 'USAGE')
         order by 1`);
       expect([...reviewedDefiners.keys()].sort()).toEqual(rows.map((row) => row.signature));
       // 16 before; 18 with step 2.91's two (the nightly bin and
@@ -718,8 +719,9 @@ describe('every security-definer function in a schema app_user may use is review
       // step 2.231's access_list_names() (T-802), 32 with step 2.137's email_address_blocked(),
       // block_email_address() and unblock_email_address() (T-864); fix 1 lift_email_block(),
       // fix 2 forget_former_email_key() (T-875); 35 with step 2.289's leagues_started_today()
-      // (T-923).
-      expect(rows.length).toBe(35);
+      // (T-923); 36 with step 2.124's live_listening.may_listen() (T-233), the one app_user
+      // may not use.
+      expect(rows.length).toBe(36);
       for (const [signature, reason] of reviewedDefiners) {
         expect(reason.length, signature).toBeGreaterThan(40);
       }

@@ -13,6 +13,7 @@ export const migrationCatalog: MigrationCatalog = {
   schemas: [
     'email_status',
     'kept_emails',
+    'live_listening',
     'migration_log',
     'platform',
     'public',
@@ -570,6 +571,15 @@ export const migrationCatalog: MigrationCatalog = {
       language: 'sql',
       securityDefiner: false,
       volatility: 'i',
+    },
+    {
+      signature: 'live_listening.may_listen(topic text)',
+      body: 'ce35d37f5d832c92c2386b35814d78c9092689dc8f6c2c0da8ac615b43b9c0d9',
+      settings: ['search_path=pg_catalog, pg_temp'],
+      owner: 'postgres',
+      language: 'plpgsql',
+      securityDefiner: true,
+      volatility: 's',
     },
     {
       signature: 'migration_log.revoke_hosted_api_roles()',

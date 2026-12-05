@@ -50,8 +50,11 @@ export class GameNamesOnlyWithSettings extends Error {
   }
 }
 
-/** Nothing listens on the database yet: a watcher asks for the snapshot again. */
-const publishesNowhere: LivePublisher = {
+/**
+ * Where the database runs without the real service's live updates (local work, tests, a copy
+ * with no public key; step 2.124): nothing listens, so a watcher asks for the snapshot again.
+ */
+export const publishesNowhere: LivePublisher = {
   publishGame: async () => {},
   publishLeagueScore: async () => {},
 };
@@ -61,6 +64,7 @@ export function databaseTracker(
   db: DatabaseHandle,
   deps: CommandDeps<TrackerTx>,
   clock: Clock,
+  publisher: LivePublisher = publishesNowhere,
 ): TrackerPorts {
   const inSnapshot = <T>(leagueId: string, work: (scope: LeagueScope) => Promise<T>) =>
     database.withTransaction(db, { leagueId }, work, { snapshot: 'page' });
@@ -104,7 +108,7 @@ export function databaseTracker(
         );
         return found?.displayName ?? '';
       }),
-    publisher: publishesNowhere,
+    publisher,
     clock,
   };
 }

@@ -40,7 +40,7 @@ import {
 } from '@srleagues/core';
 import type * as DatabaseModule from '@srleagues/database';
 import type { DatabaseHandle } from '@srleagues/database';
-import type { BotCheck, SignInService } from '@srleagues/providers';
+import type { BotCheck, LivePublisher, SignInService } from '@srleagues/providers';
 import { randomUUID } from 'node:crypto';
 import { accessOfVia } from './access-of.ts';
 import { sportsSeenBy } from './sports-seen-by.ts';
@@ -74,6 +74,7 @@ import { databaseSponsors, type SponsorsQueries } from './database-sponsors.ts';
 import { databasePublicTeams, type PublicTeamsQueries } from './database-public-teams.ts';
 import { databaseScheduleAdmin, type ScheduleAdminQueries } from './database-schedule-admin.ts';
 import { databaseTracker, type TrackerQueries } from './database-tracker.ts';
+import { createPlayPublisher } from './publish-plays.ts';
 import type { LocalTools } from './local-tools.ts';
 import type { SendQueuedInvitations } from './made-up-invitation-mail.ts';
 import type { WebPorts } from './ports.ts';
@@ -168,6 +169,18 @@ export type DatabasePortsOptions = {
   readonly testCopy?: boolean;
   /** Where a sign-in form's post is sent on to besides our own address (WebPorts). */
   readonly formTargets?: readonly string[];
+  /**
+   * The real service's live updates (step 2.124, T-991): given by startup.ts only where its
+   * public key is set. Saved plays are then published there (T-117), and pages listen there
+   * (WebPorts' liveListening). Absent: nothing is published, and pages ask again every 5 s.
+   */
+  readonly liveService?: {
+    readonly url: string;
+    readonly publishableKey: string;
+    readonly publisher: LivePublisher;
+    /** Where a message that did not go out is reported: its reason only. */
+    readonly warn: (message: string, fields: { readonly reason: string }) => void;
+  };
   /**
    * The kept emails and "be this made-up person" (step 2.96): given only on the made-up
    * database (startup.ts), with the site's address (PUBLIC_BASE_URL). Ports that carry them
@@ -374,6 +387,8 @@ export function databasePorts(options: DatabasePortsOptions): WebPorts {
   // The games commands' one transaction, the tracker's too (database-games.ts).
   const clock = { now: () => now().getTime() };
   const gamesDeps = databaseGamesDeps(database, db, { log: options.log, clock });
+  const live = options.liveService;
+  const tracker = databaseTracker(database, db, gamesDeps, clock, live?.publisher);
   // Admin → Teams' transaction, whose people store Admin → People's commands run on too
   // (step 2.50): one people store, so a person added on People is the one Teams puts on
   // a roster; with the same event handlers.
@@ -549,11 +564,14 @@ export function databasePorts(options: DatabasePortsOptions): WebPorts {
     // Its commands run with core's event handlers, never an empty list (part 5).
     adminTeams,
     adminSettings: databaseAdminSettings(database, db, options.log),
-    tracker: databaseTracker(database, db, gamesDeps, clock),
-    // No live service on the database yet (steps 2.124 and 2.116): nothing listens, so a
-    // saved play is not published; a watcher's page asks for the snapshot again.
-    publishPlays: async () => {},
+    tracker,
+    // With the real service (step 2.124), each saved batch is published there; without it
+    // nothing listens, so nothing is published and a watcher's page asks for the snapshot again.
+    publishPlays:
+      live === undefined ? async () => {} : createPlayPublisher({ ...tracker, warn: live.warn }),
     liveFeed: null,
+    liveListening:
+      live === undefined ? null : { url: live.url, publishableKey: live.publishableKey },
     // The email service's callbacks, each proved by its signature (step 2.137).
     emailStatus:
       options.emailCallbackSecret === undefined || options.emailCallbackSecret === null

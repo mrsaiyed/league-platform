@@ -20,6 +20,28 @@ export type ConfigField = {
 };
 
 const text = z.string().trim().min(1);
+
+/**
+ * Whether a Supabase key is one of its secret kinds: a `sb_secret_` key, or an older JWT key
+ * whose role is `service_role` (step 2.124 review). Such a key passes row-level security.
+ */
+export function looksLikeSecretSupabaseKey(value: string): boolean {
+  if (value.startsWith('sb_secret_')) return true;
+  const parts = value.split('.');
+  if (parts.length !== 3 || parts[1] === undefined) return false;
+  try {
+    const claims: unknown = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8'));
+    // Only a key that says it is the public one (role anon) is taken.
+    return !(
+      typeof claims === 'object' &&
+      claims !== null &&
+      'role' in claims &&
+      claims.role === 'anon'
+    );
+  } catch {
+    return false;
+  }
+}
 const secretText = (minLength: number) =>
   z.string().trim().min(minLength, `must be at least ${minLength} characters`);
 
@@ -73,6 +95,7 @@ export const fields = {
   START_A_LEAGUE_PER_DAY: { secret: false },
   SUPABASE_URL: { secret: false },
   SUPABASE_SECRET_KEY: { secret: true },
+  SUPABASE_PUBLISHABLE_KEY: { secret: false },
   TURNSTILE_SITE_KEY: { secret: false },
   TURNSTILE_SECRET_KEY: { secret: true },
   RESEND_API_KEY: { secret: true },
@@ -286,6 +309,20 @@ const schema = z.object({
   // tests sign in on the stand-in.
   SUPABASE_URL: webUrl.optional(),
   SUPABASE_SECRET_KEY: secretText(16).optional(),
+  // The project's public key, for pages to listen to live updates on its Realtime service
+  // (step 2.124, T-991): public by design. Staging and production only; left out, nothing is
+  // published live and pages ask for a game's snapshot again every 5 seconds (T-119).
+  SUPABASE_PUBLISHABLE_KEY: z
+    .string()
+    .trim()
+    .regex(/^[A-Za-z0-9._-]{20,400}$/, 'must be the project’s publishable key')
+    // Written into every home and schedule page: a secret key put here by mistake would be
+    // handed to every visitor, so the vendor's two kinds of secret key are refused (review).
+    .refine(
+      (value) => !looksLikeSecretSupabaseKey(value),
+      'must be the public key, never a secret one',
+    )
+    .optional(),
   // The bot check in front of sign-in and sign-up (T4 §6, record 081): Cloudflare
   // Turnstile's public site key and its secret key. Production needs both; staging takes
   // both or neither (neither switches the check off, T-270); local work and tests use the
@@ -348,6 +385,7 @@ const optional: readonly ConfigName[] = [
   'STRIPE_WEBHOOK_SECRET',
   'SUPABASE_URL',
   'SUPABASE_SECRET_KEY',
+  'SUPABASE_PUBLISHABLE_KEY',
   'TURNSTILE_SITE_KEY',
   'TURNSTILE_SECRET_KEY',
   'RESEND_API_KEY',
