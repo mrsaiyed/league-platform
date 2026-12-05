@@ -189,6 +189,12 @@ export type WebPorts = Omit<ContextDeps, 'siteOrigin'> & {
    */
   readonly testCopy: boolean;
   /**
+   * The origins a sign-in form's post is sent on to besides our own (step 2.235, T-983):
+   * the sign-in service's and Google's, only where "Continue with Google" really leaves
+   * (startup.ts). The proxy names them in the page policy's form-action. Left out, none.
+   */
+  readonly formTargets?: readonly string[];
+  /**
    * Whether a request with these headers may be answered at all. The made-up world, and any
    * ports that carry the local tools (the made-up database's), answer only one addressed to
    * this computer's names (or its own `.test` name) and not passed on by another server

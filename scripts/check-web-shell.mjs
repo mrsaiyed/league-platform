@@ -1962,10 +1962,11 @@ const securityHeaders = {
 /**
  * The script policy every answer the proxy handles carries (T-79, record 081): scripts only
  * from our own address or with the answer's own nonce, no plugins, no <base>, no frames, and
- * never in another site's frame. The nonce is 18 random bytes, written as 24 characters.
+ * never in another site's frame; and since step 2.235 (T-983) everything else only from our
+ * own address, styles inline too, pictures from memory too, and forms posting only to us. The nonce is 18 random bytes, written as 24 characters.
  */
 const scriptPolicy =
-  /^script-src 'self' 'nonce-([A-Za-z0-9+/]{24})'; object-src 'none'; base-uri 'none'; frame-src 'none'; frame-ancestors 'none'$/;
+  /^default-src 'self'; script-src 'self' 'nonce-([A-Za-z0-9+/]{24})'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self'; form-action 'self'; object-src 'none'; base-uri 'none'; frame-src 'none'; frame-ancestors 'none'$/;
 
 /** A kept logo's own policy (proxy.ts, T-838): nothing loads, framed by nobody, sandboxed. */
 const logoPolicy = "default-src 'none'; frame-ancestors 'none'; sandbox";
@@ -2444,7 +2445,7 @@ async function sameAsNoLeague(origin) {
 async function checkScriptPolicy(origin) {
   const found = [];
   const fixed =
-    "script-src 'self'; object-src 'none'; base-uri 'none'; frame-src 'none'; frame-ancestors 'none'";
+    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self'; form-action 'self'; object-src 'none'; base-uri 'none'; frame-src 'none'; frame-ancestors 'none'";
   const https = securityHeaders['strict-transport-security'];
   const home = await (await fetch(`${origin}/north-valley`)).text();
   const chunk = /<script src="(\/_next\/static\/[^"]+\.js)"/.exec(home)?.[1];

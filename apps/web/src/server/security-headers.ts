@@ -10,9 +10,18 @@
 // it copies the proxy's answer headers into the request; record 081). So a script that reached a page any other way (a
 // name, a post, an address typed into a field that a page drew without escaping) does
 // not run: it has no nonce, and inline code and `javascript:` addresses are refused.
-// Nothing else is restricted here: styles, pictures, fonts and what a page may fetch are
-// left to later steps, since our own pages draw styles inline (the design's variables).
-//
+// Step 2.235 (T-983, the area 5 lead's review of step 2.98) closes what markup could still do:
+// - a form, or a button's `formaction`, sends what was typed only to our own address and to
+//   the addresses the sign-in service's Google redirect truly passes through (form-action;
+//   Chrome checks every redirect of a form's post as well, which the browser test proves);
+// - everything else loads only from our own address (default-src 'self'), pictures also from
+//   the browser's own memory (`blob:`, the logo preview; `data:`), and what a page fetches only
+//   from us and the bot check (connect-src);
+// - styles only from our own address and inline. Inline stays allowed (T-984): every league
+//   page draws its design as one inline style block, and a nonce on it would not survive the
+//   app's in-page navigation (each one is a new answer with a new nonce). So a stylesheet of
+//   another site is refused, but a style written into a page is not: that hole is named in
+//   record 081 until the design is served as a stylesheet of our own address.
 // Frames: no other site may put our pages in a frame (frame-ancestors), and our pages show
 // a frame only from the bot check's own origin (Cloudflare Turnstile, in staging and
 // production). The embeds of C-9 (YouTube, maps and the rest) are added with the step that
@@ -27,6 +36,11 @@ export type PolicyOptions = {
   /** Where the bot check's script and frame come from, if anywhere but our own address. */
   readonly botCheckOrigin?: string | undefined;
   /**
+   * Origins a form's post may be sent on to besides our own (the sign-in service's Google
+   * redirect, signInFormOrigins in providers; T-983). Left out, forms post only to us.
+   */
+  readonly formTargets?: readonly string[] | undefined;
+  /**
    * `next dev` only: React rebuilds the server's error stacks with `eval` there. Never in a
    * built server (`next start`), whatever else is set.
    */
@@ -35,13 +49,20 @@ export type PolicyOptions = {
 
 /** The Content-Security-Policy header's value. */
 export function contentSecurityPolicy(options: PolicyOptions = {}): string {
+  const bot = options.botCheckOrigin === undefined ? [] : [options.botCheckOrigin];
   const scripts = ["'self'"];
   if (options.nonce !== undefined) scripts.push(`'nonce-${options.nonce}'`);
-  if (options.botCheckOrigin !== undefined) scripts.push(options.botCheckOrigin);
+  scripts.push(...bot);
   if (options.development === true) scripts.push("'unsafe-eval'");
-  const frames = options.botCheckOrigin === undefined ? ["'none'"] : [options.botCheckOrigin];
+  const frames = bot.length === 0 ? ["'none'"] : bot;
+  const forms = ["'self'", ...(options.formTargets ?? [])];
   return [
+    "default-src 'self'",
     `script-src ${scripts.join(' ')}`,
+    `style-src ${["'self'", "'unsafe-inline'", ...bot].join(' ')}`,
+    "img-src 'self' blob: data:",
+    `connect-src ${["'self'", ...bot].join(' ')}`,
+    `form-action ${forms.join(' ')}`,
     "object-src 'none'",
     "base-uri 'none'",
     `frame-src ${frames.join(' ')}`,

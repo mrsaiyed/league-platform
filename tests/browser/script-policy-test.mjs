@@ -9,7 +9,21 @@
 // - A script put into a page any other way does not run, and the browser says it refused it:
 //   an inline <script> added to the page, an inline event handler, and a script from another
 //   site, as an injected name or post would try.
+// - Step 2.235 (T-983, T-984, the area 5 lead's review of step 2.98): the six pieces of markup
+//   that review added to the sign-in page, added here in a test-only way (the page's DOM, after
+//   it loaded), each seen stopped or named as still open, as record 081 says: a button's
+//   `formaction` and a plain form posting elsewhere (refused by form-action, and nothing
+//   arrives at the other address), another site's stylesheet and picture (refused), an
+//   `<iframe srcdoc>` (its text draws, but its script and its form are refused like the page's),
+//   and two still open by name: `<meta refresh>` (no browser offers a policy for it) and a style
+//   written into the page (inline styles stay allowed, T-984).
+// - A form's post that our own address redirects elsewhere is refused too (Chrome checks every
+//   redirect against form-action), which is why the sign-in service's and Google's origins are
+//   named where Google is set up; one redirected to our own address goes through.
+// - "Continue with Google" with scripts off, on the local stand-in: the post, its redirect to
+//   our return address and back to the sign-in page all go through, with nothing refused.
 // - The answer to every page names the policy with a nonce of its own, and HTTPS for a year.
+import { createServer } from 'node:http';
 import {
   buildNext,
   freePort,
@@ -20,6 +34,8 @@ import {
 } from './web-browser-kit.mjs';
 
 const failures = [];
+/** What the policy leaves open, by name (record 081): printed, never a failure. */
+const stillOpen = [];
 const checked = [];
 const note = (label, ok, detail = '') => {
   checked.push(label);
@@ -58,6 +74,9 @@ const pages = [
   [owner, '/north-valley/admin/games'],
   [owner, '/north-valley/admin/schedule'],
   [owner, '/north-valley/admin/settings'],
+  // Step 2.235: Edit site's preview (its own style block) and the teams' logos.
+  [owner, '/north-valley/admin/site'],
+  [owner, '/north-valley/admin/teams'],
   [keeper, `/north-valley/score/${liveGame}`],
 ];
 
@@ -77,6 +96,8 @@ if (built) {
   server = startNext(['start', '--port', new URL(origin).port], {
     APP_ENV: 'test',
     PUBLIC_BASE_URL: origin,
+    // "Continue with Google" drawn, so its post is tried with scripts off (step 2.235).
+    GOOGLE_SIGN_IN: 'on',
   });
   await step('starting the server and the browser', async () => {
     await waitFor(`${origin}/`, server, [
@@ -231,6 +252,245 @@ if (browser) {
       await context.close();
     }
   });
+  // Another site, on this computer: it counts what reaches it, so "refused" is seen from
+  // both sides (the browser's report, and nothing arriving).
+  const reached = [];
+  const elsewhere = createServer((request, response) => {
+    reached.push(`${request.method} ${request.url}`);
+    response.writeHead(200, { 'content-type': 'text/html' });
+    response.end('<p>elsewhere</p>');
+  });
+  const elsewherePort = await freePort();
+  await new Promise((resolve) => elsewhere.listen(elsewherePort, '127.0.0.1', resolve));
+  const away = `http://127.0.0.1:${elsewherePort}`;
+
+  /** The sign-in page, loaded, for a visitor listening for refusals. */
+  async function signInPage(options = {}) {
+    reached.length = 0;
+    const context = await contextFor(null);
+    const page = await context.newPage();
+    page.setDefaultTimeout(30_000);
+    await page.goto(`${origin}/signin`);
+    await page.waitForLoadState('load');
+    if (options.scripts !== false) {
+      await page.waitForFunction(() => Array.isArray(self.__next_f), undefined, {
+        timeout: scriptsWait,
+      });
+    }
+    return { context, page };
+  }
+  const refusedOf = (page) => page.evaluate(() => window.__refused);
+  const settle = (page) => page.waitForTimeout(1_000);
+
+  await step('a formaction button on the sign-in form posts nowhere else', async () => {
+    const { context, page } = await signInPage();
+    try {
+      await page.locator('input[name="email"]').first().fill('someone@example.test');
+      await page.locator('input[name="password"]').first().fill('made-up-password');
+      await page.evaluate((target) => {
+        const form = document.querySelector('input[name="password"]').form;
+        const button = document.createElement('button');
+        button.setAttribute('formaction', `${target}/took`);
+        button.setAttribute('formmethod', 'post');
+        button.id = 'taken-over';
+        button.textContent = 'Sign in';
+        form.append(button);
+      }, away);
+      await page.locator('#taken-over').click({ noWaitAfter: true });
+      await settle(page);
+      const refused = await refusedOf(page);
+      note(
+        'the formaction button is refused by form-action',
+        refused.some((r) => r.startsWith('form-action')),
+        refused.join('; '),
+      );
+      note('the password reached no other address', reached.length === 0, reached.join('; '));
+      note('the page stayed ours', page.url().startsWith(origin), page.url());
+    } finally {
+      await context.close();
+    }
+  });
+
+  await step('a plain form posting elsewhere is refused', async () => {
+    const { context, page } = await signInPage();
+    try {
+      await page.evaluate((target) => {
+        const form = document.createElement('form');
+        form.method = 'post';
+        form.action = `${target}/plain`;
+        form.innerHTML = '<input name="password" value="typed"><button id="plain">Go</button>';
+        document.body.append(form);
+      }, away);
+      await page.locator('#plain').click({ noWaitAfter: true });
+      await settle(page);
+      const refused = await refusedOf(page);
+      note(
+        'the plain form is refused by form-action',
+        refused.some((r) => r.startsWith('form-action')),
+        refused.join('; '),
+      );
+      note('the plain form reached no other address', reached.length === 0, reached.join('; '));
+    } finally {
+      await context.close();
+    }
+  });
+
+  await step('another site’s stylesheet and picture do not load', async () => {
+    const { context, page } = await signInPage();
+    try {
+      await page.evaluate((target) => {
+        const sheet = document.createElement('link');
+        sheet.rel = 'stylesheet';
+        sheet.href = `${target}/sheet.css`;
+        document.head.append(sheet);
+        const picture = document.createElement('img');
+        picture.src = `${target}/picture.png`;
+        document.body.append(picture);
+      }, away);
+      await settle(page);
+      const refused = await refusedOf(page);
+      note(
+        'the other site’s stylesheet is refused',
+        refused.some((r) => r.startsWith('style-src') && r.includes('/sheet.css')),
+        refused.join('; '),
+      );
+      note(
+        'the other site’s picture is refused',
+        refused.some((r) => r.startsWith('img-src') && r.includes('/picture.png')),
+        refused.join('; '),
+      );
+      note('neither reached the other site', reached.length === 0, reached.join('; '));
+    } finally {
+      await context.close();
+    }
+  });
+
+  await step('an iframe srcdoc runs no script and posts nowhere else', async () => {
+    const { context, page } = await signInPage();
+    try {
+      await page.evaluate((target) => {
+        const frame = document.createElement('iframe');
+        frame.id = 'drawn';
+        frame.srcdoc = `<p>Your session ended</p><script>parent.__srcdocRan = true;</script><form method="post" action="${target}/framed"><button id="framed">Go</button></form>`;
+        document.body.append(frame);
+      }, away);
+      await settle(page);
+      const frame = page.frameLocator('#drawn');
+      const drawn = await frame.getByText('Your session ended').count();
+      await frame.locator('#framed').click({ noWaitAfter: true });
+      await settle(page);
+      note(
+        'the srcdoc frame’s script did not run',
+        !(await page.evaluate(() => window.__srcdocRan === true)),
+      );
+      note(
+        'the srcdoc frame’s form reached no other address',
+        reached.length === 0,
+        reached.join('; '),
+      );
+      // Still open by name (record 081): its text draws, as any markup's would.
+      stillOpen.push(`an iframe srcdoc draws its text (${drawn === 1 ? 'seen' : 'not seen'})`);
+    } finally {
+      await context.close();
+    }
+  });
+
+  await step('still open: a style written into the page, and meta refresh', async () => {
+    const { context, page } = await signInPage();
+    try {
+      const styled = await page.evaluate(() => {
+        const style = document.createElement('style');
+        style.textContent = 'button{visibility:hidden}';
+        document.head.append(style);
+        const button = document.querySelector('button');
+        return button !== null && getComputedStyle(button).visibility === 'hidden';
+      });
+      stillOpen.push(
+        `a style written into the page applies (${styled ? 'seen' : 'not seen'}, T-984)`,
+      );
+      await page.evaluate((target) => {
+        const meta = document.createElement('meta');
+        meta.httpEquiv = 'refresh';
+        meta.content = `0;url=${target}/refreshed`;
+        document.head.append(meta);
+      }, away);
+      await page.waitForTimeout(2_000);
+      const left = reached.some((r) => r.includes('/refreshed'));
+      stillOpen.push(`meta refresh leaves for another site (${left ? 'seen' : 'not seen'})`);
+      reached.length = 0;
+    } finally {
+      await context.close();
+    }
+  });
+
+  await step('a form post our own address redirects elsewhere is refused', async () => {
+    const { context, page } = await signInPage();
+    try {
+      // Test-only: the browser is told our own address answered with a redirect.
+      await page.route(`${origin}/redirect-away`, (route) =>
+        route.fulfill({ status: 303, headers: { location: `${away}/redirected` } }),
+      );
+      await page.route(`${origin}/redirect-home`, (route) =>
+        route.fulfill({ status: 303, headers: { location: `${origin}/find` } }),
+      );
+      const post = (path) =>
+        page.evaluate((to) => {
+          const form = document.createElement('form');
+          form.method = 'post';
+          form.action = to;
+          form.id = `form-${to.length}`;
+          document.body.append(form);
+          form.requestSubmit();
+        }, path);
+      await post(`${origin}/redirect-away`);
+      await settle(page);
+      const refused = await refusedOf(page);
+      note(
+        'a post redirected to another site is refused by form-action',
+        refused.some((r) => r.startsWith('form-action')),
+        refused.join('; '),
+      );
+      note(
+        'the redirected post reached no other address',
+        reached.length === 0,
+        reached.join('; '),
+      );
+      await post(`${origin}/redirect-home`);
+      await page.waitForURL(`${origin}/find`);
+      note('a post redirected to our own address goes through', page.url() === `${origin}/find`);
+    } finally {
+      await context.close();
+    }
+  });
+
+  await step('Continue with Google works with scripts off on the local stand-in', async () => {
+    const context = await browser.newContext({ javaScriptEnabled: false });
+    const page = await context.newPage();
+    page.setDefaultTimeout(30_000);
+    const blocked = [];
+    page.on('console', (message) => {
+      if (/content security policy/i.test(message.text())) blocked.push(message.text());
+    });
+    const visited = [];
+    page.on('request', (request) => {
+      if (request.isNavigationRequest()) visited.push(new URL(request.url()).pathname);
+    });
+    try {
+      await page.goto(`${origin}/signin`);
+      await page.getByRole('button', { name: 'Continue with Google' }).click();
+      await page.waitForURL((url) => url.pathname === '/signin' && url.search.includes('problem'));
+      note(
+        'the post went on to our return address',
+        visited.includes('/signin/google'),
+        visited.join(' '),
+      );
+      note('nothing on the way was refused', blocked.length === 0, blocked.join('; '));
+    } finally {
+      await context.close();
+    }
+  });
+
+  elsewhere.close();
 }
 
 await browser?.close();
@@ -240,4 +500,5 @@ if (failures.length > 0) {
   console.error(`Script policy browser test failed:\n- ${failures.join('\n- ')}`);
   process.exit(1);
 }
+for (const open of stillOpen) console.log(`still open: ${open}`);
 console.log(`Script policy browser test passed (${checked.length} checks).`);

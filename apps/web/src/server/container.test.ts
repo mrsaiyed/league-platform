@@ -153,11 +153,14 @@ async function refusal(settings: Setting): Promise<string> {
 describe('container.ts in staging, wired for real', () => {
   it('starts on the database through the real sign-in service, with no stand-in anywhere', async () => {
     const { auth, settings } = await world();
-    const ports = await webPortsWith(settings);
+    // Google set up, as it may be on the test copy: still nothing leaves for it (T-983).
+    const ports = await webPortsWith({ ...settings, GOOGLE_SIGN_IN: 'on' });
     expect(standInsReached).toEqual([]);
     expect(ports.madeUpWorld).toBe(false);
     // The test copy says so, and takes only made-up addresses for a code (step 2.205).
     expect(ports.testCopy).toBe(true);
+    // Google never leaves the test copy, so its forms post only to our own address.
+    expect(ports.formTargets).toEqual([]);
     expect(ports.localTools).toBeNull();
     // A real database answers every request: nothing is kept to this computer's names.
     expect(ports.answers(new Headers({ host: 'leagues.example.com' }))).toBe(true);
