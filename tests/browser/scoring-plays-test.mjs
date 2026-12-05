@@ -509,10 +509,11 @@ async function shortGame(browser, size, face, { afterRenewal = false } = {}) {
       // Before the first play Undo names the lineup it would take back, and Redo is greyed.
       note(
         `${at}: before the first basket Undo names the lineup it would take back; Redo is greyed`,
-        (await c.undoButton.getAttribute('aria-label')).startsWith('Undo Bears starters: ') &&
+        (await c.undoName()).startsWith('Undo ') &&
+          (await c.undoName()).includes('Bears starters: ') &&
           (await c.redoButton.getAttribute('aria-disabled')) === 'true' &&
           (await c.redoButton.getAttribute('aria-label')) === 'Redo: nothing to bring back',
-        await c.undoButton.getAttribute('aria-label'),
+        await c.undoName(),
       );
       await c.root.locator('[data-clock-toggle][data-state="start"]:not([data-resting])').tap();
       await c.root.locator('[data-clock-toggle][data-state="pause"]').waitFor();
@@ -534,11 +535,13 @@ async function shortGame(browser, size, face, { afterRenewal = false } = {}) {
       await quiet();
       await play('away', 7, 'p3');
       note(
-        `${at}: Undo names the wrong basket: shortest on the button, in full for a screen reader`,
-        (await c.undoButton.getAttribute('aria-label')) === 'Undo #7 Uma Bearsley +3' &&
+        `${at}: Undo names the wrong basket: shortest on the button, in full for a screen reader, its name starting with the shown words`,
+        ['Undo +3 #7 Uma, #7 Uma Bearsley +3', 'Undo #7 Uma Bearsley +3'].includes(
+          await c.undoName(),
+        ) &&
           (await c.undoNames()) === '#7 Uma Bearsley +3' &&
           (await c.undoButton.locator('.court-turn-short').textContent()) === '+3 #7 Uma',
-        await c.undoButton.getAttribute('aria-label'),
+        await c.undoName(),
       );
       await c.recorded(() => c.root.locator('[data-undo]:not([data-resting])').tap());
       await said(/^Undone: #7 Uma Bearsley \+3\.$/);
@@ -546,12 +549,12 @@ async function shortGame(browser, size, face, { afterRenewal = false } = {}) {
         `${at}: one tap on Undo took the basket back and said so`,
         JSON.stringify(await c.score()) === '{"home":4,"away":3}' &&
           (await c.points('away', 7)) === 0 &&
-          (await c.undoButton.getAttribute('aria-label')) === 'Undo #9 Pia H. +2' &&
+          ['Undo +2 #9 Pia H., #9 Pia H. +2', 'Undo #9 Pia H. +2'].includes(await c.undoName()) &&
           (await c.redoButton.getAttribute('aria-label')) === 'Redo #7 Uma Bearsley +3' &&
           (await c.redoButton.getAttribute('aria-disabled')) === null,
         JSON.stringify({
           score: await c.score(),
-          undo: await c.undoButton.getAttribute('aria-label'),
+          undo: await c.undoName(),
           redo: await c.redoButton.getAttribute('aria-label'),
         }),
       );

@@ -111,6 +111,7 @@ export const enAdminImport = {
   'admin.import.fileName': 'File: {name}',
   'admin.import.gamesReady_one': '{count} game can be added.',
   'admin.import.gamesReady_other': '{count} games can be added.',
+  'admin.import.gamesTableLabel': 'Games in the file, a table that scrolls sideways',
   'admin.import.gamesTitle': 'Games in the file',
   'admin.import.help':
     'Save the spreadsheet as CSV (UTF-8). Give it one row per game with columns for the date, home team and away team, and if you have them the time, venue, court, {word:round}, game number and final scores. Team and venue names must match the ones in this season. A score decided in overtime can carry the mark after it, such as “61-60 OT” or “61 2OT”.',
@@ -198,6 +199,7 @@ export const enAdminImport = {
   'admin.import.people.role.player': 'Player',
   'admin.import.people.rosterCount_one': '{count} place on a team roster.',
   'admin.import.people.rosterCount_other': '{count} places on team rosters.',
+  'admin.import.people.rowsTableLabel': 'Rows in the file, a table that scrolls sideways',
   'admin.import.people.rowsTitle': 'Rows',
   'admin.import.people.sameInFileApart': 'These are different people: add one for each row',
   'admin.import.people.sameInFileHelp':

@@ -52,8 +52,11 @@ function TurnMark({ forward = false }: { readonly forward?: boolean }) {
  * Undo and Redo (I1, I3). Undo names its play on the button: shortest where the row is
  * narrow ("+2 #5 Ned": what happened first, then the number, so a line cut short loses
  * the name), in the tracker's full words where there is room, and always in full for a
- * screen reader. With nothing to act on each is greyed, and still says why when tapped:
- * a hint that needs a mouse never would on a tablet.
+ * screen reader. Undo's name is what it shows (step 2.81, T-998): it starts with exactly
+ * the words on the screen, so a voice-control user says what they see ("Undo +2 #5
+ * Ned"), and where the short play is shown, the full play follows after a comma, in
+ * words that draw nothing (`court-turn-more`). With nothing to act on each is greyed,
+ * and still says why when tapped: a hint that needs a mouse never would on a tablet.
  */
 export function UndoRedo(props: {
   readonly t: Translate;
@@ -69,20 +72,23 @@ export function UndoRedo(props: {
         className="court-turn"
         data-undo=""
         aria-disabled={undo === null ? true : undefined}
-        aria-label={
-          undo === null ? t('tracker.undo.nothing') : t('tracker.undo.label', { play: undo.text })
-        }
+        aria-label={undo === null ? t('tracker.undo.nothing') : undefined}
         onClick={on.undo}
       >
         <span className="court-turn-head">
           <TurnMark />
           <span className="court-turn-word">{t('tracker.undo.button')}</span>
         </span>
+        {/* Spaces that draw nothing in a flex box, so the name reads "Undo +2 #5 Ned". */}
         {undo === null ? null : (
-          <span className="court-turn-play" data-undo-play="" aria-hidden="true">
-            <span className="court-turn-short">{undo.short}</span>
-            <span className="court-turn-full">{undo.text}</span>
-          </span>
+          <>
+            {' '}
+            <span className="court-turn-play" data-undo-play="">
+              <span className="court-turn-short">{undo.short}</span>{' '}
+              <span className="court-turn-full">{undo.text}</span>
+            </span>
+            <span className="court-turn-more">{t('tracker.undo.more', { play: undo.text })}</span>
+          </>
         )}
       </button>
       <button

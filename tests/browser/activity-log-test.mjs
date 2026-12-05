@@ -17,6 +17,7 @@
 import {
   answered,
   accessibilityProblems,
+  axeProblems,
   binAnswer,
   buildNext,
   freePort,
@@ -83,7 +84,7 @@ if (built) {
       await Promise.all([p.waitForURL(url), locator.click()]);
     };
     const checks = async (p, label) => {
-      const problems = await accessibilityProblems(p);
+      const problems = [...(await accessibilityProblems(p)), ...(await axeProblems(p))];
       note(`accessibility: ${label}`, problems.length === 0, problems.join('; '));
       const wide = await p.evaluate(
         () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,

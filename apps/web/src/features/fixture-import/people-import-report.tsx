@@ -352,8 +352,15 @@ export function PeopleImportReport({
       {view.status === 'ready' && view.rows.length > 0 ? (
         <section aria-labelledby="people-import-rows">
           <h3 id="people-import-rows">{t('admin.import.people.rowsTitle')}</h3>
-          {/* A wide table scrolls by itself at phone width, never the whole page (A-2). */}
-          <div className="staff-table-box">
+          {/* A wide table scrolls by itself at phone width, never the whole page (A-2); the box
+          is a named stop for the keyboard, so its arrow keys scroll it too (axe
+          scrollable-region-focusable). */}
+          <div
+            className="staff-table-box"
+            role="region"
+            aria-label={t('admin.import.people.rowsTableLabel')}
+            tabIndex={0}
+          >
             <table className="staff-table">
               <thead>
                 <tr>

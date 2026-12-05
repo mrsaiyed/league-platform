@@ -139,7 +139,7 @@ describe('Start and Pause (T2)', () => {
     );
     // A screen reader is told both in full, and nothing of the short form twice.
     expect(tag(one, 'data-timeouts-open')).toContain(
-      'aria-label="Timeouts: Hawks 1 left, Bears 2 left"',
+      'aria-label="Timeouts 1 2: Hawks 1 left, Bears 2 left"',
     );
     expect(tag(one, 'class="court-timeouts-left"')).toContain('aria-hidden="true"');
     expect(one).not.toContain('data-none');
@@ -148,7 +148,7 @@ describe('Start and Pause (T2)', () => {
     expect(tag(none, 'data-timeouts-left="home"')).toContain('data-none=""');
     expect(tag(none, 'data-timeouts-left="away"')).not.toContain('data-none');
     expect(tag(none, 'data-timeouts-open')).toContain(
-      'aria-label="Timeouts: Hawks none left, Bears 2 left"',
+      'aria-label="Timeouts 0 2: Hawks none left, Bears 2 left"',
     );
   });
 });
@@ -472,15 +472,17 @@ describe('timeouts (G3 to G7)', () => {
     // Written short, as the bench's chip is; a screen reader is told in full.
     expect(words(chip(tippedOff()))).toBe('Timeouts 5');
     expect(tag(chip(tippedOff()), 'data-timeouts-chip')).toContain(
-      'aria-label="Hawks: 5 timeouts left"',
+      'aria-label="Timeouts 5: Hawks has 5 left"',
     );
     const none = played([call('home', 60), call('home', 60)], tippedOff(basketball.HALVES));
     const one = chip(played([{ type: 'untimeout', side: 'home' }], none));
     expect(words(one)).toBe('Timeouts 1');
-    expect(tag(one, 'data-timeouts-chip')).toContain('aria-label="Hawks: 1 timeout left"');
+    expect(tag(one, 'data-timeouts-chip')).toContain('aria-label="Timeouts 1: Hawks has 1 left"');
     expect(words(chip(none))).toBe('Timeouts 0');
     expect(tag(chip(none), 'data-timeouts-chip')).toContain('data-none=""');
-    expect(tag(chip(none), 'data-timeouts-chip')).toContain('aria-label="Hawks: no timeouts left"');
+    expect(tag(chip(none), 'data-timeouts-chip')).toContain(
+      'aria-label="Timeouts 0: Hawks has none left"',
+    );
   });
 });
 

@@ -578,6 +578,11 @@ const tileShort = (tile: PlayerTile, t: Translate): string =>
       ? t('tracker.player.unlistedShort')
       : t('tracker.player.unlistedPlace', { place: tile.unlistedPlace });
 
+/**
+ * A tile is named by what it shows (step 2.81, T-998): its name starts with exactly the
+ * words on the screen at that size, so a voice-control user says what they see ("3 Max"),
+ * and the player in full follows after a comma, in words that draw nothing.
+ */
 function TileButton({ t, tile, open, picking = false, onTap }: TileProps) {
   const name = tileLabel(tile, t);
   const where = t(tile.onCourt ? 'tracker.where.floor' : 'tracker.where.bench');
@@ -586,6 +591,10 @@ function TileButton({ t, tile, open, picking = false, onTap }: TileProps) {
     where,
     points: t.plural('tracker.tile.pointsCount', tile.points),
     fouls: t.plural('tracker.tile.foulsCount', tile.fouls),
+  });
+  const number = tile.number ?? t('tracker.tile.noNumber');
+  const more = t('tracker.tile.more', {
+    label: picking ? name : tile.fouledOut ? t('tracker.tile.labelOut', { label }) : label,
   });
   return (
     <button
@@ -598,34 +607,39 @@ function TileButton({ t, tile, open, picking = false, onTap }: TileProps) {
       data-unlisted={tile.unlisted ? '' : undefined}
       data-open={open ? '' : undefined}
       {...(picking
-        ? { 'aria-pressed': tile.picked, 'aria-label': name }
-        : {
-            'aria-expanded': open,
-            'aria-controls': padId,
-            'aria-label': tile.fouledOut ? t('tracker.tile.labelOut', { label }) : label,
-          })}
+        ? { 'aria-pressed': tile.picked }
+        : { 'aria-expanded': open, 'aria-controls': padId })}
       onClick={(event) => onTap(tile.id, event)}
     >
+      {/* Spaces that draw nothing in these flex boxes: the name reads "3 Max 2F 4 pts". */}
       <span className="court-tile-number" data-none={tile.number === null ? '' : undefined}>
-        {tile.number ?? t('tracker.tile.noNumber')}
-      </span>
+        {number}
+      </span>{' '}
       <span className="court-tile-name">{tileShort(tile, t)}</span>
       {picking ? null : (
-        <span className="court-tile-stats">
-          {tile.fouledOut ? <span className="court-tile-out">{t('tracker.tile.out')}</span> : null}
-          <span className="court-tile-fouls" data-fouls={tile.fouls}>
-            {t('tracker.tile.fouls', { count: tile.fouls })}
+        <>
+          {' '}
+          <span className="court-tile-stats">
+            {tile.fouledOut ? (
+              <>
+                <span className="court-tile-out">{t('tracker.tile.out')}</span>{' '}
+              </>
+            ) : null}
+            <span className="court-tile-fouls" data-fouls={tile.fouls}>
+              {t('tracker.tile.fouls', { count: tile.fouls })}
+            </span>{' '}
+            <span className="court-tile-points" data-points={tile.points}>
+              {t('tracker.tile.points', { count: tile.points })}
+            </span>
           </span>
-          <span className="court-tile-points" data-points={tile.points}>
-            {t('tracker.tile.points', { count: tile.points })}
-          </span>
-        </span>
+        </>
       )}
       {picking || !tile.onCourt ? null : (
         <span className="court-tile-minutes" data-minutes-of={tile.id}>
           {basketball.formatMinutes(tile.ms)}
         </span>
       )}
+      <span className="court-sr">{more}</span>
     </button>
   );
 }
