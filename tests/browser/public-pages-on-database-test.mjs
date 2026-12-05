@@ -615,8 +615,16 @@ async function scanServed(world, at, leaguesOf) {
     );
     for (const address of teamPages) {
       const team = await fetchText(address, cookie);
-      for (const [, id] of team.text.matchAll(/name="entry" value="([0-9a-f-]{36})"/g)) {
-        placeIds.add(id);
+      // Since step 2.184 a roster line's form opens on its own ("Edit", `?edit=`): open each.
+      const lines = [
+        address,
+        ...new Set(linksIn(team.raw).filter((href) => /[?&]edit=/.test(href))),
+      ];
+      for (const line of lines) {
+        const page = line === address ? team : await fetchText(line, cookie);
+        for (const [, id] of page.text.matchAll(/name="entry" value="([0-9a-f-]{36})"/g)) {
+          placeIds.add(id);
+        }
       }
     }
     // Every public page, followed from the home page as a visitor follows its links.
