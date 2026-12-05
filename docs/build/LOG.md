@@ -4,6 +4,8 @@ Moved out of `STATUS.md` on 2026-11-22 so that the status stays short (USAGE.md,
 
 ## Entries
 
+- 2026-12-05 03:59 UTC — Step 2.190 landed (parts 3-4, 2026-12-05): a new team is in the standings before it plays; players level are drawn alike and the leaders say which teams they leave out; a strip's label never breaks inside a word; the totals strip fills its column at 1280; Correct this result reads again on return. Tab titles and Results/Roster order were already right.
+
 - 2026-12-05 03:04 UTC — 2.184 landed whole: part 3 makes Add a player its own part of a team's page; an add's answer stays there for the next player (S-330 change, decided for you).
 
 - 2026-12-05 02:44 UTC — 2.166 landed: past fixture imports stay listed with their undo while it can work; games already in the schedule are named before anything is added; an unknown team's problem lists the season's teams (S-332 decided for you, T-975).
