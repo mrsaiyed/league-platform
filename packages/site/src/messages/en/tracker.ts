@@ -797,6 +797,7 @@ export const enTracker = {
   'tracker.tile.foulsCount_other': '{count} fouls',
   'tracker.tile.label': '{player}, {where}, {points}, {fouls}',
   'tracker.tile.labelOut': '{label}, fouled out',
+  'tracker.tile.more': ', {label}',
   'tracker.tile.noNumber': '–',
   'tracker.tile.out': 'Out',
   'tracker.tile.points': '{count} pts',
@@ -875,7 +876,7 @@ export const enTracker = {
   'tracker.undo.doneStoppedShort': '{play} undone · clock stopped',
   'tracker.undo.doneSub': 'Undone: {out} is back on the court and {in} is on the bench.',
   'tracker.undo.doneSubShort': '{out} back on · {in} off',
-  'tracker.undo.label': 'Undo {play}',
+  'tracker.undo.more': ', {play}',
   'tracker.undo.nothing': 'Undo: nothing to take back',
   'tracker.unknownGame': 'We could not find that game.',
   // The upload page of a copy of a game (step 2.70): any phone or computer, signed in.

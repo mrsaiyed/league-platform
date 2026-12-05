@@ -582,7 +582,8 @@ export async function clockSteps(kit) {
       const fouled = c.root.locator(
         `[data-teams] [data-player="${await notOut.getAttribute('data-player')}"]`,
       );
-      const fouledName = (await fouled.getAttribute('aria-label')).split(',')[0];
+      // Its name is the words it shows, then the player in full after a comma (step 2.81).
+      const fouledName = ((await fouled.locator('.court-sr').textContent()) ?? '').split(', ')[1];
       await foul(c, 'home', fouled);
       await c.root.locator('[data-clock-toggle][data-state="start"]').waitFor();
       await said(c, `Foul on ${fouledName}. Clock stopped.`);

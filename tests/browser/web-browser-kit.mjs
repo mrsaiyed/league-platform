@@ -266,6 +266,22 @@ export async function axeProblems(page) {
     );
   }
   try {
+    // Colours are judged as they stay, not halfway through a fade: a sheet that fades in
+    // over 160 ms read its words at a fraction of their contrast once (step 2.81). Each
+    // animation that ends is let end, for 3 seconds at most; one that never ends (a mark
+    // that breathes) is judged as it is. Axe runs either way.
+    await target.evaluate(() =>
+      Promise.race([
+        Promise.all(
+          document
+            .getAnimations()
+            .filter((a) => a.effect?.getComputedTiming().endTime !== Infinity)
+            // A cancelled one rejects: it is gone, and nothing is left to wait for.
+            .map((a) => a.finished.catch(() => undefined)),
+        ),
+        new Promise((done) => setTimeout(done, 3000)),
+      ]),
+    );
     // A page evaluation, not a script tag: a page's own content rules cannot refuse it.
     await target.evaluate(axeSource);
     return await runAxe(target);
@@ -277,9 +293,14 @@ export async function axeProblems(page) {
 function runAxe(target) {
   return target.evaluate(async () => {
     const result = await window.axe.run(document, { resultTypes: ['violations'] });
-    return result.violations
-      .filter((v) => v.impact === 'serious' || v.impact === 'critical')
-      .map((v) => `axe ${v.id} (${v.impact}): ${v.nodes[0]?.target?.join(' ') ?? ''}`);
+    return (
+      result.violations
+        .filter((v) => v.impact === 'serious' || v.impact === 'critical')
+        // Every element a rule finds, not only its first: one fixed must not hide the next.
+        .flatMap((v) =>
+          v.nodes.map((node) => `axe ${v.id} (${v.impact}): ${node.target?.join(' ') ?? ''}`),
+        )
+    );
   });
 }
 

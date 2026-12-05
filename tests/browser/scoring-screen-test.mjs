@@ -1134,7 +1134,7 @@ if (browser) {
       note(
         'a player at the league’s foul limit is marked "Out" (D10)',
         /Out/i.test(await c.tile('away', a1).innerText()) &&
-          /fouled out/.test(await c.tile('away', a1).getAttribute('aria-label')),
+          /fouled out/.test(await c.tile('away', a1).textContent()),
       );
       const outPoints = await c.points('away', a1);
       await c.play('away', a1, 'p2');
