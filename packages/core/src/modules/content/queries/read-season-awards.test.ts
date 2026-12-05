@@ -24,6 +24,7 @@ const adultId = '01900000-0000-7000-8000-000000000092';
 const youthAward = '01900000-0000-7000-8000-000000000401';
 const adultAward = '01900000-0000-7000-8000-000000000402';
 const teamAward = '01900000-0000-7000-8000-000000000403';
+const noteAward = '01900000-0000-7000-8000-000000000404';
 
 const grantOf = (accountId: string, role: Grant['role']): Grant => ({
   id: `grant-${accountId}`,
@@ -76,6 +77,8 @@ function world() {
       given(youthAward, { personId: youthId, personName: 'Yusuf Haddadin' }),
       given(adultAward, { personId: adultId, personName: 'Omar Qasimi' }),
       given(teamAward, { teamId, teamName: 'Owls' }),
+      // An old site's name kept as a note (T-921): it may be a child's.
+      given(noteAward, { note: 'Zaynab Quddus' }),
     ],
     awardChoices: async () => ({
       rounds: [],
@@ -93,6 +96,7 @@ function world() {
         person: { firstName: 'Omar', lastName: 'Qasimi', isMinor: false, nameRequest: 'none' },
       }),
       publicRow(teamAward, { places: [], teamName: 'Owls', teamId }),
+      publicRow(noteAward, { places: [], note: 'Zaynab Quddus' }),
     ],
     // No audience read: youth, the careful reading. No settings stored: the defaults.
     leagueAudience: async () => undefined,
@@ -128,7 +132,12 @@ describe('content.read_season_awards (step 2.305, fix round 1)', () => {
       'Yusuf Haddadin',
       'Omar Qasimi',
       null,
+      null,
     ]);
+    expect(r.value.awards.find((a) => a.id === noteAward)).toMatchObject({
+      note: 'Zaynab Quddus',
+    });
+    expect(r.value.awards.some((a) => a.noteWithheld === true)).toBe(false);
     expect(r.value.choices.people.map((p) => p.id)).toEqual([youthId, adultId]);
   });
 
@@ -142,7 +151,14 @@ describe('content.read_season_awards (step 2.305, fix round 1)', () => {
       [youthAward, 'Yusuf H.', null],
       [adultAward, 'Omar Qasimi', null],
       [teamAward, null, 'Owls'],
+      [noteAward, null, null],
     ]);
+    // A kept note: that one is there, never its words (step 2.329, S-363).
+    expect(r.value.awards.find((a) => a.id === noteAward)).toMatchObject({
+      note: null,
+      noteWithheld: true,
+    });
+    expect(JSON.stringify(r.value)).not.toContain('Quddus');
     expect(r.value.choices.people).toEqual([]);
     expect(r.value.choices.teams).toEqual([{ id: teamId, name: 'Owls' }]);
     // The youth player's surname is nowhere in what the editor is sent.

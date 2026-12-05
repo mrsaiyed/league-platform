@@ -12,6 +12,7 @@ const leagueId = '01900000-0000-7000-8000-000000000001';
 const ownerId = '01900000-0000-7000-8000-0000000000a1';
 const adminId = '01900000-0000-7000-8000-0000000000a2';
 const strangerId = '01900000-0000-7000-8000-0000000000a3';
+const editorId = '01900000-0000-7000-8000-0000000000a4';
 const grantOf = (accountId: string, role: Grant['role']): Grant => ({
   id: `grant-${accountId}`,
   accountId,
@@ -91,8 +92,33 @@ describe('content.read_awards (step 2.282, T-921)', () => {
     const { deps, as } = world();
     expect(await readAwards(as(adminId), {}, deps)).toEqual({
       ok: true,
-      value: { types, notes, mayEdit: true },
+      value: { types, notes, mayEdit: true, seesPeople: true },
     });
+  });
+
+  it('tells an editor, who may not read people, that a name is kept, never the name (step 2.329, S-363)', async () => {
+    const { deps, as } = world([grantOf(adminId, 'admin'), grantOf(editorId, 'editor')]);
+    const result = await readAwards(as(editorId), {}, deps);
+    expect(result).toEqual({
+      ok: true,
+      value: {
+        types,
+        notes: [
+          {
+            awardId: 'award-1',
+            seasonName: 'Season 1',
+            roundNumber: 2,
+            typeName: 'Akhlaq',
+            withheld: true,
+            seasonInBin: false,
+          },
+        ],
+        // The editor may still remove the kept name: the admin's choice stays open.
+        mayEdit: true,
+        seesPeople: false,
+      },
+    });
+    expect(JSON.stringify(result)).not.toContain('Yusuf');
   });
 
   it('shows a kept name to nobody else: one with no grant, or a scorekeeper', async () => {

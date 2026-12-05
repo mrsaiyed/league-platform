@@ -744,6 +744,7 @@ export const readFields: Readonly<Record<string, ReadFields>> = {
       'notes[].seasonInBin',
       'notes[].seasonName',
       'notes[].typeName',
+      'seesPeople',
       'types[].cadence',
       'types[].id',
       'types[].name',
@@ -751,6 +752,25 @@ export const readFields: Readonly<Record<string, ReadFields>> = {
       'types[].sourceKey',
       'types[].version',
     ],
+    // Step 2.329 (S-363): an editor (no `people.read`) is told a name is kept, never its words.
+    byActor: {
+      editor: [
+        'mayEdit',
+        'notes[].awardId',
+        'notes[].roundNumber',
+        'notes[].seasonInBin',
+        'notes[].seasonName',
+        'notes[].typeName',
+        'notes[].withheld',
+        'seesPeople',
+        'types[].cadence',
+        'types[].id',
+        'types[].name',
+        'types[].sortOrder',
+        'types[].sourceKey',
+        'types[].version',
+      ],
+    },
   },
   'content.read_season_awards': {
     all: [
@@ -789,6 +809,7 @@ export const readFields: Readonly<Record<string, ReadFields>> = {
         'awards[].seasonId',
         'awards[].teamId',
         'awards[].teamName',
+        'awards[].noteWithheld',
         'awards[].typeName',
         'awards[].version',
         'choices.people[]',

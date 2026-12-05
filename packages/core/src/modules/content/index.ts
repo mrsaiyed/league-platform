@@ -16,7 +16,7 @@ export type {
   SponsorChange,
   SponsorRecord,
 } from './ports.ts';
-export { readAwards, type AwardsView } from './queries/read-awards.ts';
+export { readAwards, type AwardsView, type ShownKeptNote } from './queries/read-awards.ts';
 export {
   keptNoteShown,
   publicSeasonAwards,
@@ -44,6 +44,7 @@ export {
   readSeasonAwards,
   type ReadSeasonAwardsError,
   type SeasonAwardsView,
+  type ShownGivenAward,
 } from './queries/read-season-awards.ts';
 export {
   awardTypeNameMax,

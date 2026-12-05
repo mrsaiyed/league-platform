@@ -30,6 +30,8 @@ export const enAdminSettings = {
   'adminSettings.awards.noneGiven': 'No awards given in this season yet.',
   'adminSettings.awards.noteInBin': '(the season is in the bin)',
   'adminSettings.awards.noteLine': '{season}, {round}, {award}: {note}',
+  'adminSettings.awards.noteWithheld':
+    'a name from the old site (only those who may see people can read it)',
   'adminSettings.awards.notes': 'Names not matched',
   'adminSettings.awards.notesIntro':
     'These names from the old site matched nobody in the season. They are kept here, for you only: the awards page says “Name not matched”, and shows the name itself only in an adults’ league that shows full names. Remove a name you do not want kept.',
