@@ -20,6 +20,8 @@ export type SiteHistoryView = {
     /** Null when the publisher holds no role in the league now, or gave no name. */
     readonly publishedBy: string | null;
     readonly byYou: boolean;
+    /** Our staff, who hold no role here, so are named as staff (step 2.328, S-360). */
+    readonly byStaff: boolean;
   }[];
 };
 
@@ -37,6 +39,7 @@ export const listSiteReleases = defineCommand({
         publishedAt: release.publishedAt,
         publishedBy: release.publishedByName,
         byYou: release.publishedByAccountId === context.accountId,
+        byStaff: release.publishedByName === null && release.publishedByStaff,
       })),
     });
   },

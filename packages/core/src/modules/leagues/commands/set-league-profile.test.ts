@@ -47,6 +47,15 @@ describe('setLeagueProfile', () => {
     expect(db.state).toMatchObject({ city: null, timeZone: 'UTC' });
   });
 
+  // Step 2.328 (from 2.165): the zone is kept as chosen, never as the runtime's old name.
+  it('keeps Asia/Kolkata as Asia/Kolkata, not as its old name Asia/Calcutta', async () => {
+    const { db, deps } = setUp();
+    expect((await setLeagueProfile(owner, { ...input, timeZone: 'Asia/Kolkata' }, deps)).ok).toBe(
+      true,
+    );
+    expect(db.state.timeZone).toBe('Asia/Kolkata');
+  });
+
   it('refuses a time zone that is not a named one, and an email that is not one', async () => {
     const { db, deps } = setUp();
     expect(await setLeagueProfile(owner, { ...input, timeZone: 'EST' }, deps)).toMatchObject({

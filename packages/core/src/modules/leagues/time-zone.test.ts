@@ -9,6 +9,10 @@ describe('namedTimeZone', () => {
     ['US/Central', 'America/Chicago'],
     ['UTC', 'UTC'],
     ['Etc/UTC', 'UTC'],
+    // Step 2.328 (T-1011): a name of the fixed list as it spells it, not the runtime's old one.
+    ['Asia/Kolkata', 'Asia/Kolkata'],
+    [' asia/kolkata', 'Asia/Kolkata'],
+    ['Europe/Kyiv', 'Europe/Kyiv'],
   ])('keeps %j as %j', (given, kept) => {
     expect(namedTimeZone(given)).toBe(kept);
   });

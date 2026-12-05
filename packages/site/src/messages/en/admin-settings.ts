@@ -169,8 +169,12 @@ export const enAdminSettings = {
   'adminSettings.profile.shortNameForwards':
     'If you change it, the old address keeps forwarding to the new one for 12 months.',
   'adminSettings.profile.timeZone': 'Time zone (for example America/New_York)',
-  'adminSettings.profile.timeZoneMovesGames':
-    'If you change the time zone, the time shown for every game already entered changes with it.',
+  'adminSettings.profile.timeZoneMovesGames_one':
+    'If you change the time zone, the time shown for the {count} game already entered changes with it.',
+  'adminSettings.profile.timeZoneMovesGames_other':
+    'If you change the time zone, the time shown for each of the {count} games already entered changes with it.',
+  'adminSettings.profile.timeZoneMovesNoGames':
+    'No game has a time entered yet, so changing the time zone moves none. A game entered later is shown in the zone saved here.',
   'adminSettings.profile.title': 'Profile',
   'adminSettings.profile.whoPlays': 'Who plays',
   'adminSettings.profile.youthResets':
