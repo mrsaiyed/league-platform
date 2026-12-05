@@ -33,6 +33,7 @@ import {
   buildNext,
   freePort,
   launch,
+  openRosterLine,
   startNext,
   trackedPlayer,
   waitFor,
@@ -517,6 +518,8 @@ async function looked(who, address, shows = []) {
 }
 
 let teamAdmin = '';
+/** A roster line opened on its own (step 2.184 part 2), `?edit=<entry>`; read as a route too. */
+let lineEdit = '';
 let boxScore = '';
 /** Tigers at Lions, with no score yet: made final by hand, then reopened with the attack. */
 const decidedGame = '01900000-0000-7000-8000-006a00000001';
@@ -611,6 +614,36 @@ if (browser) {
         .waitFor({ timeout: 10_000 }),
       form.getByRole('button', { name: 'Add to the roster', exact: true }).click(),
     ]);
+  });
+
+  // Step 2.184 part 2: a roster line opens on its own (`?edit=`), with a number box of its
+  // own; the attack is typed there and the refusal draws nothing of it.
+  await step("a roster line's own number box is typed the attack", async () => {
+    const line = await openRosterLine(page, 'Amal Nasser');
+    note('the roster line opened at its own address', /[?&]edit=[0-9a-f-]{36}/.test(page.url()));
+    lineEdit = new URL(page.url()).pathname + new URL(page.url()).search;
+    const form = line.locator('form', { has: page.locator('input[name=jerseyNumber]') });
+    await form.locator('input[name=jerseyNumber]').evaluate((input, text) => {
+      input.removeAttribute('pattern');
+      input.removeAttribute('maxlength');
+      input.value = text;
+    }, attack('line-number'));
+    await form.evaluate((element) => {
+      element.noValidate = true;
+    });
+    await Promise.all([
+      page.waitForLoadState('load'),
+      form.getByRole('button', { name: 'Save number and role' }).click(),
+    ]);
+    await page
+      .locator('main .admin-roster > li[data-editing] input[name=jerseyNumber][aria-invalid=true]')
+      .waitFor({ timeout: 10_000 });
+    const found = await harm(page);
+    note(
+      "a refused number on a roster line's own form made no element",
+      found.made.length === 0 && found.ran === null,
+      found.made.join(' | '),
+    );
   });
 
   await step('a round is renamed with the attack', async () => {
@@ -1660,6 +1693,8 @@ async function walkEveryRoute() {
         '/[league]/admin/teams/[team]',
         teamAdmin === '' ? '' : `${teamAdmin}?part=${part}`,
       ]),
+      // And a roster line opened on its own (step 2.184 part 2).
+      ['/[league]/admin/teams/[team]', lineEdit],
     ];
     for (const [route, address] of visits) {
       note(`${route}: an address to open was found`, address !== '');

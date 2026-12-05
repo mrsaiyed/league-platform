@@ -49,6 +49,9 @@ export const enAdminTeams = {
   'adminTeams.done.removed': 'Moved to the bin: the team is kept there for 30 days.',
   // Step 2.184: the removal's answer on Teams leads to the team's people, now on People.
   'adminTeams.done.removedPeople': 'The people on its roster are still on the league list.',
+  'adminTeams.done.removedRosterNone': 'Nobody was on its roster.',
+  'adminTeams.done.removedRoster_one': '{count} person was on its roster.',
+  'adminTeams.done.removedRoster_other': '{count} people were on its roster.',
   'adminTeams.done.removedToPeople': 'See them in People',
   'adminTeams.done.teamBack': 'The mark is off: the team is playing in the league again.',
   'adminTeams.done.teamLeft': 'The team is marked as having left the league.',
