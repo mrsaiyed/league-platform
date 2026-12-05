@@ -32,7 +32,7 @@ import { isLogoAddress, logoContentSecurityPolicy } from './server/logos.ts';
 import { isPageAskedUnderOtherHost } from './server/other-host-render.ts';
 import { publicGameShown } from './server/public-game-shown.ts';
 import { publicPlayerShown, publicTeamInSeason } from './server/public-page-shown.ts';
-import { refusalOf, type Refusal } from './server/refusal-status.ts';
+import { accountProblemAt, refusalOf, type Refusal } from './server/refusal-status.ts';
 import { pathHeader, refusalHeader } from './server/request-facts-header.ts';
 import { sessionCookieName } from './server/session-cookie.ts';
 import {
@@ -204,22 +204,57 @@ async function answer(request: NextRequest): Promise<NextResponse> {
   // app's own data request, RSC).
   // The layouts are told the status was set (refusalHeader), so they draw the screen as an
   // ordinary page only when it was (fix round 1); the browser's own header is never kept.
-  const refusal = await refusalHere(request, url, siteOrigin, ports);
+  // A kept public page asked with a session that is none of our accounts' (a new sign-up who
+  // has not given a name) goes to the account page first (accountProblemAt): the page itself
+  // no longer reads the session (step 2.176 part 3). Never kept: it is this person's.
+  const sendTo = await accountProblemHere(request, url, siteOrigin, ports);
+  const refusal = sendTo === null ? await refusalHere(request, url, siteOrigin, ports) : null;
   if (refusal === null) headers.delete(refusalHeader);
   else headers.set(refusalHeader, String(refusal));
-  const response = NextResponse.next({
-    request: { headers },
-    ...(refusal === null ? {} : { status: refusal }),
-  });
+  const response =
+    sendTo === null
+      ? NextResponse.next({
+          request: { headers },
+          ...(refusal === null ? {} : { status: refusal }),
+        })
+      : NextResponse.redirect(new URL(sendTo, siteOrigin), 307);
   response.headers.set('Content-Security-Policy', policy);
   // An answer that sets cookies is never kept by a shared cache (the snapshot endpoint
   // also answers private to any request carrying a sign-in cookie).
-  if (changes.length > 0) response.headers.set('Cache-Control', 'private, no-store');
+  if (changes.length > 0 || sendTo !== null) {
+    response.headers.set('Cache-Control', 'private, no-store');
+  }
   for (const change of changes) {
     if (change.value === null) response.cookies.delete(change.name);
     else response.cookies.set(change.name, change.value, change.options);
   }
   return response;
+}
+
+/**
+ * The account page holding this address, for a kept public page asked for (a whole page, GET
+ * or HEAD, not the app's own data request) with a session that is none of our accounts'; null
+ * otherwise, and when the sign-in service cannot be asked just now (the page answers as a
+ * visitor's, as for any session it cannot read). One identification, only with a session.
+ */
+async function accountProblemHere(
+  request: NextRequest,
+  url: URL,
+  siteOrigin: string | undefined,
+  ports: Awaited<ReturnType<typeof portsIfStarted>>,
+): Promise<string | null> {
+  if (ports === undefined || siteOrigin === undefined) return null;
+  if (request.method !== 'GET' && request.method !== 'HEAD') return null;
+  if (request.headers.has('rsc') || url.searchParams.has('_rsc')) return null;
+  const token = request.cookies.get(sessionCookieName)?.value ?? '';
+  try {
+    return await accountProblemAt(
+      url.pathname + url.search,
+      token === '' ? null : () => ports.identify(token),
+    );
+  } catch {
+    return null;
+  }
 }
 
 /**

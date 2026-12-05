@@ -9,6 +9,7 @@ import { publicGameShown } from './public-game-shown.ts';
 import { playerAddress } from './player-address.ts';
 import { publicPlayerShown, publicTeamInSeason } from './public-page-shown.ts';
 import {
+  accountProblemAt,
   gameOfPath,
   keptPublicPageOf,
   publicPageOf,
@@ -539,5 +540,48 @@ describe('keptPublicPageOf (step 2.176 part 3, T-997)', () => {
       route: 'standings',
     });
     expect(keptPublicPageOf('/north-valley/admin', () => false)).toBeNull();
+  });
+});
+
+describe('accountProblemAt (step 2.176 fix after GitHub, R-21)', () => {
+  const ports = standInPorts({
+    appEnv: 'test',
+    publicBaseUrl: 'http://localhost:3000',
+    log: () => {},
+    emailFrom: 'hello@example.test',
+  });
+  const as = (who: keyof typeof standInPeople) => () => ports.identify(standInPeople[who].token);
+  it('sends a person with no name from a kept public page to the name screen, holding it', async () => {
+    expect(await accountProblemAt('/north-valley/schedule', as('unnamed'))).toBe(
+      '/account?next=%2Fnorth-valley%2Fschedule',
+    );
+    expect(await accountProblemAt('/north-valley', as('unnamed'))).toBe(
+      '/account?next=%2Fnorth-valley',
+    );
+    expect(await accountProblemAt('/north-valley/standings?season=x', as('unnamed'))).toBe(
+      '/account?next=%2Fnorth-valley%2Fstandings%3Fseason%3Dx',
+    );
+  });
+  it('sends nobody else, and asks nothing where the page reads the session itself', async () => {
+    expect(await accountProblemAt('/north-valley/schedule', null)).toBeNull();
+    expect(await accountProblemAt('/north-valley/schedule', as('stranger'))).toBeNull();
+    let asked = 0;
+    const counted = () => {
+      asked += 1;
+      return ports.identify(standInPeople.unnamed.token);
+    };
+    for (const path of [
+      '/north-valley/my',
+      '/north-valley/admin',
+      '/account',
+      '/north-valley/x/y',
+    ]) {
+      expect(await accountProblemAt(path, counted, () => false), path).toBeNull();
+    }
+    expect(asked).toBe(0);
+  });
+  it('treats a session that ended as a visitor (the page does the same)', async () => {
+    const ended = () => Promise.resolve({ ok: false, error: { code: 'session-ended' } } as const);
+    expect(await accountProblemAt('/north-valley/schedule', ended)).toBeNull();
   });
 });

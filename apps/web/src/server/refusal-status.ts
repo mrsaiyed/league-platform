@@ -18,7 +18,7 @@ import {
   platformPages,
   type AdminArea,
 } from '@srleagues/core';
-import type { RequestFacts } from './context.ts';
+import { signInShutFor, type RequestFacts } from './context.ts';
 import {
   leaguePageOutcome,
   resolveLeagueRequest,
@@ -31,6 +31,7 @@ import { unreleasedPageAt } from '../features/unreleased/unreleased-page.ts';
 import { isGameIdFormat } from './league-api.ts';
 import type { PublicSeason } from './public-stats.ts';
 import { platformPageReleases, shownHere } from './releases.ts';
+import { screenUrl } from './sign-in/problems.ts';
 
 export type Refusal = 404 | 403;
 
@@ -351,6 +352,28 @@ export async function refusalOf(
   const session = await identify();
   const resolved = await resolveLeagueRequest({ ...facts, session }, deps);
   return refusalOfResolved(facts.path, resolved) ?? (await ownNotFound(facts.path, resolved, own));
+}
+
+/**
+ * Where a kept public page sends a session that is none of our accounts' (record 055), or
+ * null: the account page holding this address, whose name screen (R-21, step 2.128) comes
+ * back to it. Such a page no longer reads the session (step 2.176 part 3, T-997,
+ * load-league-page.ts), so the proxy asks here for the whole page, as the page itself did
+ * before: a new sign-up still cannot open a league page before giving a name. Every other
+ * league page reads the session and sends them itself. A session that has ended, and one
+ * read while signing in is shut, are a visitor's here as on the page (context.ts).
+ */
+export async function accountProblemAt(
+  path: string,
+  identify: (() => Promise<RequestFacts['session']>) | null,
+  unreleasedShown?: () => boolean,
+): Promise<string | null> {
+  if (identify === null) return null;
+  const page = keptPublicPageOf(path, unreleasedShown);
+  if (page === null || page === 'missing') return null;
+  const session = await identify();
+  if (session === null || session.ok || signInShutFor({ session })) return null;
+  return session.error.code === 'account-problem' ? screenUrl('account', { next: path }) : null;
 }
 
 /** The same, from a request already worked out (the proxy's, or the page's own). */
