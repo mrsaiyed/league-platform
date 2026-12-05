@@ -38,10 +38,31 @@ describe('TeamMine', () => {
     );
   });
 
-  it('shows the choice to a signed-out visitor, a parent with no team, and after a failed read', () => {
+  it('shows the choice to a signed-out visitor and a parent with no team', () => {
     expect(teamMineShows(signedOut, 'rockets', true)).toBe('choice');
-    expect(teamMineShows(parent, 'rockets', true)).toBe('choice');
-    expect(teamMineShows(null, 'rockets', true)).toBe('choice');
+    expect(teamMineShows(parent, 'comets', true)).toBe('choice');
+  });
+
+  // Step 2.176 part 2 (S-348): the page reads no cookie; the read says which this device chose.
+  it('offers to undo the choice on the team this device chose, and both after a failed read', () => {
+    expect(teamMineShows(parent, 'rockets', true)).toBe('undo');
+    expect(teamMineShows(null, 'rockets', true)).toBe('both');
+    const drawn = renderToStaticMarkup(
+      createElement(
+        TeamMine,
+        {
+          address: '/api/v1/leagues/x/my-team',
+          slug: 'rockets',
+          isCurrent: true,
+          clear: createElement('button', { type: 'submit' }, 'Stop using this as my team'),
+        },
+        createElement('button', { type: 'submit' }, 'Make this my team'),
+      ),
+    );
+    // Before any script (and with scripts off), both are in the page.
+    expect(drawn).toBe(
+      '<div class="team-mine-wait"><button type="submit">Make this my team</button><button type="submit">Stop using this as my team</button></div>',
+    );
   });
 
   it('tells a coach it is their team, and never offers them the choice on any team', () => {

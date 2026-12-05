@@ -41,17 +41,41 @@ export function TeamMine({
   slug,
   isCurrent,
   children,
+  clear,
 }: {
   /** The read's address (leagueApiUrl). */
   readonly address: string;
   readonly slug: string;
   /** Whether the page is of the current season: only there is a team said to be theirs. */
   readonly isCurrent: boolean;
+  /** The device's choice to make: "Make this my team". */
   readonly children?: ReactNode;
+  /**
+   * The device's choice to undo, "Stop using this as my team" (step 2.176 part 2, S-348):
+   * shown in place of `children` where the read says this device chose this team; with
+   * scripts off, or when the read failed, both are shown, since the page reads no cookie.
+   */
+  readonly clear?: ReactNode;
 }) {
   const shows = teamMineShows(useMyTeam(address), slug, isCurrent);
-  if (shows === 'waiting') return <div className="team-mine-wait">{children}</div>;
+  if (shows === 'waiting') {
+    return (
+      <div className="team-mine-wait">
+        {children}
+        {clear}
+      </div>
+    );
+  }
   if (shows === 'choice') return children;
+  if (shows === 'undo') return clear;
+  if (shows === 'both') {
+    return (
+      <>
+        {children}
+        {clear}
+      </>
+    );
+  }
   if (shows === 'nothing') return null;
   return (
     <div className="team-mine" data-yours="">
@@ -69,11 +93,15 @@ export function teamMineShows(
   reply: MyTeamHeard | undefined,
   slug: string,
   isCurrent: boolean,
-): 'waiting' | 'choice' | 'nothing' | { readonly line: string } {
+): 'waiting' | 'choice' | 'undo' | 'both' | 'nothing' | { readonly line: string } {
   if (reply === undefined) return 'waiting';
-  const line = reply === null ? null : yoursLine(reply, slug, isCurrent);
+  // A read that failed cannot say which this device chose: both, as with scripts off.
+  if (reply === null) return 'both';
+  const line = yoursLine(reply, slug, isCurrent);
   if (line !== null) return { line };
-  return offersDeviceChoice(reply) ? 'choice' : 'nothing';
+  if (!offersDeviceChoice(reply)) return 'nothing';
+  // With no team of their own, `marked` holds the team this device chose (my-team-endpoint.ts).
+  return reply.marked.some((team) => team.slug === slug) ? 'undo' : 'choice';
 }
 
 /** On a team's card in the Teams list: "Your team", on the person's own or the chosen one. */

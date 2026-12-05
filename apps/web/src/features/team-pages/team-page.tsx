@@ -10,7 +10,6 @@ import {
   PageHead,
   Section,
 } from '@srleagues/ui';
-import { cookies } from 'next/headers';
 import type { ReactNode } from 'react';
 import { notFound, redirect } from 'next/navigation';
 import { webPorts } from '../../server/container.ts';
@@ -20,7 +19,6 @@ import { siteOfThisRequest } from '../../server/league-site.ts';
 import { loadLeaguePage } from '../../server/load-league-page.ts';
 import { timesAreText } from '../../server/game-when.ts';
 import { locale, t } from '../../server/messages.ts';
-import { myTeamCookieName } from '../../server/my-team-cookie.ts';
 import { playerPageHref } from '../../server/player-address.ts';
 import {
   BeingCorrectedNote,
@@ -263,8 +261,6 @@ export async function TeamPage({
   const teamLogos = logoAddresses(addressee, await logos.logosOf(addressee.id));
   const games = buildTeamGames(schedule, head.team.slug, clock, addressee, teamLogos.ofTeam);
   const offersMyTeam = (await publicTeams.startPageOf(addressee.id)) === 'myTeam';
-  const remembered = (await cookies()).get(myTeamCookieName(addressee.id))?.value;
-  const isMine = remembered === head.team.slug;
   const seasonOption = season.isCurrent ? {} : { season: season.slug };
   // The page wears the team's own color, fitted to the league's design so it shows and
   // reads in a light design and a dark one; a team with none wears the league's (2.272).
@@ -344,15 +340,16 @@ export async function TeamPage({
         {/* What a signed-in member is told of their own team is read after the page, for
             them alone (TeamMine, step 2.168), on the current season's page only: the page is
             the same for everyone. Once it has answered or failed, and for everyone else, the
-            device's choice, where the league offers it. */}
+            device's choice, where the league offers it: "Make this my team", or "Stop using this
+            as my team" where the read says this device chose this team (step 2.176 part 2,
+            S-348; the page reads no cookie). With scripts off both are shown. */}
         <TeamMine
           address={leagueApiUrl(addressee, ['my-team'])}
           slug={head.team.slug}
           isCurrent={season.isCurrent}
-        >
-          {offersMyTeam ? (
-            isMine ? (
-              <form className="team-mine" action={clearMyTeamAction}>
+          clear={
+            offersMyTeam ? (
+              <form className="team-mine" action={clearMyTeamAction} data-team-mine="clear">
                 <input type="hidden" name="league" value={addressee.slug} />
                 <input type="hidden" name="team" value={head.team.slug} />
                 {season.isCurrent ? null : (
@@ -361,17 +358,17 @@ export async function TeamPage({
                 <p>{t('team.isMine')}</p>
                 <button type="submit">{t('team.clearMine')}</button>
               </form>
-            ) : (
-              <form className="team-mine" action={chooseMyTeamAction}>
-                <input type="hidden" name="league" value={addressee.slug} />
-                <input type="hidden" name="team" value={head.team.slug} />
-                {season.isCurrent ? null : (
-                  <input type="hidden" name="season" value={season.slug} />
-                )}
-                <button type="submit">{t('team.makeMine')}</button>
-                <p>{t('team.mineNote')}</p>
-              </form>
-            )
+            ) : null
+          }
+        >
+          {offersMyTeam ? (
+            <form className="team-mine" action={chooseMyTeamAction} data-team-mine="choose">
+              <input type="hidden" name="league" value={addressee.slug} />
+              <input type="hidden" name="team" value={head.team.slug} />
+              {season.isCurrent ? null : <input type="hidden" name="season" value={season.slug} />}
+              <button type="submit">{t('team.makeMine')}</button>
+              <p>{t('team.mineNote')}</p>
+            </form>
           ) : null}
         </TeamMine>
       </PageHead>

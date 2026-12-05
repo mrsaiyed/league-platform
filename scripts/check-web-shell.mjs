@@ -409,7 +409,15 @@ const cases = [
   ['visitor', '/?notice=signedOut', 200, ['You are signed out.']],
   ['owner', '/?notice=signedOut', 200, [], ['You are signed out.']],
   ['visitor', '/north-valley?notice=signedOut', 200, ['You are signed out.']],
-  ['owner', '/north-valley?notice=signedOut', 200, [], ['You are signed out.']],
+  // Step 2.176 part 2: a league page is the same for everyone, so it holds the notice, hidden
+  // where scripts run until the account-menu read says nobody is signed in (find-their-way).
+  [
+    'owner',
+    '/north-valley?notice=signedOut',
+    200,
+    ['class="site-notice signed-out-wait"'],
+    ['owner@example.test'],
+  ],
   // "Sign out everywhere" asks first (step 2.163, M30).
   [
     'owner',
@@ -569,13 +577,21 @@ const cases = [
     undefined,
     `srl_my_team_${northValley}=owls`,
   ],
-  ['visitor', '/harbor-city/teams/rockets', 200, ['Make this my team', 'League home']],
+  // Step 2.176 part 2 (S-348): the page reads no cookie, so it holds both forms for every
+  // device (with scripts on the my-team read shows the one that fits); a device that chose
+  // the Rockets is served the very same page.
   [
     'visitor',
     '/harbor-city/teams/rockets',
     200,
-    ['This is your team on this device.', 'Stop using this as my team'],
-    ['Make this my team'],
+    ['Make this my team', 'Stop using this as my team', 'League home'],
+  ],
+  [
+    'visitor',
+    '/harbor-city/teams/rockets',
+    200,
+    ['Make this my team', 'This is your team on this device.', 'Stop using this as my team'],
+    [],
     undefined,
     `srl_my_team_${harborCity}=rockets`,
   ],
@@ -2878,9 +2894,11 @@ async function everyWaySameAsNoLeague(origin) {
   }
   // Both "my team" actions, from the youth league's Rockets page (it offers "my team"), naming the league in the form.
   const rockets = '/harbor-city/teams/rockets';
-  const formOf = async (cookie) => {
+  const formOf = async (cookie, action) => {
     const html = await (await fetch(origin + rockets, { headers: { cookie } })).text();
-    const form = /<form class="team-mine"[\s\S]*?<\/form>/.exec(html)?.[0];
+    const form = new RegExp(
+      `<form class="team-mine"[^>]*data-team-mine="${action}"[\\s\\S]*?</form>`,
+    ).exec(html)?.[0];
     return form === undefined
       ? undefined
       : [...form.matchAll(/<input[^>]*>/g)].map(([input]) => [
@@ -2895,7 +2913,7 @@ async function everyWaySameAsNoLeague(origin) {
     ['choose', ''],
     ['clear', mine],
   ]) {
-    const fields = await formOf(cookie);
+    const fields = await formOf(cookie, action);
     if (fields === undefined || !fields.some(([name]) => name.startsWith('$ACTION'))) {
       found.push(`the Rockets' page has no "my team" form to ${action}`);
       continue;
