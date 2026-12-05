@@ -278,7 +278,8 @@ export const applyTrackerCommands = defineCommand({
             });
       if (explained !== seq) {
         // T-372: a list longer than a batch (a whole game's copy uploaded) is explained
-        // batch by batch. How far this batch explains the events, in order, is written as
+        // batch by batch, by its own plays the sender recorded or a copy upload brought
+        // in (T-990). How far this batch explains the events, in order, is written as
         // sent, so the next batch looks past it; its plays already there answer
         // duplicate (they add nothing), and any other is refused, to enter again.
         if (lost !== undefined && explained !== null && explained > (lost.sentSeq ?? since)) {
