@@ -6,8 +6,9 @@
 // stranger (404, the same screen as no league, U-9). The 403's answer is kept by no cache
 // (it names the account signed in). Part 2 (T-988): a missing game and a game address that
 // is no id (404, inside the league's frame), a coach at the tracker (403), and `/admin` and
-// `/news`, words of ours with no route (404, as no league). Builds the app first unless
-// given --no-build.
+// `/news`, words of ours with no route (404, as no league). Part 3 (T-992): a missing team
+// or player, a hidden season, an address that is no page and `/admin/<no area>`. Builds the
+// app first unless given --no-build.
 import {
   buildNext,
   freePort,
@@ -33,6 +34,10 @@ const notFound = {
   heading: 'Page not found',
   sentence: 'We could not find that page.',
   way: { name: 'Go to the SR Leagues start page', href: '/' },
+};
+const inLeague = {
+  ...notFound,
+  way: { name: 'Back to the league home', href: '/north-valley?start=league' },
 };
 const cases = [
   {
@@ -72,6 +77,21 @@ const cases = [
   },
   { who: null, address: '/admin', ...notFound },
   { who: 'local-stranger-token', address: '/news', ...notFound },
+  // Part 3 (T-992): the other pages' own "not found", inside the league's frame (or, for
+  // someone the admin is open to, the admin's): a missing team or player, a hidden season
+  // (answered as one that does not exist), an address that is no page, `/admin/<no area>`.
+  { who: null, address: '/north-valley/teams/no-such-team', ...inLeague },
+  { who: 'local-stranger-token', address: '/north-valley/players/not-a-player', ...inLeague },
+  { who: null, address: '/north-valley/schedule?season=winter-2027', ...inLeague },
+  { who: null, address: '/north-valley/schedule?season=no-such-season', ...inLeague },
+  { who: 'local-stranger-token', address: '/north-valley/no-such-page', ...inLeague },
+  { who: null, address: '/north-valley/admin/no-such-area', ...inLeague },
+  {
+    who: 'local-scheduler-token',
+    address: '/north-valley/admin/no-such-area',
+    ...notFound,
+    way: { name: 'Back to the admin', href: '/north-valley/admin' },
+  },
 ];
 
 let built = true;

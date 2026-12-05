@@ -8,7 +8,9 @@
 // (load-league-page.ts, leagueViewAndRefusal), draw the refusal screen in place of the page
 // when the proxy set that status on this answer (fix round 1). The page decides as before
 // when the proxy says nothing, and for the app's own data requests (RSC). Of a page's own
-// "not found", the proxy knows a missing game only (part 2, T-988, by one read more).
+// "not found", the proxy knows a missing game (part 2, T-988, by one read more), and a
+// missing team or player, a season not shown and an address that is no page under a shown
+// league or its admin (part 3, T-992, by one small read or none).
 import {
   adminAreas,
   isShortNameFormat,
@@ -24,7 +26,10 @@ import {
   type LeagueWant,
   type ResolvedLeagueRequest,
 } from './league-gate.ts';
+import { chooseSeason } from '../features/stats-pages/choose-season.ts';
+import { unreleasedPageAt } from '../features/unreleased/unreleased-page.ts';
 import { isGameIdFormat } from './league-api.ts';
+import type { PublicSeason } from './public-stats.ts';
 import { platformPageReleases, shownHere } from './releases.ts';
 
 export type Refusal = 404 | 403;
@@ -168,27 +173,135 @@ export function gameOfPath(path: string): string | null {
   }
 }
 
-/** A page's own reads the proxy asks for, before the page draws (T-988). */
+/** A page's own reads the proxy asks for, before the page draws (T-988, T-992). */
 export type PageOwnReads = {
   /** Whether the league's game page shows this game (public-game-shown.ts). */
   readonly gameShown: (leagueId: string, game: string) => Promise<boolean>;
+  /** The league's seasons the public may pick (league-seasons.ts reads the same). */
+  readonly seasons: (leagueId: string) => Promise<readonly PublicSeason[]>;
+  /** Whether the season has a team at this short name (public-page-shown.ts). */
+  readonly teamInSeason: (leagueId: string, seasonId: string, team: string) => Promise<boolean>;
+  /** Whether a player's address can be a page for anyone (public-page-shown.ts). */
+  readonly playerShown: (leagueId: string, player: string) => Promise<boolean>;
+  /** Whether pages not built yet are drawn here (releases.ts); shownHere's when left out. */
+  readonly unreleasedShown?: () => boolean;
 };
 
 /**
- * A page's own "not found" where the gate shows the league: today a game's page, whose game
- * is not there, not public, another league's, or not an id. Null when not asked or shown.
+ * The public pages under a league (`app/[league]/(site)`), by the words after the league's
+ * (`[id]` for one dynamic part). Any other address the gate is asked for as a public page is
+ * `(site)/[...missing]` or `admin/[...missing]`: "not found", but for the local tools (under
+ * our own words, left alone by wantOfPath) and the pages not built yet where they are drawn.
+ * Written by hand from the route folders; `refusal-status.test.ts` walks them.
+ */
+const siteRoutes: readonly (readonly string[])[] = [
+  [],
+  ['about'],
+  ['awards'],
+  ['games', '[id]'],
+  ['my'],
+  ['my', 'leave'],
+  ['players', '[id]'],
+  ['rules'],
+  ['schedule'],
+  ['sponsors'],
+  ['standings'],
+  ['stats'],
+  ['teams'],
+  ['teams', '[id]'],
+];
+
+/** The public pages that answer "not found" for a `?season=` that is none of the public's. */
+const seasonPages: readonly string[] = [
+  '',
+  'awards',
+  'schedule',
+  'sponsors',
+  'standings',
+  'stats',
+  'teams',
+  'teams/[id]',
+];
+
+/**
+ * The public page an address asked as a public page is, as the route hands it on: its route
+ * (`teams/[id]`), the dynamic part decoded, and the `?season=` asked (the first, as
+ * firstValue takes it); "missing" for an address that is no page (`[...missing]`); null
+ * where the proxy leaves the answer to the page: a placeholder of a page not built yet where
+ * those are drawn, an empty word (a trailing slash) or a bad escape (part 3, T-992).
+ */
+export function publicPageOf(
+  path: string,
+  unreleasedShown: () => boolean = () => shownHere().unreleased,
+):
+  | { readonly route: string; readonly id: string | null; readonly season: string | null }
+  | 'missing'
+  | null {
+  if (wantOfPath(path, unreleasedShown)?.page !== 'site') return null;
+  const [address = '', query = ''] = (path.split('#')[0] ?? '').split(/\?(.*)/s);
+  let parts: string[];
+  try {
+    parts = address.split('/').slice(1).map(decodeURIComponent);
+  } catch {
+    return null;
+  }
+  const below = parts.slice(1);
+  if (below.includes('')) return null;
+  const route = siteRoutes.find((one) => routeMatches(one, below));
+  if (route === undefined) {
+    return unreleasedShown() && unreleasedPageAt(parts) !== null ? null : 'missing';
+  }
+  return {
+    route: route.join('/'),
+    id: route.includes('[id]') ? (below[route.indexOf('[id]')] ?? null) : null,
+    season: new URLSearchParams(query).get('season'),
+  };
+}
+
+/**
+ * A page's own "not found" where the gate shows the league: a game, team or player not
+ * there (T-988, T-992), a `?season=` the public may not pick (a hidden season answers as
+ * none: both are absent from the public's seasons), the statistics of a season that keeps
+ * none, and an address that is no page. Null when not asked, not known, or shown. Exactly
+ * the pages' own refusals, as each page reads them (team-page.tsx, player-page.tsx and the
+ * season pages' chooseSeason), as a visitor.
  */
 async function ownNotFound(
   path: string,
   resolved: ResolvedLeagueRequest,
   own: PageOwnReads | null,
 ): Promise<Refusal | null> {
-  const game = gameOfPath(path);
-  if (game === null || own === null) return null;
+  if (own === null) return null;
   const outcome = leaguePageOutcome(resolved, { page: 'site' });
   if (outcome.kind !== 'show') return null;
-  if (!isGameIdFormat(game)) return 404;
-  return (await own.gameShown(outcome.view.context.league.id, game)) ? null : 404;
+  const page = publicPageOf(path, own.unreleasedShown);
+  if (page === null) return null;
+  if (page === 'missing') return 404;
+  const leagueId = outcome.view.context.league.id;
+  if (page.route === 'games/[id]') {
+    const game = gameOfPath(path);
+    if (game === null) return null;
+    if (!isGameIdFormat(game)) return 404;
+    return (await own.gameShown(leagueId, game)) ? null : 404;
+  }
+  if (page.route === 'players/[id]') {
+    return (await own.playerShown(leagueId, page.id ?? '')) ? null : 404;
+  }
+  const asked = page.season ?? '';
+  const needsSeasons =
+    page.route === 'stats' ||
+    page.route === 'teams/[id]' ||
+    (asked !== '' && seasonPages.includes(page.route));
+  if (!needsSeasons) return null;
+  const season = chooseSeason(await own.seasons(leagueId), asked);
+  if (season === undefined) return asked !== '' || page.route === 'teams/[id]' ? 404 : null;
+  if (page.route === 'stats' && season.finalScoreOnly === true) return 404;
+  // A team asked with a season it did not play goes to that season's Teams list (a redirect,
+  // the page's own); without one, a team not in the season is "not found".
+  if (page.route === 'teams/[id]' && asked === '') {
+    return (await own.teamInSeason(leagueId, season.id, page.id ?? '')) ? null : 404;
+  }
+  return null;
 }
 
 /**
