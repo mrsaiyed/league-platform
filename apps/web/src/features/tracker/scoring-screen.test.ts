@@ -511,7 +511,7 @@ describe('substitutions (checklist E1 to E5)', () => {
     );
   });
 
-  it('names a player missing from this device’s rosters "Not listed" in "Sub in" and "In for"', async () => {
+  it('names players missing from this device’s rosters "Not listed", each with their place, in "Sub in" and "In for" (step 2.325)', async () => {
     const device = await scoringDevice();
     await device.tipOff();
     // The bench player has a line in the game (a point scored from the bench), so the
@@ -531,12 +531,15 @@ describe('substitutions (checklist E1 to E5)', () => {
         `data-other="${other}"[^>]*>.*?<span class="court-opt-name">([^<]*)</span>`,
         's',
       ).exec(pad)?.[1];
-    // The tile and the bench in the pad say "Not listed"; so do the pad's rows.
-    expect(tileDrawn(drawn(view), hawkBench)).toContain('Not listed');
+    // The tile and the bench in the pad say "Not listed"; so do the pad's rows. Two are
+    // missing, so each has its place, in the order the game first had them: the third on
+    // the floor started, the bench player came later.
+    expect(tileDrawn(drawn(view), hawkBench)).toContain('Not listed 2');
+    expect(tileDrawn(drawn(view), hawkBench)).toContain('Player 2, not on this device’s list');
     const subIn = padDrawn(drawn(view, { pad: { kind: 'player', playerId: h1 } }));
-    expect(optionName(subIn, hawkBench)).toBe('Not listed');
+    expect(optionName(subIn, hawkBench)).toBe('Not listed 2');
     const inFor = padDrawn(drawn(view, { pad: { kind: 'player', playerId: hawkBench } }));
-    expect(optionName(inFor, h3)).toBe('Not listed');
+    expect(optionName(inFor, h3)).toBe('Not listed 1');
     expect(optionName(inFor, h1)).toBe('Max');
   });
 

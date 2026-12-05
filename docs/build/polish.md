@@ -429,3 +429,5 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 - with scripts off a coach needs three taps to reach their team and /account has no My team (2.176 part 1); the game page's size budget is parked at 205 KB until 2027-03-01
 
 - 2.244: an account that may score can still claim plays another account uploaded, between the upload and the next scoring-screen play (T-990)
+
+- 2.325: with scripts off a sign-out is sent before the Players drafts are forgotten (they go at the next scripted sign-out); a moved foul replayed from the event log lands in the final period

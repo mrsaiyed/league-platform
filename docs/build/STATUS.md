@@ -68,7 +68,9 @@ THE METER: 99% at 06:26 UTC (no line, USAGE rule 18; the 97% line was already se
 
 20:50 UTC: LANDED **2.217 whole** (23e64af; part 3). 2.124 FAILED GitHub once (the new definer `may_listen` not on the reviewed list): fix round 1 added it, the isolation coverage now looks in every schema; pushed, waiting. 2.325 FAILED GitHub once on an unrelated exit-test check (a sort button's place read before the keyboard's scroll rests; the check now waits up to 2 s); pushed, waiting. 2.141 waiting. OPENED **2.176 part 2** (`lane/2.176-signed-in-after-b`, Opus builder; T-995, S-348; one Opus review before landing). Next free: STEP 2.326, T-996, S-349, migration 0070.
 
-21:10 UTC: LANDED **2.124 part 1** (c71613c; the hosted half under "Needs the founder"). OPENED **2.116 the game page on live updates** (`lane/2.116-game-live`, Opus builder; T-996, S-349; no migration; one Opus review before landing).  Next free: STEP 2.326, T-997, S-350, migration 0070.
+21:10 UTC: LANDED **2.124 part 1** (c71613c; the hosted half under "Needs the founder"). OPENED **2.116 the game page on live updates** (`lane/2.116-game-live`, Opus builder; T-996, S-349; no migration; one Opus review before landing). Next free: STEP 2.326, T-997, S-350, migration 0070.
+
+21:30 UTC: LANDED **2.325** (ca0a2b6; with the exit-test wait). 2.141 FAILED GitHub on the same exit-test check (docs only: the flake, not the lane); merged with 2.325's wait, pushed, waiting. 2.176 PART 2 BUILT (items 1-4 and 7; LEFT: the home page's member redirect, the byte-for-byte test; T-995, S-348 decided for you: with scripts off the team page shows both my-team forms), pushed; ONE OPUS REVIEW RUNNING. 2.116 building.
 
 ## Handover of 2026-12-05, about 03:15 UTC: the twenty-sixth Opus lead (depth 2) hands over (delete this part when everything in it is done)
 

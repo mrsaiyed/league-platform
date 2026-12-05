@@ -10,6 +10,7 @@ import {
   clashedIds,
   draftsKey,
   fixChange,
+  forgetAllDrafts,
   lineBox,
   lineChanges,
   lineProblem,
@@ -133,6 +134,37 @@ describe('the Players panel: what is typed', () => {
     writeDrafts(store, b, typed({}, lineBox('home'), '7'));
     expect(readDrafts(store, a)).toEqual({ 'home:name': 'Half a na' });
     expect(readDrafts(store, b)).toEqual({ 'home:number': '7' });
+  });
+
+  it("forgets every person's drafts of every game, and nothing else kept on the device (step 2.325)", () => {
+    const kept = new Map<string, string>();
+    const store = {
+      get length() {
+        return kept.size;
+      },
+      key: (i: number) => [...kept.keys()][i] ?? null,
+      getItem: (key: string) => kept.get(key) ?? null,
+      setItem: (key: string, value: string) => void kept.set(key, value),
+      removeItem: (key: string) => void kept.delete(key),
+    };
+    const a = { gameId: 'game-1', accountId: 'person-a' };
+    const b = { gameId: 'game-2', accountId: 'person-b' };
+    writeDrafts(store, a, typed({}, nameBox('home'), 'Half a na'));
+    writeDrafts(store, b, typed({}, lineBox('away'), '7 9'));
+    kept.set('srleagues.something-else', 'stays');
+    forgetAllDrafts(store);
+    expect(readDrafts(store, a)).toEqual({});
+    expect(readDrafts(store, b)).toEqual({});
+    expect([...kept.keys()]).toEqual(['srleagues.something-else']);
+    const blocked = {
+      length: 1,
+      key: () => {
+        throw new Error('blocked');
+      },
+      removeItem: () => undefined,
+    };
+    expect(() => forgetAllDrafts(blocked)).not.toThrow();
+    expect(() => forgetAllDrafts(null)).not.toThrow();
   });
 
   it('loses only the typing when the storage cannot be read or written', () => {

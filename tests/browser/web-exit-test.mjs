@@ -1243,6 +1243,20 @@ if (browser) {
         const own = table.locator('.ui-sort-button:visible');
         await own.last().focus();
         for (let i = (await own.count()) - 1; i > 1; i -= 1) await page.keyboard.press('Shift+Tab');
+        // The browser scrolls the focused button into view after the key; on a slower machine
+        // that can land after one read, so wait (up to 2 s) for the scroll to come to rest.
+        await page
+          .waitForFunction(
+            () => {
+              const focused = document.activeElement;
+              const cell = focused?.closest('table')?.querySelector('thead .ui-team-cell');
+              if (!focused || !cell) return false;
+              return focused.getBoundingClientRect().left >= cell.getBoundingClientRect().right - 1;
+            },
+            null,
+            { timeout: 2000 },
+          )
+          .catch(() => undefined);
         const reached = await table.evaluate((el) => {
           const focused = document.activeElement;
           const stays = el.querySelector('thead .ui-team-cell').getBoundingClientRect();
