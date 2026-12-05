@@ -28,6 +28,7 @@ import {
   startNext,
   waitFor,
   whatWentWrong,
+  openTeamPart,
 } from './web-browser-kit.mjs';
 
 const failures = [];
@@ -335,6 +336,7 @@ if (browser !== null) {
         owner.page.waitForURL((url) => /\/admin\/teams\/[0-9a-f-]{36}$/.test(url.pathname)),
         owner.page.locator('a.staff-row-link', { hasText: otter.team }).click(),
       ]);
+      await openTeamPart(owner.page, 'numbers');
       const stats = owner.page.locator('form[data-form=team-stats]');
       await stats.locator('select[name=statsVisibility]').selectOption('staff');
       await stats.getByRole('button', { name: 'Save who sees the statistics' }).click();

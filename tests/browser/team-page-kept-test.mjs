@@ -26,6 +26,7 @@ import {
   waitFor,
   whatWentWrong,
   worldAtNoon,
+  openTeamPart,
 } from './web-browser-kit.mjs';
 
 const failures = [];
@@ -133,6 +134,13 @@ async function journey(browser, origin, scripts) {
     const other = names[mine === 0 ? 1 : 0].trim();
     const teamPage = await links.nth(mine).getAttribute('href');
     await page.goto(`${origin}${teamPage}`);
+    // The page opens on its roster; the details are their own part (step 2.184).
+    note(
+      `${how}: the team's page opens on its roster`,
+      (await page.locator('main [data-team-part=roster][aria-current=page]').count()) === 1 &&
+        (await page.locator('form[data-form=team-details]').count()) === 0,
+    );
+    await openTeamPart(page, 'details');
 
     // Team details, given another team's name.
     const details = page.locator('form[data-form=team-details]');
@@ -182,6 +190,12 @@ async function journey(browser, origin, scripts) {
     });
     await saved.waitFor({ timeout: 15_000 });
     note(`${how}: "Saved" is on the screen without scrolling`, await onScreen(saved));
+    note(
+      `${how}: the save keeps the person in the details`,
+      new URL(page.url()).searchParams.get('part') === 'details' &&
+        (await page.locator('main [data-team-part=details][aria-current=page]').count()) === 1,
+      page.url(),
+    );
     const words = await page.locator('main').innerText();
     note(
       `${how}: nobody else is said to have changed anything`,
@@ -241,6 +255,7 @@ async function journey(browser, origin, scripts) {
     note(`${how}: tapped again after seeing both, it is saved`, true);
 
     // A new player given a number that is not one (the roster takes 0 to 99, or 00).
+    await openTeamPart(page, 'roster');
     const worn = 'ab';
     const lines = () => page.locator('ol.admin-roster > li').count();
     const before = await lines();

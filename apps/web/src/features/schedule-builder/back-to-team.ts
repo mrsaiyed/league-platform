@@ -10,6 +10,9 @@ export const backToTeamParam = 'fromTeam';
 /** The team page's "Remove this team" panel, where the way back lands (teams-area's anchor). */
 export const removeTeamPanelAnchor = 'remove-team';
 
+/** The team page's part that panel is in (step 2.184; teams-area's team-parts.ts). */
+export const removeTeamPartQuery: Readonly<Record<string, string>> = { part: 'remove' };
+
 /** Schedule's publish box, where "Go to publishing" leads. */
 export const publishAnchor = 'publish-heading';
 

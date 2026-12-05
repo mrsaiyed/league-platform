@@ -47,6 +47,9 @@ export const enAdminTeams = {
   'adminTeams.done.putBackNoNumber':
     'The player is back on the roster with no number, because someone else now wears theirs. Give them a number.',
   'adminTeams.done.removed': 'Moved to the bin: the team is kept there for 30 days.',
+  // Step 2.184: the removal's answer on Teams leads to the team's people, now on People.
+  'adminTeams.done.removedPeople': 'The people on its roster are still on the league list.',
+  'adminTeams.done.removedToPeople': 'See them in People',
   'adminTeams.done.teamBack': 'The mark is off: the team is playing in the league again.',
   'adminTeams.done.teamLeft': 'The team is marked as having left the league.',
   'adminTeams.done.updated': 'The team was saved.',
@@ -131,6 +134,12 @@ export const enAdminTeams = {
   'adminTeams.openRoster': 'Roster',
   'adminTeams.ownColors': "The league's own colors",
   // A person's name as the Teams screens show it; a language may put the parts the other way.
+  // Step 2.184: a team's page in parts, reached by the short row at its top.
+  'adminTeams.part.details': 'Details',
+  'adminTeams.part.label': 'Parts of this team’s page',
+  'adminTeams.part.numbers': 'Who sees the numbers',
+  'adminTeams.part.remove': 'Remove this team',
+  'adminTeams.part.roster': 'Roster',
   'adminTeams.personName': '{firstName} {lastName}',
   // Step 2.293 (S-288): the program a season or team is of, said to someone who manages
   // more than one (a school's boys' and girls' teams, say).
@@ -184,6 +193,10 @@ export const enAdminTeams = {
     'They are on this roster again, so there is nothing to put back.',
   'adminTeams.roster.belowSmallest':
     'A reminder: this roster has {count} of the {min} players the season asks for at least. Nothing is stopped.',
+  // Step 2.184: a roster line is one line; "Edit" opens that player's own form.
+  'adminTeams.roster.close': 'Close',
+  'adminTeams.roster.edit': 'Edit',
+  'adminTeams.roster.editLabel': 'Edit {name}',
   'adminTeams.roster.entryLabel': 'The roster line of {name}',
   'adminTeams.roster.leftLine': '{name}, left on {date}',
   'adminTeams.roster.leftOn': 'Left the team on',
@@ -259,5 +272,5 @@ export const enAdminTeams = {
   'adminTeams.taken.name': 'Another team this season is already called {name}.',
   'adminTeams.taken.shortName':
     'Another team this season already has the web address name {shortName}. Choose another.',
-  'adminTeams.team.sub': 'This team’s details, who sees its statistics, and its roster.',
+  'adminTeams.team.sub': 'This team’s roster, its details, who sees its numbers, and removing it.',
 } as const;

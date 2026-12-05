@@ -35,6 +35,7 @@ import {
   settingAnswer,
   startNext,
   waitFor,
+  openTeamPart,
 } from './web-browser-kit.mjs';
 
 const failures = [];
@@ -552,6 +553,7 @@ if (browser && ownerState !== undefined) {
           hasText: /^Lakeside Owls$/,
         });
         await Promise.all([page.waitForURL(/\/admin\/teams\/[0-9a-f-]{36}/), link.first().click()]);
+        await openTeamPart(page, 'numbers');
         const form = page.locator('form[data-form=team-roster-shown]');
         await form.locator('select[name=rosterVisibility]').selectOption('staff');
         await form.getByRole('button', { name: 'Save who sees the roster' }).click();

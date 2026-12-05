@@ -25,6 +25,7 @@ import {
   startNext,
   waitFor,
   whatWentWrong,
+  openTeamPart,
 } from './web-browser-kit.mjs';
 
 const failures = [];
@@ -130,6 +131,7 @@ if (built) {
 
     at = 'a team is added and moved to the bin';
     await addTeam(page, larks);
+    await openTeamPart(page, 'remove');
     const panel = page.locator('section', {
       has: page.getByRole('heading', { name: 'Remove this team' }),
     });

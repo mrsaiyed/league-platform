@@ -1663,3 +1663,53 @@ fieldset:disabled .league-setup-choice {
 .staff .league-setup-sport .ui-field-help {
   display: block;
 }
+
+/* A team's page in parts (step 2.184): a short row of links at its top, the part shown
+   marked; each wraps onto the next line on a phone rather than being cut. */
+.staff .admin-team-parts ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--step-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.staff .admin-team-parts a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--tap);
+  padding-inline: var(--step-3);
+  border: 1px solid var(--color-line);
+  border-radius: 999px;
+  font-size: var(--text-14);
+  text-decoration: none;
+}
+.staff .admin-team-parts a[aria-current='page'] {
+  border-color: currentColor;
+  font-weight: 700;
+}
+/* A roster line is one line: number, name, role as a pill, and "Edit" at its end. */
+.staff .admin-roster .admin-roster-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--step-1) var(--step-3);
+}
+.admin-roster-number {
+  min-inline-size: 3ch;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+.admin-roster-name [data-roster-role] {
+  padding: 0 var(--step-2);
+  border: 1px solid var(--color-line);
+  border-radius: 999px;
+  color: var(--color-muted);
+  font-size: var(--text-12);
+}
+.admin-roster-name [data-edit-entry] {
+  margin-inline-start: auto;
+}
+.admin-roster > li:not([data-editing]) {
+  padding-block: var(--step-2);
+}

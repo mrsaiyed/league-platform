@@ -28,6 +28,7 @@ import {
   trackerTablet,
   waitFor,
   worldAtNoon,
+  openTeamPart,
 } from './web-browser-kit.mjs';
 
 const failures = [];
@@ -299,6 +300,8 @@ if (browser) {
       ]);
     };
     await openHawks();
+    // The leaving panel is in the team's details (step 2.184).
+    await openTeamPart(page, 'details');
     await page.locator('[data-team-left-panel="playing"]').waitFor();
     await phoneProblems(page, "the team page's leaving panel");
     await page.locator('[data-team-left-button="mark"]').click();
@@ -339,6 +342,7 @@ if (browser) {
     // Undone: playing again, offered again.
     await openArea(page, 'teams');
     await openHawks();
+    await openTeamPart(page, 'details');
     await page.locator('[data-team-left-button="undo"]').click();
     await page.locator('[data-team-left-panel="playing"]').waitFor();
     await openArea(page, 'schedule');

@@ -454,3 +454,28 @@ export async function answerNameScreen(page, first, last, timeout = 15_000) {
   await screen.waitFor({ state: 'detached', timeout });
   return page.url();
 }
+
+/**
+ * Opens a part of a team's admin page by its link in the short row at the page's top
+ * (step 2.184): "roster", "details", "numbers" or "remove". The parts are plain links, so
+ * this is a load; it is waited for by the part's own mark (absent before), never by time.
+ */
+export async function openTeamPart(page, part, timeout = 15_000) {
+  const shown = page.locator(`main [data-team-part="${part}"][aria-current="page"]`);
+  if ((await shown.count()) === 1) return;
+  await page.locator(`main [data-team-part="${part}"]`).click();
+  await shown.waitFor({ timeout });
+}
+
+/**
+ * Opens one roster line's own form on a team's page by its "Edit" (step 2.184), and gives
+ * the line back: its number and role, its moving, and "Mark as left" are in it.
+ */
+export async function openRosterLine(page, name, timeout = 15_000) {
+  const line = page.locator('main .admin-roster > li', { hasText: name });
+  const open = page.locator('main .admin-roster > li[data-editing]', { hasText: name });
+  if ((await open.count()) === 1) return open;
+  await line.locator('[data-edit-entry]').click();
+  await open.waitFor({ timeout });
+  return open;
+}

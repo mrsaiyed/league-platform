@@ -46,7 +46,12 @@ import {
   saveGameAction,
   swapGamesAction,
 } from './actions.ts';
-import { backToTeamOf, backToTeamParam, removeTeamPanelAnchor } from './back-to-team.ts';
+import {
+  backToTeamOf,
+  backToTeamParam,
+  removeTeamPanelAnchor,
+  removeTeamPartQuery,
+} from './back-to-team.ts';
 import { DragGames, type DragWords } from './drag-games.tsx';
 import { GeneratePanel } from './generate-panel.tsx';
 import { MoveGamesPanel, type MoveRefusal } from './move-games-panel.tsx';
@@ -571,7 +576,7 @@ export async function ScheduleBuilderPage({
           <a
             className="ui-button"
             data-kind="quiet"
-            href={`${leagueUrl(addressee, 'admin-area', { area: 'teams', subpath: [fromTeam.id] })}#${removeTeamPanelAnchor}`}
+            href={`${leagueUrl(addressee, 'admin-area', { area: 'teams', subpath: [fromTeam.id], query: removeTeamPartQuery })}#${removeTeamPanelAnchor}`}
           >
             {t('schedule.admin.backToTeam', { name: fromTeam.name })}
           </a>

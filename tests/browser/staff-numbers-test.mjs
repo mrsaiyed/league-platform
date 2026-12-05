@@ -31,6 +31,7 @@ import {
   startNext,
   waitFor,
   whatWentWrong,
+  openTeamPart,
 } from './web-browser-kit.mjs';
 
 const failures = [];
@@ -186,6 +187,7 @@ if (browser !== null) {
       page.waitForURL((url) => /\/lakeside\/admin\/teams\/[0-9a-f-]{36}$/.test(url.pathname)),
       page.locator('a.staff-row-link', { hasText: 'Lakeside Otters' }).click(),
     ]);
+    await openTeamPart(page, 'numbers');
     await page
       .getByLabel("Who sees this team's players' statistics")
       .selectOption({ label: "Only the team's staff and the league's admins" });

@@ -25,6 +25,8 @@ import {
   startNext,
   waitFor,
   whatWentWrong,
+  openTeamPart,
+  openRosterLine,
 } from './web-browser-kit.mjs';
 import { printsValue } from './printed-value.mjs';
 
@@ -239,9 +241,9 @@ if (browser !== null) {
     note(
       'with the number 21',
       (await line
-        .getByLabel('Number')
-        .inputValue()
-        .catch(() => '')) === '21',
+        .locator('[data-roster-number]')
+        .innerText()
+        .catch(() => '')) === '#21',
     );
   });
 
@@ -264,18 +266,19 @@ if (browser !== null) {
     note(
       'as captain, with the number 8',
       (await line
-        .getByLabel('Role')
-        .inputValue()
+        .locator('[data-roster-role]')
+        .getAttribute('data-roster-role')
         .catch(() => '')) === 'captain' &&
         (await line
-          .getByLabel('Number')
-          .inputValue()
-          .catch(() => '')) === '8',
+          .locator('[data-roster-number]')
+          .innerText()
+          .catch(() => '')) === '#8',
     );
   });
 
   await step("a player's number is changed", async () => {
-    const line = lineOf(page, `${newcomer.first} ${newcomer.last}`);
+    // The number is changed in the player's own form, opened by "Edit" (step 2.184).
+    const line = await openRosterLine(page, `${newcomer.first} ${newcomer.last}`);
     await line.getByLabel('Number').fill('22');
     await submit(page, line.getByRole('button', { name: 'Save number and role' }), /#entry-/);
     const entrySaid = page.locator('[data-said-on] [role=status]', {
@@ -286,9 +289,9 @@ if (browser !== null) {
     note(
       'the number is 22, read back',
       (await lineOf(page, `${newcomer.first} ${newcomer.last}`)
-        .getByLabel('Number')
-        .inputValue()
-        .catch(() => '')) === '22',
+        .locator('[data-roster-number]')
+        .innerText()
+        .catch(() => '')) === '#22',
     );
   });
 
@@ -296,7 +299,9 @@ if (browser !== null) {
     const names = async () =>
       page.locator('ol.admin-roster > li .admin-roster-name strong').allInnerTexts();
     const before = await names();
-    const moveUp = lineOf(page, 'Morgan Example').getByRole('button', { name: 'Move up' });
+    const moveUp = (await openRosterLine(page, 'Morgan Example')).getByRole('button', {
+      name: 'Move up',
+    });
     // The move's form as drawn (its one-time token and the order seen), to send again after.
     const moveFields = await moveUp
       .locator('xpath=ancestor::form[1]')
@@ -337,7 +342,7 @@ if (browser !== null) {
 
   await step('a player is marked as left and put back', async () => {
     const name = `${newcomer.first} ${newcomer.last}`;
-    const line = lineOf(page, name);
+    const line = await openRosterLine(page, name);
     await line.getByLabel('Left the team on').fill(leagueToday);
     await submit(page, line.getByRole('button', { name: 'Mark as left' }), {
       said: `${name} was marked as having left`,
@@ -357,6 +362,7 @@ if (browser !== null) {
     const shown = await page.goto(`${origin}/lakeside/teams/${shortNameFrom(teamName)}`);
     note('before, its public page answers (200)', shown?.status() === 200, String(shown?.status()));
     await page.goto(`${origin}${teamPath}`);
+    await openTeamPart(page, 'remove');
     const form = page.locator('form').filter({
       has: page.getByRole('button', { name: 'Move the team to the bin' }),
     });

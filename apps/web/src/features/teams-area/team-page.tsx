@@ -68,6 +68,15 @@ import { LeagueField, Notice, Section, Swatch } from './parts.tsx';
 import { answerQueryOf } from './answer-notice.ts';
 import { RosterLineName } from './roster-line-name.tsx';
 import { namesPrograms, teamsOfSeasonUrl, teamWithSeason } from './teams-season.ts';
+import { TeamPartsNav } from './team-parts-nav.tsx';
+import {
+  editedEntryOf,
+  editParam,
+  leftLeagueAnchor,
+  teamPartOf,
+  teamPartQuery,
+  type TeamPart,
+} from './team-parts.ts';
 
 import { IntoView, ListForm, SaidLine, takeNotice } from '../list-forms/index.ts';
 import { requestTokenField } from '../../server/same-request.ts';
@@ -124,6 +133,13 @@ export async function TeamPage({
   // Every other answer of this team's forms, from the same notice, never the address (T-435).
   const query = answerQueryOf(notice, team.id);
   const teamUrl = leagueUrl(here, 'admin-area', { area: 'teams', subpath: [team.id] });
+  // Each part's own address (step 2.184): a form's answer with scripts off is drawn there.
+  const partUrl = (shown: TeamPart) =>
+    leagueUrl(here, 'admin-area', {
+      area: 'teams',
+      subpath: [team.id],
+      query: teamPartQuery(shown),
+    });
   const roster = await listRoster(context, { teamId: team.id }, ports.deps);
   // The team's kept logo (step 2.274), shown above its box; none where the stand-in keeps none.
   const logos = (await webPorts()).logos;
@@ -164,7 +180,7 @@ export async function TeamPage({
       <p className="staff-quiet">{t('adminTeams.rosterShown.about')}</p>
       <ListForm
         action={saveTeamRosterShownAction}
-        permalink={`${teamUrl}#${teamRosterShownAnchor}`}
+        permalink={`${partUrl('numbers')}#${teamRosterShownAnchor}`}
         hidden={{
           league: here.slug,
           team: team.id,
@@ -275,6 +291,29 @@ export async function TeamPage({
     lines,
     team.name,
   );
+  // The part of the page shown (step 2.184): the roster unless the address names another;
+  // one roster line is opened for editing by its "Edit", or by a refusal said beside it.
+  const part = teamPartOf(asked);
+  const editing = editedEntryOf(
+    asked,
+    open.map((line) => line.id),
+  );
+  const editUrl = (entryId: string) =>
+    `${leagueUrl(here, 'admin-area', {
+      area: 'teams',
+      subpath: [team.id],
+      query: { [editParam]: entryId },
+    })}#${entryAnchor(entryId)}`;
+  // A line is open for editing when its "Edit" was tapped, or a refusal is said in it. Once
+  // its number and role are saved it closes, with "Saved" on its one line, with scripts on
+  // or off alike; an answer about another line closes it too (drawn again in place, the
+  // address may still name it). A move keeps it open, to move it again.
+  const opened = (entryId: string) =>
+    besideEntry?.entry === entryId ||
+    (editing === entryId &&
+      (onLine === undefined
+        ? saved === undefined
+        : onLine.entry === entryId && saved !== 'entrySaved'));
   // What the team has of games, and why "Remove this team" was refused, said in its panel (A-17).
   const counted = await countTeamGames(context, { teamId: team.id }, ports.deps);
   const games = counted.ok ? counted.value : undefined;
@@ -297,7 +336,12 @@ export async function TeamPage({
       <StaffTrail steps={[{ href: listUrl, label: t('admin.area.teams') }]} here={team.name} />
       <PageHead title={team.name} sub={t('adminTeams.team.sub')} lead={<Swatch team={team} />}>
         {mayAddPlayer ? (
-          <a className="ui-button" data-kind="main" data-icon="plus" href={`#${addPlayerAnchor}`}>
+          <a
+            className="ui-button"
+            data-kind="main"
+            data-icon="plus"
+            href={`${part === 'roster' ? '' : teamUrl}#${addPlayerAnchor}`}
+          >
             {t('adminTeams.add.title')}
           </a>
         ) : null}
@@ -313,72 +357,75 @@ export async function TeamPage({
           leavingProblem !== undefined || onLine !== undefined || removeCode !== undefined
         }
       />
+      <TeamPartsNav open={part} hrefs={partUrl} />
 
-      <Section title={t('adminTeams.edit.title')} id={teamDetailsAnchor}>
-        {saved === 'details' ? (
-          <SaidLine kind="saved">{t('adminTeams.saved.details', { name: team.name })}</SaidLine>
-        ) : null}
-        <ListForm
-          action={saveTeamAction}
-          permalink={`${teamUrl}#${teamDetailsAnchor}`}
-          hidden={{
-            league: here.slug,
-            team: team.id,
-            version: String(team.version),
-            [requestTokenField]: randomUUID(),
-          }}
-          fields={[
-            {
-              kind: 'text',
-              name: 'name',
-              label: t('adminTeams.field.name'),
-              value: team.name,
-              required: true,
-              maxLength: 120,
-            },
-            {
-              kind: 'text',
-              name: 'shortName',
-              label: t('adminTeams.field.shortName'),
-              value: team.slug,
-              maxLength: 60,
-              help: t('adminTeams.field.shortNameHint'),
-            },
-            {
-              kind: 'color',
-              name: 'color',
-              label: t('adminTeams.field.color'),
-              value: team.color,
-              ownName: 'useOwnColors',
-              noneLabel: t('adminTeams.field.noTeamColor'),
-              thisLabel: t('adminTeams.field.thisColor'),
-              fromLogo: {
-                label: t('adminTeams.field.logo'),
-                hint: t('adminTeams.field.logoHint'),
-                offered: t('adminTeams.field.logoOffered'),
-                none: t('adminTeams.field.logoNoColor'),
-                unreadable: t('adminTeams.field.logoUnreadable'),
+      {part !== 'details' ? null : (
+        <Section title={t('adminTeams.edit.title')} id={teamDetailsAnchor}>
+          {saved === 'details' ? (
+            <SaidLine kind="saved">{t('adminTeams.saved.details', { name: team.name })}</SaidLine>
+          ) : null}
+          <ListForm
+            action={saveTeamAction}
+            permalink={`${partUrl('details')}#${teamDetailsAnchor}`}
+            hidden={{
+              league: here.slug,
+              team: team.id,
+              version: String(team.version),
+              [requestTokenField]: randomUUID(),
+            }}
+            fields={[
+              {
+                kind: 'text',
+                name: 'name',
+                label: t('adminTeams.field.name'),
+                value: team.name,
+                required: true,
+                maxLength: 120,
               },
-            },
-            {
-              kind: 'select',
-              name: 'divisionId',
-              label: t('adminTeams.field.division'),
-              value: team.divisionId ?? '',
-              required: false,
-              options: [
-                { value: '', label: t('adminTeams.noDivision') },
-                ...divisions.map((division) => ({ value: division.id, label: division.name })),
-              ],
-            },
-          ]}
-          button={t('adminTeams.edit.submit')}
-          label={t('adminTeams.edit.title')}
-          name="team-details"
-        />
-      </Section>
+              {
+                kind: 'text',
+                name: 'shortName',
+                label: t('adminTeams.field.shortName'),
+                value: team.slug,
+                maxLength: 60,
+                help: t('adminTeams.field.shortNameHint'),
+              },
+              {
+                kind: 'color',
+                name: 'color',
+                label: t('adminTeams.field.color'),
+                value: team.color,
+                ownName: 'useOwnColors',
+                noneLabel: t('adminTeams.field.noTeamColor'),
+                thisLabel: t('adminTeams.field.thisColor'),
+                fromLogo: {
+                  label: t('adminTeams.field.logo'),
+                  hint: t('adminTeams.field.logoHint'),
+                  offered: t('adminTeams.field.logoOffered'),
+                  none: t('adminTeams.field.logoNoColor'),
+                  unreadable: t('adminTeams.field.logoUnreadable'),
+                },
+              },
+              {
+                kind: 'select',
+                name: 'divisionId',
+                label: t('adminTeams.field.division'),
+                value: team.divisionId ?? '',
+                required: false,
+                options: [
+                  { value: '', label: t('adminTeams.noDivision') },
+                  ...divisions.map((division) => ({ value: division.id, label: division.name })),
+                ],
+              },
+            ]}
+            button={t('adminTeams.edit.submit')}
+            label={t('adminTeams.edit.title')}
+            name="team-details"
+          />
+        </Section>
+      )}
 
-      {logos.deps === null ? null : (
+      {part !== 'details' || logos.deps === null ? null : (
         <Section title={t('adminTeams.logo.title')} id={teamLogoAnchor}>
           {saved === 'logo' || saved === 'logoRemoved' ? (
             <SaidLine kind="saved">
@@ -389,7 +436,7 @@ export async function TeamPage({
           ) : null}
           <ListForm
             action={saveTeamLogoAction}
-            permalink={`${teamUrl}#${teamLogoAnchor}`}
+            permalink={`${partUrl('details')}#${teamLogoAnchor}`}
             hidden={{ league: here.slug, team: team.id, [requestTokenField]: randomUUID() }}
             fields={[
               {
@@ -416,7 +463,7 @@ export async function TeamPage({
           {keptLogo === undefined ? null : (
             <ListForm
               action={removeTeamLogoAction}
-              permalink={`${teamUrl}#${teamLogoAnchor}`}
+              permalink={`${partUrl('details')}#${teamLogoAnchor}`}
               hidden={{ league: here.slug, team: team.id, [requestTokenField]: randomUUID() }}
               button={t('adminTeams.logo.remove')}
               kind="danger"
@@ -427,398 +474,440 @@ export async function TeamPage({
         </Section>
       )}
 
-      <Section title={t('adminTeams.stats.title')} id={teamStatsAnchor}>
-        {saved === 'stats' ? (
-          <SaidLine kind="saved">{t('adminTeams.saved.stats', { name: team.name })}</SaidLine>
-        ) : null}
-        <ListForm
-          action={saveTeamStatsAction}
-          permalink={`${teamUrl}#${teamStatsAnchor}`}
-          hidden={{
-            league: here.slug,
-            team: team.id,
-            version: String(team.version),
-            [requestTokenField]: randomUUID(),
-          }}
-          fields={[
-            {
-              kind: 'select',
-              name: 'statsVisibility',
-              label: t('adminTeams.field.statsVisibility'),
-              value: team.statsVisibility,
-              options: statsVisibilityChoices.map((choice) => ({
-                value: choice,
-                label: t(`adminTeams.stats.${choice}` as TextKey),
-              })),
-            },
-          ]}
-          button={t('adminTeams.stats.submit')}
-          label={t('adminTeams.stats.title')}
-          name="team-stats"
+      {part !== 'details' ? null : (
+        <LeftLeaguePanel
+          league={here.slug}
+          teamId={team.id}
+          version={team.version}
+          left={team.left}
+          laterGamesHref={
+            view.areas.includes('games')
+              ? `${leagueUrl(here, 'admin-area', { area: 'games' })}?later=${team.id}#later`
+              : undefined
+          }
         />
-      </Section>
+      )}
 
-      {rosterShownSection}
-
-      <Section title={t('adminTeams.roster.title')}>
-        {ruleNotes.map((note) =>
-          note.kind === 'lock' ? (
-            <p key={note.kind} className="staff-quiet" data-roster-rule={note.kind}>
-              {t('adminTeams.roster.locksOn', { date: lockDayText(note.day, locale) })}
-            </p>
-          ) : (
-            <div key={note.kind} className="ui-notice" data-roster-rule={note.kind}>
-              <p>
-                {note.kind === 'below'
-                  ? t('adminTeams.roster.belowSmallest', { count: note.count, min: note.min })
-                  : t('adminTeams.roster.atLargest', { max: note.max })}
-              </p>
-            </div>
-          ),
-        )}
-        {!roster.ok ? (
-          <StaffNotice kind="refused">{t('adminTeams.roster.readFailed')}</StaffNotice>
-        ) : open.length === 0 ? (
-          <p className="staff-quiet">{t('adminTeams.roster.none')}</p>
-        ) : (
-          <ol className="admin-roster">
-            {open.map((line, place) => (
-              <li key={line.id} id={entryAnchor(line.id)}>
-                {/* The player's line: their name, then what needs a look, in its own color. */}
-                <p className="admin-roster-name">
-                  {/* The name leads to the person's record in People (step 2.50), where a
-                      misspelt name is put right; only for someone People is open to. */}
-                  <RosterLineName
-                    line={line}
-                    href={personUrl === undefined ? undefined : personUrl(line.personId)}
-                    between={
-                      showAsOf(line) === undefined ? null : (
-                        <span className="staff-quiet" data-show-as={line.nameRequest}>
-                          {' '}
-                          {showAsOf(line)}
-                        </span>
-                      )
-                    }
-                  />
-                  {offTheLeagueList(line.personId, leagueList) ? (
-                    <span data-flag="off-the-list"> {t('adminTeams.roster.notOnTheList')}</span>
-                  ) : null}
-                  {line.jerseyNumber !== null && wornTwice.has(line.jerseyNumber) ? (
-                    <span data-flag="clash">
-                      {' '}
-                      {t('adminTeams.roster.numberTwice', { number: line.jerseyNumber })}
-                    </span>
-                  ) : null}
-                </p>
-                {saidHere(line.id)}
-                <ListForm
-                  action={changeEntryAction}
-                  permalink={`${teamUrl}#${entryAnchor(line.id)}`}
-                  hidden={{
-                    league: here.slug,
-                    team: team.id,
-                    entry: line.id,
-                    version: String(line.version),
-                    [requestTokenField]: randomUUID(),
-                  }}
-                  fields={[
-                    {
-                      kind: 'text',
-                      name: 'jerseyNumber',
-                      label: t('adminTeams.roster.number'),
-                      value: line.jerseyNumber ?? '',
-                    },
-                    roleField(line.role),
-                  ]}
-                  button={t('adminTeams.roster.saveEntry')}
-                  label={t('adminTeams.roster.entryLabel', { name: nameOf(line) })}
-                  name="roster-entry"
-                  className="admin-roster-form"
-                />
-                <form action={markLeftAction} className="admin-roster-form">
-                  <LeagueField league={here.slug} />
-                  <input type="hidden" name="team" value={team.id} />
-                  <input type="hidden" name="entry" value={line.id} />
-                  <input type="hidden" name="version" value={line.version} />
-                  <LeavingDate
-                    entryId={line.id}
-                    typed={besideEntry?.entry === line.id ? besideEntry.leftOn : undefined}
-                    problem={
-                      besideEntry?.entry === line.id && leavingProblem !== undefined
-                        ? t(leavingProblem)
-                        : undefined
-                    }
-                  />
-                </form>
-                <MoveForm
-                  league={here.slug}
-                  teamId={team.id}
-                  entryId={line.id}
-                  place={place}
-                  last={open.length - 1}
-                  order={open.map((l) => l.id).join(',')}
-                />
-              </li>
-            ))}
-          </ol>
-        )}
-        {left.length === 0 ? null : (
-          <>
-            <h3>{t('adminTeams.roster.leftTitle')}</h3>
-            <ul className="admin-left">
-              {left.map((line) => (
-                <li key={line.id} id={entryAnchor(line.id)} data-left-entry={line.id}>
-                  <span className="admin-left-line">
-                    {/* The day in words, as the public pages write a day (step 2.103). */}
-                    {t('adminTeams.roster.leftLine', {
-                      name: nameOf(line),
-                      date: leagueDayText(line.leftOn ?? '', locale),
-                    })}
-                  </span>
-                  {saidHere(line.id)}
-                  {/* Offered only where it can work (step 2.161); else said in words. */}
-                  {putBackOffer(line.personId, onRoster, leagueList) === 'back' ? (
-                    <p className="staff-quiet" data-put-back-not-offered="back">
-                      {t('adminTeams.roster.backAlready')}
-                    </p>
-                  ) : putBackOffer(line.personId, onRoster, leagueList) === 'off-the-list' ? (
-                    <p className="staff-quiet" data-put-back-not-offered="off-the-list">
-                      {t('adminTeams.roster.offTheList')}
-                    </p>
-                  ) : (
-                    <form action={putBackAction} className="admin-left-form">
-                      <LeagueField league={here.slug} />
-                      <input type="hidden" name="team" value={team.id} />
-                      <input type="hidden" name="entry" value={line.id} />
-                      <input type="hidden" name="version" value={line.version} />
-                      <p>
-                        <button type="submit" className="ui-button">
-                          {t('adminTeams.roster.putBack')}
-                        </button>
-                      </p>
-                    </form>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
-      </Section>
-
-      {/* A new player first: it is what an admin with an empty league does first (step
-          2.194's walk). Each form under its own heading, so a number typed in one is never
-          meant for the other. The "Add a player" button at the top leads to the first. */}
-      {mayAddPeople ? (
-        <Section title={t('adminTeams.newPerson.title')} id={addPlayerAnchor}>
+      {part !== 'numbers' ? null : (
+        <Section title={t('adminTeams.stats.title')} id={teamStatsAnchor}>
+          {saved === 'stats' ? (
+            <SaidLine kind="saved">{t('adminTeams.saved.stats', { name: team.name })}</SaidLine>
+          ) : null}
           <ListForm
-            action={addNewPersonAction}
-            permalink={`${teamUrl}#${addPlayerAnchor}`}
-            hidden={{ league: here.slug, team: team.id, [requestTokenField]: randomUUID() }}
-            fields={[
-              {
-                kind: 'text',
-                name: 'firstName',
-                label: t('adminTeams.newPerson.firstName'),
-                value: '',
-                required: true,
-                maxLength: 100,
-              },
-              {
-                kind: 'text',
-                name: 'lastName',
-                label: t('adminTeams.newPerson.lastName'),
-                value: '',
-                required: true,
-                maxLength: 100,
-              },
-              {
-                kind: 'text',
-                name: 'jerseyNumber',
-                label: t('adminTeams.add.number'),
-                value: '',
-              },
-              {
-                kind: 'select',
-                name: 'role',
-                label: t('adminTeams.roster.role'),
-                value: 'player',
-                options: rosterRoles.map((role) => ({ value: role, label: roleText(role) })),
-              },
-            ]}
-            button={t('adminTeams.newPerson.submit')}
-            kind="main"
-            label={t('adminTeams.newPerson.title')}
-            name="new-player"
-          />
-        </Section>
-      ) : null}
-
-      <Section
-        title={t('adminTeams.add.fromLeague')}
-        {...(mayAddPeople ? {} : { id: addPlayerAnchor })}
-      >
-        {/* Step 2.90: a person is found by name on the server, so a league of more than
-            200 can pick anyone; the select holds what was found, 200 to a page. */}
-        {readFailed || peopleNotAllowed ? null : (
-          <div id={fromListAnchor} data-find-person="true">
-            <FindPersonForm action={findPersonAction} to={teamUrl} anchor={fromListAnchor}>
-              <LeagueField league={here.slug} />
-              <input type="hidden" name="team" value={team.id} />
-              <StaffField label={t('adminTeams.find.label')}>
-                <input
-                  className="ui-input"
-                  type="search"
-                  name="q"
-                  maxLength={100}
-                  defaultValue={pick.search ?? ''}
-                />
-              </StaffField>
-              <button type="submit" className="ui-button">
-                {t('adminTeams.find.submit')}
-              </button>
-            </FindPersonForm>
-            {pick.byNameOnly ? (
-              <p className="staff-quiet" data-found-by-name="true">
-                {t('adminTeams.find.byNameOnly')}
-              </p>
-            ) : null}
-            {pick.search === undefined ? null : (
-              <p className="staff-quiet" data-found-for="true">
-                {t('adminTeams.find.foundFor', { search: pick.search })}{' '}
-                <a href={`${teamUrl}#${fromListAnchor}`}>{t('adminTeams.find.clear')}</a>
-              </p>
-            )}
-            {morePeople || pick.page > 1 ? (
-              <p className="staff-quiet" data-person-pages="true">
-                {t('adminTeams.find.page', { page: String(pick.page) })}{' '}
-                {pick.page > 1 ? (
-                  <a href={`${pickUrl(pick.page - 1)}#${fromListAnchor}`}>
-                    {t('adminTeams.find.previous')}
-                  </a>
-                ) : null}{' '}
-                {morePeople ? (
-                  <a href={`${pickUrl(pick.page + 1)}#${fromListAnchor}`}>
-                    {t('adminTeams.find.next')}
-                  </a>
-                ) : null}
-              </p>
-            ) : null}
-          </div>
-        )}
-        {readFailed ? (
-          <StaffNotice kind="refused">{t('adminTeams.add.readFailed')}</StaffNotice>
-        ) : peopleNotAllowed ? (
-          <p className="staff-quiet">{t('adminTeams.add.notAllowed')}</p>
-        ) : everyone.length === 0 && (pick.search !== undefined || pick.page > 1) ? (
-          <p className="staff-quiet">{t('adminTeams.find.nobody')}</p>
-        ) : everyone.length === 0 ? (
-          <p className="staff-quiet">{t('adminTeams.add.nobody')}</p>
-        ) : available.length === 0 && (pick.search !== undefined || pick.page > 1) ? (
-          <p className="staff-quiet">{t('adminTeams.find.allOnRoster')}</p>
-        ) : available.length === 0 ? (
-          <p className="staff-quiet">{t('adminTeams.add.noOne')}</p>
-        ) : (
-          <ListForm
-            action={addFromListAction}
-            // The search and page shown ride with the add, so with no script the answer
-            // is this same search and page, the person chosen still in the select.
-            permalink={`${pickUrl(pick.page)}#${addPlayerAnchor}`}
+            action={saveTeamStatsAction}
+            permalink={`${partUrl('numbers')}#${teamStatsAnchor}`}
             hidden={{
               league: here.slug,
               team: team.id,
-              ...pickQuery(pick),
+              version: String(team.version),
               [requestTokenField]: randomUUID(),
             }}
             fields={[
               {
                 kind: 'select',
-                name: 'personId',
-                label: t('adminTeams.add.person'),
-                value: '',
-                options: [
-                  { value: '', label: t('adminTeams.add.choose') },
-                  ...available.map((person) => ({ value: person.id, label: nameOf(person) })),
-                ],
+                name: 'statsVisibility',
+                label: t('adminTeams.field.statsVisibility'),
+                value: team.statsVisibility,
+                options: statsVisibilityChoices.map((choice) => ({
+                  value: choice,
+                  label: t(`adminTeams.stats.${choice}` as TextKey),
+                })),
               },
-              {
-                kind: 'text',
-                name: 'jerseyNumber',
-                label: t('adminTeams.add.number'),
-                value: '',
-              },
-              roleField('player'),
             ]}
-            button={t('adminTeams.add.submit')}
-            label={t('adminTeams.add.fromLeague')}
-            name="from-list"
+            button={t('adminTeams.stats.submit')}
+            label={t('adminTeams.stats.title')}
+            name="team-stats"
           />
-        )}
-      </Section>
+        </Section>
+      )}
 
-      <LeftLeaguePanel
-        league={here.slug}
-        teamId={team.id}
-        version={team.version}
-        left={team.left}
-        laterGamesHref={
-          view.areas.includes('games')
-            ? `${leagueUrl(here, 'admin-area', { area: 'games' })}?later=${team.id}#later`
-            : undefined
-        }
-      />
+      {part === 'numbers' ? rosterShownSection : null}
 
-      <Section title={t('adminTeams.remove.title')} kind="danger" id={removeTeamAnchor}>
-        <p className="staff-quiet">{t('adminTeams.remove.body')}</p>
-        {panel.kind === 'held' ? (
-          // A team with games cannot go to the bin (A-17): said up front, with what it has
-          // and the way on, and no tick or button that could only be refused.
-          <div className="ui-notice" data-remove-held={games?.played === 0 ? 'yet' : 'season'}>
-            <p>{panel.why}</p>
-            {panel.lines.map((line) => (
-              <p key={line}>{line}</p>
-            ))}
-            {panel.ways.length === 0 ? null : (
-              <p className="staff-buttons">
-                {panel.ways.map((way) => (
-                  <a
-                    key={way.label}
-                    className="ui-button"
-                    href={wayOnHref(here, way, team.id)}
-                    data-way-on={way.anchor ?? way.area}
-                  >
-                    {t(way.label)}
-                  </a>
-                ))}
-              </p>
+      {part !== 'roster' ? null : (
+        <>
+          <Section title={t('adminTeams.roster.title')}>
+            {ruleNotes.map((note) =>
+              note.kind === 'lock' ? (
+                <p key={note.kind} className="staff-quiet" data-roster-rule={note.kind}>
+                  {t('adminTeams.roster.locksOn', { date: lockDayText(note.day, locale) })}
+                </p>
+              ) : (
+                <div key={note.kind} className="ui-notice" data-roster-rule={note.kind}>
+                  <p>
+                    {note.kind === 'below'
+                      ? t('adminTeams.roster.belowSmallest', { count: note.count, min: note.min })
+                      : t('adminTeams.roster.atLargest', { max: note.max })}
+                  </p>
+                </div>
+              ),
             )}
-          </div>
-        ) : (
-          // What the team has of games, and how many people the bin would take with it,
-          // said before anything is confirmed.
-          panel.lines.map((line) => (
-            <p key={line} className="staff-quiet" data-remove-games="">
-              {line}
-            </p>
-          ))
-        )}
-        <p className="staff-quiet" data-remove-roster-count={open.length}>
-          {!roster.ok
-            ? t('adminTeams.remove.rosterUnknown')
-            : open.length === 0
-              ? t('adminTeams.remove.rosterNone')
-              : t.plural('adminTeams.remove.roster', open.length)}
-        </p>
-        {tapRefused === undefined ? null : (
-          <StaffNotice
-            kind="refused"
-            data={{ 'data-remove-refused': removeCode ?? '' }}
-            intoView={tapRefused}
+            {!roster.ok ? (
+              <StaffNotice kind="refused">{t('adminTeams.roster.readFailed')}</StaffNotice>
+            ) : open.length === 0 ? (
+              <p className="staff-quiet">{t('adminTeams.roster.none')}</p>
+            ) : (
+              <ol className="admin-roster">
+                {open.map((line, place) => (
+                  <li
+                    key={line.id}
+                    id={entryAnchor(line.id)}
+                    data-roster-entry={line.id}
+                    data-editing={opened(line.id) ? 'true' : undefined}
+                  >
+                    {/* The player's line (step 2.184): number, name with what needs a look in
+                    its own color, role as a pill, and "Edit", which opens their own form. */}
+                    <p className="admin-roster-name">
+                      <span className="admin-roster-number" data-roster-number="">
+                        {line.jerseyNumber === null ? '' : `#${line.jerseyNumber}`}
+                      </span>
+                      {/* The name leads to the person's record in People (step 2.50), where a
+                      misspelt name is put right; only for someone People is open to. */}
+                      <RosterLineName
+                        line={line}
+                        href={personUrl === undefined ? undefined : personUrl(line.personId)}
+                        between={
+                          showAsOf(line) === undefined ? null : (
+                            <span className="staff-quiet" data-show-as={line.nameRequest}>
+                              {' '}
+                              {showAsOf(line)}
+                            </span>
+                          )
+                        }
+                      />
+                      {offTheLeagueList(line.personId, leagueList) ? (
+                        <span data-flag="off-the-list"> {t('adminTeams.roster.notOnTheList')}</span>
+                      ) : null}
+                      {line.jerseyNumber !== null && wornTwice.has(line.jerseyNumber) ? (
+                        <span data-flag="clash">
+                          {' '}
+                          {t('adminTeams.roster.numberTwice', { number: line.jerseyNumber })}
+                        </span>
+                      ) : null}
+                      <span className="admin-roster-role" data-roster-role={line.role}>
+                        {roleText(line.role)}
+                      </span>
+                      {opened(line.id) ? null : (
+                        <a
+                          className="ui-button"
+                          data-kind="quiet"
+                          href={editUrl(line.id)}
+                          aria-label={t('adminTeams.roster.editLabel', { name: nameOf(line) })}
+                          data-edit-entry={line.id}
+                        >
+                          {t('adminTeams.roster.edit')}
+                        </a>
+                      )}
+                    </p>
+                    {saidHere(line.id)}
+                    {opened(line.id) ? (
+                      <>
+                        <ListForm
+                          action={changeEntryAction}
+                          permalink={editUrl(line.id)}
+                          hidden={{
+                            league: here.slug,
+                            team: team.id,
+                            entry: line.id,
+                            version: String(line.version),
+                            [requestTokenField]: randomUUID(),
+                          }}
+                          fields={[
+                            {
+                              kind: 'text',
+                              name: 'jerseyNumber',
+                              label: t('adminTeams.roster.number'),
+                              value: line.jerseyNumber ?? '',
+                            },
+                            roleField(line.role),
+                          ]}
+                          button={t('adminTeams.roster.saveEntry')}
+                          label={t('adminTeams.roster.entryLabel', { name: nameOf(line) })}
+                          name="roster-entry"
+                          className="admin-roster-form"
+                        />
+                        <form action={markLeftAction} className="admin-roster-form">
+                          <LeagueField league={here.slug} />
+                          <input type="hidden" name="team" value={team.id} />
+                          <input type="hidden" name="entry" value={line.id} />
+                          <input type="hidden" name="version" value={line.version} />
+                          <LeavingDate
+                            entryId={line.id}
+                            typed={besideEntry?.entry === line.id ? besideEntry.leftOn : undefined}
+                            problem={
+                              besideEntry?.entry === line.id && leavingProblem !== undefined
+                                ? t(leavingProblem)
+                                : undefined
+                            }
+                          />
+                        </form>
+                        <MoveForm
+                          league={here.slug}
+                          teamId={team.id}
+                          entryId={line.id}
+                          place={place}
+                          last={open.length - 1}
+                          order={open.map((l) => l.id).join(',')}
+                        />
+                        <p>
+                          <a href={`${teamUrl}#${entryAnchor(line.id)}`} data-close-entry={line.id}>
+                            {t('adminTeams.roster.close')}
+                          </a>
+                        </p>
+                      </>
+                    ) : null}
+                  </li>
+                ))}
+              </ol>
+            )}
+            {left.length === 0 ? null : (
+              <>
+                <h3>{t('adminTeams.roster.leftTitle')}</h3>
+                <ul className="admin-left">
+                  {left.map((line) => (
+                    <li key={line.id} id={entryAnchor(line.id)} data-left-entry={line.id}>
+                      <span className="admin-left-line">
+                        {/* The day in words, as the public pages write a day (step 2.103). */}
+                        {t('adminTeams.roster.leftLine', {
+                          name: nameOf(line),
+                          date: leagueDayText(line.leftOn ?? '', locale),
+                        })}
+                      </span>
+                      {saidHere(line.id)}
+                      {/* Offered only where it can work (step 2.161); else said in words. */}
+                      {putBackOffer(line.personId, onRoster, leagueList) === 'back' ? (
+                        <p className="staff-quiet" data-put-back-not-offered="back">
+                          {t('adminTeams.roster.backAlready')}
+                        </p>
+                      ) : putBackOffer(line.personId, onRoster, leagueList) === 'off-the-list' ? (
+                        <p className="staff-quiet" data-put-back-not-offered="off-the-list">
+                          {t('adminTeams.roster.offTheList')}
+                        </p>
+                      ) : (
+                        <form action={putBackAction} className="admin-left-form">
+                          <LeagueField league={here.slug} />
+                          <input type="hidden" name="team" value={team.id} />
+                          <input type="hidden" name="entry" value={line.id} />
+                          <input type="hidden" name="version" value={line.version} />
+                          <p>
+                            <button type="submit" className="ui-button">
+                              {t('adminTeams.roster.putBack')}
+                            </button>
+                          </p>
+                        </form>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </Section>
+
+          {/* A new player first: it is what an admin with an empty league does first (step
+          2.194's walk). Each form under its own heading, so a number typed in one is never
+          meant for the other. The "Add a player" button at the top leads to the first. */}
+          {mayAddPeople ? (
+            <Section title={t('adminTeams.newPerson.title')} id={addPlayerAnchor}>
+              <ListForm
+                action={addNewPersonAction}
+                permalink={`${teamUrl}#${addPlayerAnchor}`}
+                hidden={{ league: here.slug, team: team.id, [requestTokenField]: randomUUID() }}
+                fields={[
+                  {
+                    kind: 'text',
+                    name: 'firstName',
+                    label: t('adminTeams.newPerson.firstName'),
+                    value: '',
+                    required: true,
+                    maxLength: 100,
+                  },
+                  {
+                    kind: 'text',
+                    name: 'lastName',
+                    label: t('adminTeams.newPerson.lastName'),
+                    value: '',
+                    required: true,
+                    maxLength: 100,
+                  },
+                  {
+                    kind: 'text',
+                    name: 'jerseyNumber',
+                    label: t('adminTeams.add.number'),
+                    value: '',
+                  },
+                  {
+                    kind: 'select',
+                    name: 'role',
+                    label: t('adminTeams.roster.role'),
+                    value: 'player',
+                    options: rosterRoles.map((role) => ({ value: role, label: roleText(role) })),
+                  },
+                ]}
+                button={t('adminTeams.newPerson.submit')}
+                kind="main"
+                label={t('adminTeams.newPerson.title')}
+                name="new-player"
+              />
+            </Section>
+          ) : null}
+
+          <Section
+            title={t('adminTeams.add.fromLeague')}
+            {...(mayAddPeople ? {} : { id: addPlayerAnchor })}
           >
-            <p>{tapRefused}</p>
-          </StaffNotice>
-        )}
-        {panel.kind === 'held' ? null : <RemoveForm league={here.slug} teamId={team.id} />}
-      </Section>
+            {/* Step 2.90: a person is found by name on the server, so a league of more than
+            200 can pick anyone; the select holds what was found, 200 to a page. */}
+            {readFailed || peopleNotAllowed ? null : (
+              <div id={fromListAnchor} data-find-person="true">
+                <FindPersonForm action={findPersonAction} to={teamUrl} anchor={fromListAnchor}>
+                  <LeagueField league={here.slug} />
+                  <input type="hidden" name="team" value={team.id} />
+                  <StaffField label={t('adminTeams.find.label')}>
+                    <input
+                      className="ui-input"
+                      type="search"
+                      name="q"
+                      maxLength={100}
+                      defaultValue={pick.search ?? ''}
+                    />
+                  </StaffField>
+                  <button type="submit" className="ui-button">
+                    {t('adminTeams.find.submit')}
+                  </button>
+                </FindPersonForm>
+                {pick.byNameOnly ? (
+                  <p className="staff-quiet" data-found-by-name="true">
+                    {t('adminTeams.find.byNameOnly')}
+                  </p>
+                ) : null}
+                {pick.search === undefined ? null : (
+                  <p className="staff-quiet" data-found-for="true">
+                    {t('adminTeams.find.foundFor', { search: pick.search })}{' '}
+                    <a href={`${teamUrl}#${fromListAnchor}`}>{t('adminTeams.find.clear')}</a>
+                  </p>
+                )}
+                {morePeople || pick.page > 1 ? (
+                  <p className="staff-quiet" data-person-pages="true">
+                    {t('adminTeams.find.page', { page: String(pick.page) })}{' '}
+                    {pick.page > 1 ? (
+                      <a href={`${pickUrl(pick.page - 1)}#${fromListAnchor}`}>
+                        {t('adminTeams.find.previous')}
+                      </a>
+                    ) : null}{' '}
+                    {morePeople ? (
+                      <a href={`${pickUrl(pick.page + 1)}#${fromListAnchor}`}>
+                        {t('adminTeams.find.next')}
+                      </a>
+                    ) : null}
+                  </p>
+                ) : null}
+              </div>
+            )}
+            {readFailed ? (
+              <StaffNotice kind="refused">{t('adminTeams.add.readFailed')}</StaffNotice>
+            ) : peopleNotAllowed ? (
+              <p className="staff-quiet">{t('adminTeams.add.notAllowed')}</p>
+            ) : everyone.length === 0 && (pick.search !== undefined || pick.page > 1) ? (
+              <p className="staff-quiet">{t('adminTeams.find.nobody')}</p>
+            ) : everyone.length === 0 ? (
+              <p className="staff-quiet">{t('adminTeams.add.nobody')}</p>
+            ) : available.length === 0 && (pick.search !== undefined || pick.page > 1) ? (
+              <p className="staff-quiet">{t('adminTeams.find.allOnRoster')}</p>
+            ) : available.length === 0 ? (
+              <p className="staff-quiet">{t('adminTeams.add.noOne')}</p>
+            ) : (
+              <ListForm
+                action={addFromListAction}
+                // The search and page shown ride with the add, so with no script the answer
+                // is this same search and page, the person chosen still in the select.
+                permalink={`${pickUrl(pick.page)}#${addPlayerAnchor}`}
+                hidden={{
+                  league: here.slug,
+                  team: team.id,
+                  ...pickQuery(pick),
+                  [requestTokenField]: randomUUID(),
+                }}
+                fields={[
+                  {
+                    kind: 'select',
+                    name: 'personId',
+                    label: t('adminTeams.add.person'),
+                    value: '',
+                    options: [
+                      { value: '', label: t('adminTeams.add.choose') },
+                      ...available.map((person) => ({ value: person.id, label: nameOf(person) })),
+                    ],
+                  },
+                  {
+                    kind: 'text',
+                    name: 'jerseyNumber',
+                    label: t('adminTeams.add.number'),
+                    value: '',
+                  },
+                  roleField('player'),
+                ]}
+                button={t('adminTeams.add.submit')}
+                label={t('adminTeams.add.fromLeague')}
+                name="from-list"
+              />
+            )}
+          </Section>
+        </>
+      )}
+
+      {part !== 'remove' ? null : (
+        <Section title={t('adminTeams.remove.title')} kind="danger" id={removeTeamAnchor}>
+          <p className="staff-quiet">{t('adminTeams.remove.body')}</p>
+          {panel.kind === 'held' ? (
+            // A team with games cannot go to the bin (A-17): said up front, with what it has
+            // and the way on, and no tick or button that could only be refused.
+            <div className="ui-notice" data-remove-held={games?.played === 0 ? 'yet' : 'season'}>
+              <p>{panel.why}</p>
+              {panel.lines.map((line) => (
+                <p key={line}>{line}</p>
+              ))}
+              {panel.ways.length === 0 ? null : (
+                <p className="staff-buttons">
+                  {panel.ways.map((way) => (
+                    <a
+                      key={way.label}
+                      className="ui-button"
+                      href={wayOnHref(here, way, team.id)}
+                      data-way-on={way.anchor ?? way.area}
+                    >
+                      {t(way.label)}
+                    </a>
+                  ))}
+                </p>
+              )}
+            </div>
+          ) : (
+            // What the team has of games, and how many people the bin would take with it,
+            // said before anything is confirmed.
+            panel.lines.map((line) => (
+              <p key={line} className="staff-quiet" data-remove-games="">
+                {line}
+              </p>
+            ))
+          )}
+          <p className="staff-quiet" data-remove-roster-count={open.length}>
+            {!roster.ok
+              ? t('adminTeams.remove.rosterUnknown')
+              : open.length === 0
+                ? t('adminTeams.remove.rosterNone')
+                : t.plural('adminTeams.remove.roster', open.length)}
+          </p>
+          {tapRefused === undefined ? null : (
+            <StaffNotice
+              kind="refused"
+              data={{ 'data-remove-refused': removeCode ?? '' }}
+              intoView={tapRefused}
+            >
+              <p>{tapRefused}</p>
+            </StaffNotice>
+          )}
+          {panel.kind === 'held' ? null : <RemoveForm league={here.slug} teamId={team.id} />}
+        </Section>
+      )}
     </main>
   );
 }
@@ -886,9 +975,6 @@ function LeftLeaguePanel({
     </Section>
   );
 }
-
-/** Where the browser lands on the team page: the panel of a team leaving the league. */
-const leftLeagueAnchor = 'left-league';
 
 /** The tick and "Move the team to the bin", for a team with no games (or none read). */
 function RemoveForm({ league, teamId }: { readonly league: string; readonly teamId: string }) {

@@ -67,6 +67,7 @@ import { findQuery, pickOf, pickQuery } from './person-pick.ts';
 import { addNewPerson, moveEntry } from './roster-changes.ts';
 import { runTeamsAction, type TeamsAction, type TeamsActionResult } from './run-teams-action.ts';
 import { teamFormRefusal, type TeamFormName } from './team-form-answer.ts';
+import { partOfAnchor, teamPartQuery } from './team-parts.ts';
 import { formSeasonId } from './teams-season.ts';
 import { logoPngOf } from '../../server/logo-upload.ts';
 import { isTaken, takenRefusal, type OtherTeam, type Taken } from './taken-name.ts';
@@ -152,7 +153,11 @@ async function answerTeamForm(
     ...(teamIdShape.test(teamId) ? { subpath: [teamId] } : {}),
     // The search and page "Someone already in the league" was on (step 2.90): with no
     // script this address is the answer, so the admin is back where they were.
-    ...(formName === 'fromList' ? { query: pickQuery(pickOf(fields)) } : {}),
+    // Every other form is back in the part of the page it was in (step 2.184).
+    query:
+      formName === 'fromList'
+        ? pickQuery(pickOf(fields))
+        : teamPartQuery(partOfAnchor(anchor(result))),
   });
   return answerSaved(
     context,
@@ -466,7 +471,7 @@ export async function changeEntryAction(_state: FormState, form: FormData): Prom
         : { answer: refused(changeRosterEntry.commandName, result.error.code) };
     },
     savedOnLine('entrySaved'),
-    (result) => anchorOfLine(result, teamDetailsAnchor),
+    (result) => anchorOfLine(result, addPlayerAnchor),
   );
 }
 
