@@ -11,6 +11,7 @@
 // `games.reopened` (T-24), so standings can follow in the same transaction. A ruled
 // forfeit's two standings adjustments (S-300) are binned with the reopening.
 import { z } from 'zod';
+import { correctionFits } from '../correction-size.ts';
 import { recordActivity } from '../../access/index.ts';
 import { defineCommand, fail, ok, type Result } from '../../../command/index.ts';
 import { gameReopened, type GameReopened } from '../../../events/game-events.ts';
@@ -27,7 +28,9 @@ export type ReopenGameError = {
     | 'changed-since-read'
     | 'game-not-decided'
     | 'not-allowed'
-    | 'result-overturned';
+    | 'result-overturned'
+    /** More than a correction may keep (correction-size.ts). */
+    | 'correction-too-large';
 };
 
 export const reopenGame = defineCommand({
@@ -66,7 +69,7 @@ export const reopenGame = defineCommand({
     // this may remove or replace them and the sheet can still be put back (T-365). A
     // tracked game's lines follow its plays, which stay.
     const sheet = saved === undefined ? await sheetToKeep(tx, game) : undefined;
-    await tx.games.addCorrection({
+    const correction = {
       gameId: game.id,
       accountId: context.accountId,
       reason: input.reason,
@@ -78,7 +81,10 @@ export const reopenGame = defineCommand({
         ...(sheet === undefined ? {} : { sheet }),
       },
       after: { version: 1 as const, ...after },
-    });
+    };
+    // Too large to keep is refused in words, before anything is written (step 2.327).
+    if (!correctionFits(correction)) return fail({ code: 'correction-too-large' });
+    await tx.games.addCorrection(correction);
     // A game reopened is not final: it loses its overtime count until it ends again.
     const updated = await tx.games.setResult(
       game.id,

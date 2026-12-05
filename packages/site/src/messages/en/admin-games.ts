@@ -16,6 +16,9 @@ export const enAdminGames = {
   'admin.boxScore.done.save': 'The box score is saved and the game is final.',
   // An empty box of a final game's grid, which is read and not filled in.
   'admin.boxScore.empty': '–',
+  // Step 2.327: a correction too large for the game's history to keep.
+  'admin.boxScore.error.correction-too-large':
+    'This box score is too large to keep in the game’s history of corrections, so nothing was changed. Remove the lines that are not needed and try again.',
   'admin.boxScore.error.did-not-play-has-stats':
     'A player marked as not playing has numbers. Tick “Played” or clear the numbers.',
   'admin.boxScore.error.final-score-only':

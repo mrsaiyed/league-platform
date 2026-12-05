@@ -15,8 +15,9 @@
 // keeps its plays, so the `scored-live` check, which comes first, refuses it before the
 // look; the look goes on past only the first kind. A put back is itself a newer save, so
 // the look stops there (`newer-save`). The save that followed the newest correction may be
-// anything, another sheet too (T-366); one that recorded lines closes every older
-// correction (`newer-save`).
+// one that recorded no lines (a final score only, a score within, a forfeit); one that
+// recorded lines is a box score corrected on purpose and closes the offer (`newer-save`,
+// step 2.327, S-355, which changes T-366's "another sheet too").
 import { isDecided } from './game-fields.ts';
 import type { GameResultDocument, KeptSheet, StoredGameCorrection } from './ports.ts';
 
@@ -46,9 +47,10 @@ export function sheetPutBackRuling(
   if (!isDecided(game.status)) return { refusal: 'game-not-decided' };
   if (game.overturned === true) return { refusal: 'result-overturned' };
   if (saved.hasPlays) return { refusal: 'scored-live' };
-  for (const [index, correction] of correctionsNewestFirst.entries()) {
-    // Looking past the newest: the game's own save since then recorded lines.
-    if (index > 0 && saved.hasLines) return { refusal: 'newer-save' };
+  for (const correction of correctionsNewestFirst) {
+    // The game's own save since then recorded lines: a box score corrected on purpose,
+    // which the offer never undoes (step 2.327, S-355). Looking past the newest, the same.
+    if (saved.hasLines) return { refusal: 'newer-save' };
     // A correction that leaves the game decided is a put back: a newer save.
     if (isDecided(correction.after.status)) return { refusal: 'newer-save' };
     const { sheet } = correction.before;

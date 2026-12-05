@@ -919,6 +919,21 @@ try {
     );
   });
 
+  // Step 2.327 (S-354): a save that changes who won asks first, naming the score now and
+  // after; nothing is saved until "Save it anyway".
+  const winnerAsked = async (shape) => {
+    const asked = page.locator('[data-grid-problem="winner-changes"]');
+    await asked.waitFor({ timeout: pageLimit });
+    const said = await asked.innerText();
+    note('the save asks first, naming the score now and after', shape.test(said), said);
+    note(
+      'nothing is saved by the question',
+      (await page.locator('[data-grid-saved]').count()) === 0,
+      said,
+    );
+    await page.locator('[data-winner-anyway]').click();
+  };
+
   let awayWon = {};
   await step('a basket that changes the winner changes the standings', async () => {
     await reopenAgain('An away 3-pointer was missed');
@@ -926,6 +941,7 @@ try {
     // The away team's first row, its 3-pointers box: three of them make away the winner.
     await (await awayFirstThrees(page)).fill('3');
     await page.getByRole('button', { name: words.save }).click();
+    await winnerAsked(/stands at \S.* 0, \S.* 6; after this save it is \S.* 9, \S.* 6\./);
     await page.locator('[data-grid-saved]').waitFor({ timeout: pageLimit });
     await endAgainIn('[data-end-again]');
     const after = await standingsRows(teams);
@@ -957,6 +973,7 @@ try {
     const before = (await serverPlays()).length;
     await (await awayFirstThrees(page)).fill('1');
     await page.getByRole('button', { name: words.save }).click();
+    await winnerAsked(/stands at \S.* 9, \S.* 6; after this save it is \S.* 3, \S.* 6\./);
     await page.locator('[data-grid-saved]').waitFor({ timeout: pageLimit });
     const added = (await serverPlays()).slice(before).map((p) => [p.type, p.points]);
     note(
