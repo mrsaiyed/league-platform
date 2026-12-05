@@ -431,3 +431,5 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 - 2.244: an account that may score can still claim plays another account uploaded, between the upload and the next scoring-screen play (T-990)
 
 - 2.325: with scripts off a sign-out is sent before the Players drafts are forgotten (they go at the next scripted sign-out); a moved foul replayed from the event log lands in the final period
+
+- 2.176 part 2: a future loading.tsx or Suspense around a league page could make the refusal's one reload loop; a failed account-menu read shows 'You are signed out.' to a signed-in person

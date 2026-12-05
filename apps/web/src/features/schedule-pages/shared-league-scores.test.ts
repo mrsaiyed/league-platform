@@ -3,7 +3,7 @@
 import type { GameSnapshot, LeagueScoreMessage } from '@srleagues/contracts';
 import { describe, expect, it } from 'vitest';
 import type { LiveConnection } from '../live-updates/index.ts';
-import { liveServiceMarkId, liveServiceOnPage, readLiveService } from './live-service-on-page.ts';
+import { liveServiceMarkId, liveServiceOnPage, readLiveService } from '../live-updates/index.ts';
 import {
   openThrough,
   scoreFromSnapshot,
@@ -222,7 +222,7 @@ describe('which service a page listens to, and asking again while it cannot', ()
     expect(readLiveService('not an address', key)).toBeNull();
   });
 
-  it('listens on the real service where the page names one, on the local hub otherwise', () => {
+  it('listens on the real service where the page names one, on the local hub otherwise', async () => {
     const sockets: string[] = [];
     const sources: string[] = [];
     class FakeSocket {
@@ -248,7 +248,9 @@ describe('which service a page listens to, and asking again while it cannot', ()
         publishableKey: 'sb_publishable_madeUpPublicKey',
       };
       const real = openThrough(() => subscriberFor(service))(league, () => {});
-      expect(sockets).toHaveLength(1);
+      // The service's code is fetched when first used (step 2.116): no socket before it comes.
+      expect(sockets).toEqual([]);
+      await expect.poll(() => sockets.length).toBe(1);
       expect(sockets[0]).toMatch(
         /^wss:\/\/made-up\.example\.test\/realtime\/v1\/websocket\?apikey=sb_publishable_madeUpPublicKey&/,
       );
@@ -259,6 +261,11 @@ describe('which service a page listens to, and asking again while it cannot', ()
       expect(sources).toHaveLength(1);
       expect(sources[0]).toContain('/api/v1/live');
       local.close();
+      // Closed before the service's code came: no socket is ever opened.
+      const early = openThrough(() => subscriberFor(service))(league, () => {});
+      early.close();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(sockets).toHaveLength(1);
     } finally {
       Object.assign(globalThis, { WebSocket: was.socket, EventSource: was.source });
     }

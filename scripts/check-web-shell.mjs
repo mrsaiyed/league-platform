@@ -409,7 +409,15 @@ const cases = [
   ['visitor', '/?notice=signedOut', 200, ['You are signed out.']],
   ['owner', '/?notice=signedOut', 200, [], ['You are signed out.']],
   ['visitor', '/north-valley?notice=signedOut', 200, ['You are signed out.']],
-  ['owner', '/north-valley?notice=signedOut', 200, [], ['You are signed out.']],
+  // Step 2.176 part 2: a league page is the same for everyone, so it holds the notice, hidden
+  // where scripts run until the account-menu read says nobody is signed in (find-their-way).
+  [
+    'owner',
+    '/north-valley?notice=signedOut',
+    200,
+    ['class="site-notice signed-out-wait"'],
+    ['owner@example.test'],
+  ],
   // "Sign out everywhere" asks first (step 2.163, M30).
   [
     'owner',
@@ -569,13 +577,21 @@ const cases = [
     undefined,
     `srl_my_team_${northValley}=owls`,
   ],
-  ['visitor', '/harbor-city/teams/rockets', 200, ['Make this my team', 'League home']],
+  // Step 2.176 part 2 (S-348): the page reads no cookie, so it holds both forms for every
+  // device (with scripts on the my-team read shows the one that fits); a device that chose
+  // the Rockets is served the very same page.
   [
     'visitor',
     '/harbor-city/teams/rockets',
     200,
-    ['This is your team on this device.', 'Stop using this as my team'],
-    ['Make this my team'],
+    ['Make this my team', 'Stop using this as my team', 'League home'],
+  ],
+  [
+    'visitor',
+    '/harbor-city/teams/rockets',
+    200,
+    ['Make this my team', 'This is your team on this device.', 'Stop using this as my team'],
+    [],
     undefined,
     `srl_my_team_${harborCity}=rockets`,
   ],
@@ -1313,7 +1329,16 @@ const cases = [
     200,
     ['/north-valley/admin/settings/hand-over'],
   ],
-  ['admin', '/quiet-pines/admin/settings/hand-over', 403, [noAccess], ['Offer the league']],
+  // Review of step 2.176 part 2: a page's own refusal (the proxy let an admin through; only
+  // the owner may hand over) still names the person and their roles: an admin address is
+  // never kept, so its refusal is drawn for whoever asked, not a visitor's "Sign in".
+  [
+    'admin',
+    '/quiet-pines/admin/settings/hand-over',
+    403,
+    [noAccess, 'You are signed in as local-admin-token@example.test.'],
+    ['Offer the league'],
+  ],
   // League settings → Set-up (step 2.269, S-227): the stand-in's leagues are set up, so the
   // owner is told so and offered nothing, on the page and on the admin home; whoever may not
   // change the league's settings is refused it.
@@ -2878,9 +2903,11 @@ async function everyWaySameAsNoLeague(origin) {
   }
   // Both "my team" actions, from the youth league's Rockets page (it offers "my team"), naming the league in the form.
   const rockets = '/harbor-city/teams/rockets';
-  const formOf = async (cookie) => {
+  const formOf = async (cookie, action) => {
     const html = await (await fetch(origin + rockets, { headers: { cookie } })).text();
-    const form = /<form class="team-mine"[\s\S]*?<\/form>/.exec(html)?.[0];
+    const form = new RegExp(
+      `<form class="team-mine"[^>]*data-team-mine="${action}"[\\s\\S]*?</form>`,
+    ).exec(html)?.[0];
     return form === undefined
       ? undefined
       : [...form.matchAll(/<input[^>]*>/g)].map(([input]) => [
@@ -2895,7 +2922,7 @@ async function everyWaySameAsNoLeague(origin) {
     ['choose', ''],
     ['clear', mine],
   ]) {
-    const fields = await formOf(cookie);
+    const fields = await formOf(cookie, action);
     if (fields === undefined || !fields.some(([name]) => name.startsWith('$ACTION'))) {
       found.push(`the Rockets' page has no "my team" form to ${action}`);
       continue;

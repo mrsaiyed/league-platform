@@ -100,7 +100,7 @@ A league's life after setup repeats:
 
 ## 6. Paying us
 
-- Nothing is charged before stage 5 (B-5), and there are no published plans for now (B-4). Each league carries a record of what was agreed with us: the price, the term, and any limits.
+- Nothing is charged before stage 5 (B-5), and there are no published plans for now (B-4). Each league carries a record of what was agreed with us: the price, the term, and any limits. Our own staff write it and the league's owner can read it, before the first outside league joins ([T10](../technical/T10-build-order.md) stage 4). **S-347 (decided for you, December 5):** its limits include the monthly email allowance (T-141) as a number set for each league; the owner reads it beside the count of emails sent this month. No one number is imposed on every league for now.
 - Fair-use limits (email volume, storage) apply to every league. Reaching one shows a plain message and tells us; it does not cut anything off.
 - When a league does pay, it pays through a page hosted by our payment provider. We never see card numbers.
 

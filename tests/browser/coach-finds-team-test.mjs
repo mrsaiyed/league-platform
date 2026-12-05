@@ -286,6 +286,13 @@ if (browser) {
         ]);
         await page.getByText('This is your team on this device.').waitFor();
         note('the device remembers the visitor’s team', true);
+        // Step 2.176 part 2 (S-348): the page holds both forms and reads no cookie; once the
+        // my-team read has answered (the line above is shown) only the one that fits shows.
+        note(
+          'on the chosen team only "Stop using this as my team" is offered',
+          (await page.getByRole('button', { name: 'Make this my team' }).count()) === 0 &&
+            (await page.getByRole('button', { name: 'Stop using this as my team' }).count()) === 1,
+        );
         note(
           'a visitor is not told it is "your team" as a member is',
           (await page.getByText(yours, { exact: true }).count()) === 0,
