@@ -28,6 +28,10 @@ Learned by the twenty-sixth lead: (ig) a lane that moves a form or an answer to 
 
 Numbers given out by this lead: steps 2.323, 2.324; T-971-T-975, S-328-S-332, migration 0065. Next free: STEP 2.325, T-976, S-333, migration 0066. LINEAGE: the next lead is started by this lead at depth 3.
 
+## The twenty-seventh Opus lead (`session_01GUxQEh9XQGoaSRrS9KVXBA`, depth 3, started about 03:15 UTC on 2026-12-05 by the twenty-sixth)
+
+THE METER: 95% at 03:07 UTC (no line, USAGE rule 18). Machine set up (START-HERE 2a). `main` not moved at 03:10 (GitHub had passed no new commit yet). OPENED, three helpers: **2.190 part 4** (`lane/2.190-public-last`: part 3's three commits, held since 2026-12-02 and never landed, are in it with the build branch merged; Sonnet builder; brief `.local/briefs/build-2.190.md`; S-333, T-976), **2.197 minutes on the game and statistics pages** (`lane/2.197-minutes`, Opus builder; S-334-S-336, T-977-T-979; migration 0066 only if needed), **2.217 refusals drawn with scripts off** (`lane/2.217-scripts-off-refusals`, Opus builder; T-980-, S-337-; THE GATE: one Opus review before landing). Next free: STEP 2.325, T-983, S-340, migration 0066.
+
 ## Handover of 2026-12-04, about 23:15 UTC: the twenty-fifth Opus lead (depth 1) hands over (delete this part when everything in it is done)
 
 The twenty-fifth Opus lead (`session_01GUxQEfbdiuB1tt9kcmMcPC`) worked from 06:37 UTC on 2026-12-03 (held by the window from 06:43 until 19:48 UTC on 2026-12-04). "FARAJ IS WHOLE: READY TO WALK" was sent at 06:50 UTC on 2026-12-03 after the window's run of the real export said yes; THE FOUNDER HAS NOT WALKED YET and has sent no findings. LANDED: 2.318 (an added trophy hangs as banners, S-323), 2.319 (the practice association publishes its own look and pages; a schools grid block, S-324), 2.320 (the association walk run end to end by a script; a league started on the account page has a site from the start, S-325), 2.321 (a schools file with a District column puts schools into districts, S-326). `main` at a19698c (tracker untouched on 0259e87). THE METER: 87% (06:37 on 12-03), 90% (20:38), 91% (22:41 UTC on 12-04). THE LINE: NONE (USAGE rule 18).
