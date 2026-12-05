@@ -599,6 +599,11 @@ a.settings-row-link::after {
   max-inline-size: 100%;
   overflow-x: auto;
 }
+/* The box is a keyboard stop (it scrolls with the arrow keys): its ring shows where focus is. */
+.staff-table-box:focus-visible {
+  outline: 3px solid var(--color-primary-text);
+  outline-offset: 2px;
+}
 /* A table wider than a phone scrolls inside its own box, never the page (step 2.74 part 3). */
 .staff-table-wrap {
   max-inline-size: 100%;

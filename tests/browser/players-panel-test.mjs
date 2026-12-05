@@ -38,6 +38,7 @@ import {
 } from './tracker-driver.mjs';
 import {
   answered,
+  axeProblems,
   buildNext,
   freePort,
   launch,
@@ -796,7 +797,15 @@ async function bearsToReview(browser, origin) {
       page.waitForURL(/\/admin\/teams\/.+/),
       page.locator('main').getByRole('link', { name: 'Bears', exact: true }).click(),
     ]);
-    return await page.locator('main ol > li [data-flag="review"]').count();
+    const marked = await page.locator('main ol > li [data-flag="review"]').count();
+    // Axe (serious and critical) on the team page with its walk-ups marked "to review".
+    const axe = await axeProblems(page);
+    note(
+      `accessibility (axe): Admin → Teams, the Bears with ${marked} to review`,
+      axe.length === 0,
+      axe.join('; '),
+    );
+    return marked;
   } finally {
     await context.close();
   }

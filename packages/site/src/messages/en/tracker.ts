@@ -810,13 +810,14 @@ export const enTracker = {
   'tracker.timeouts.ask.yes': 'Record it anyway',
   // The button's name for a screen reader: "Timeouts: Hawks 2 left, Bears none left".
   // On the screen it reads "Timeouts 2 · 1", home first as on the scoreboard.
-  'tracker.timeouts.buttonLabel': 'Timeouts: {home} {homeLeft}, {away} {awayLeft}',
+  'tracker.timeouts.buttonLabel':
+    'Timeouts {homeCount} {awayCount}: {home} {homeLeft}, {away} {awayLeft}',
   'tracker.timeouts.call.full': 'Full timeout for {team}, {left}',
   'tracker.timeouts.call.short': '30-second timeout for {team}, {left}',
   'tracker.timeouts.chip': 'Timeouts {count}',
-  'tracker.timeouts.chipLabel_one': '{team}: {count} timeout left',
-  'tracker.timeouts.chipLabel_other': '{team}: {count} timeouts left',
-  'tracker.timeouts.chipNone': '{team}: no timeouts left',
+  'tracker.timeouts.chipLabel_one': 'Timeouts {count}: {team} has {count} left',
+  'tracker.timeouts.chipLabel_other': 'Timeouts {count}: {team} has {count} left',
+  'tracker.timeouts.chipNone': 'Timeouts 0: {team} has none left',
   'tracker.timeouts.earlier_one': 'and {count} earlier',
   'tracker.timeouts.earlier_other': 'and {count} earlier',
   'tracker.timeouts.full': 'Full',
