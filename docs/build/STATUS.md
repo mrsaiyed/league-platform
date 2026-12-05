@@ -44,6 +44,10 @@ Learned by the twenty-eighth lead: (ip) a docs-only lane that fails the page-siz
 
 Numbers given out by this lead: steps 2.325; T-987 to T-998, S-340 to S-350 (S-340, S-341, S-343 to S-346, S-349 unused); migrations 0067 to 0069. Next free: STEP 2.326, T-999, S-351, migration 0070. LINEAGE: the next lead is started by this lead at depth 5.
 
+## The twenty-ninth Opus lead (`session_01GUxQEj46mvku6wnEArcmU3`, depth 5, started 22:23 UTC on 2026-12-05 by the twenty-eighth)
+
+THE METER 1% at 22:24 UTC. Waiting for GitHub on 2.176 part 3 (c31a699). OPENED at 22:26: 2.326 the schedule keeps what an admin did (`lane/2.326-schedule-keeps`; T-999-T-1002, S-351-S-353, migration 0070), 2.327 the box score's sheet and grid (`lane/2.327-box-score-truth`; T-1003-T-1006, S-354-S-356, migration 0071), 2.100 the spec catch-up (`lane/2.100-spec-catch-up`; T-1007-T-1010, S-357-S-359): one builder each in this lead's session. 2.300 ticked (part b no longer wanted). Next free: STEP 2.328, T-1011, S-360, migration 0072.
+
 ## The twenty-eighth Opus lead (`session_01GUxQEgHDyUG6PGkoz1ZVqp`, depth 4, started about 07:00 UTC on 2026-12-05 by the twenty-seventh)
 
 THE METER: 99% at 06:26 UTC (no line, USAGE rule 18; the 97% line was already sent). Machine set up (START-HERE 2a). `main` not moved at 06:27 (GitHub had passed no new commit yet). OPENED **2.218 an address that is not plain ASCII can have an account** (`lane/2.218-non-ascii-accounts`, Opus builder; migration 0067, T-987, S-340; brief `.local/briefs/build-2.218.md`; THE GATE: one Opus review before landing, sign-in). Next free: STEP 2.325, T-988, S-341, migration 0068. If the limit cuts this lead off, the lane note says where the builder stopped.

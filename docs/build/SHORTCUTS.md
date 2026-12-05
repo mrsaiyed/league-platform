@@ -103,7 +103,7 @@ with a note.
 | Faraj's starting pages do not yet place the champion card and bracket blocks.                                                                                                     | site blocks (2.307, 2.309) | 2.300 (the block list)             |
 | The trophy block has no 3D style yet.                                                                                                                                             | site blocks                | 2.310 (waits for the founder)      |
 | Players have no faces.                                                                                                                                                            | rosters, player pages      | 2.280 (waits for permissions)      |
-| Edit site's release made by staff says "someone who no longer has a role here" (2.324).                                                                                           | site editor history        | No step yet                        |
+| Edit site's release made by staff says "someone who no longer has a role here" (2.324).                                                                                           | site editor history        | 2.328                              |
 | The phone preview at 390 wide is cut at its right edge and is not a true phone layout (2.324).                                                                                    | site editor preview        | No step yet                        |
 | Dragging blocks in Edit site, one long About text and media are listed as "not in yet" on the walk pages.                                                                         | site editor                | No step yet (media: a later stage) |
 | A white or pale team in a light design gets a gray bar; the game page's play rows share the fitted colors with no test of their own (2.272).                                      | team colors                | No step yet                        |
@@ -125,8 +125,8 @@ with a note.
 | Shortcut                                                                                                                                                       | Where             | Ends it         |
 | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- | --------------- |
 | Suspending a league, opening one for support, taking back a short name and a "Report this league" link do not exist yet; the staff actions run only from code. | staff tool        | 2.136 (stage 5) |
-| A league saving `Asia/Kolkata` is stored and shown as "Calcutta" (2.165).                                                                                      | league time zone  | No step yet     |
-| Changing the time zone moves the shown hour of every game already entered, and Profile does not say so (2.125).                                                | Profile           | No step yet     |
+| A league saving `Asia/Kolkata` is stored and shown as "Calcutta" (2.165).                                                                                      | league time zone  | 2.328           |
+| Changing the time zone moves the shown hour of every game already entered, and Profile does not say so (2.125).                                                | Profile           | 2.328           |
 | Old one-time form answers are swept only by the league's next save or purge (2.251, 2.235).                                                                    | kept form answers | No step yet     |
 | The retired trackers (the old standalone server, `apps/varsity-preview`, `apps/varsity-hosted`) are still in the repository.                                   | `apps/`           | 2.142           |
 
