@@ -295,6 +295,68 @@ describe('games.correct_tracked_box_score (step 2.65, T-122)', () => {
     expect([pointsOf(h0), pointsOf(h1)]).toEqual([3, 0]);
   });
 
+  it('a foul moved from period 1 keeps period 1: the last period’s team fouls do not move (step 2.325, T-993)', async () => {
+    const t = setUp();
+    await tap(t, [
+      { type: 'lineup', side: 'home', playerIds: homeIds },
+      { type: 'lineup', side: 'away', playerIds: awayIds },
+      { type: 'start' },
+      { type: 'score', side: 'away', playerId: a0, points: 2 },
+      { type: 'foul', side: 'home', playerId: h0 },
+      { type: 'period', period: 2 },
+      { type: 'foul', side: 'home', playerId: h1 },
+    ]);
+    t.clock.advance(1800);
+    expect(await tap(t, [{ type: 'end' }])).toEqual(['accepted']);
+    const reopen = await reopenGame(
+      t.as(ownerId),
+      { gameId, version: versionOf(t), reason: 'The first foul was the other player’s' },
+      t.deps,
+    );
+    expect(reopen.ok).toBe(true);
+    const stateOf = () => {
+      const saved = t.db.state.states.find((s) => s.gameId === gameId);
+      if (saved === undefined) throw new Error('no state');
+      return readState(saved.state);
+    };
+    const periodFouls = () => basketball.derive(stateOf()).teams.home.periodFouls;
+    const foulPeriods = () =>
+      stateOf()
+        .plays.filter((p) => p.type === 'foul')
+        .map((p) => [p.playerId, p.period]);
+    expect(periodFouls()).toBe(1);
+    const firstFoul = stateOf().plays.find((p) => p.type === 'foul');
+    const before = await grid(t);
+    // h0's period-1 foul was h1's: h1 now has two, one of each period.
+    const result = await correct(t, before.sequence, [
+      { teamId: homeTeamId, personId: h0, fouls: 0 },
+      { teamId: homeTeamId, personId: h1, fouls: 2 },
+    ]);
+    expect(result.ok && result.value.written).toEqual([
+      { type: 'unfoul', side: 'home', playerId: h0 },
+      { type: 'foul', side: 'home', playerId: h1 },
+    ]);
+    // The last period still has its one team foul; the moved foul is in period 1, at the
+    // time it was called.
+    expect(periodFouls()).toBe(1);
+    expect(foulPeriods()).toEqual([
+      [h0, 1],
+      [h1, 2],
+      [h1, 1],
+    ]);
+    const moved = stateOf()
+      .plays.filter((p) => p.type === 'foul')
+      .at(-1);
+    expect(moved).toMatchObject({ clockMs: firstFoul?.clockMs, elapsedMs: firstFoul?.elapsedMs });
+    // A foul only added corrects no play: it counts where the game stands, as a tap would.
+    const again = await grid(t);
+    const added = await correct(t, again.sequence, [
+      { teamId: homeTeamId, personId: h0, fouls: 1 },
+    ]);
+    expect(added.ok).toBe(true);
+    expect(periodFouls()).toBe(2);
+  });
+
   it('refuses a grid read before something else was recorded', async () => {
     const t = setUp();
     await reopened(t);

@@ -6,6 +6,7 @@
 // (games.correct_tracked_box_score, step 2.65), so there is never a second way of writing
 // plays and the event log always explains the final numbers. The body was moved here
 // from apply-tracker-commands.ts unchanged; what it does is said there.
+import type { PlayTime } from './corrected-play-times.ts';
 import {
   isTablePlayerCommand,
   playSourceKey,
@@ -103,6 +104,12 @@ export type PlaysToApply = Pick<FinishArgs, 'context' | 'tx' | 'emit'> & {
    * screen can tell a correction's play from its own. Left out for the tracker's taps.
    */
   readonly source?: PlaySource;
+  /**
+   * A box score correction's plays that take the time of the play they correct (step
+   * 2.325, T-993), by command ID: the engine's stamp of each is replaced by this one, so a
+   * foul moved from period 1 counts in period 1. Left out for the tracker's taps.
+   */
+  readonly playTimes?: ReadonlyMap<string, PlayTime>;
   /**
    * Set only when the copy upload endpoint sent the batch (T-990, step 2.244): kept on
    * every event it records, so "Send these plays" can tell a copy's play from one
@@ -332,6 +339,11 @@ export async function applyPlays(p: PlaysToApply): Promise<PlaysApplied> {
       const last = next.plays.at(-1);
       if (p.source !== undefined && input.type === 'score' && last?.id === commandId) {
         next = { ...next, plays: [...next.plays.slice(0, -1), { ...last, source: p.source }] };
+      }
+      const time = p.playTimes?.get(commandId);
+      const stamped = next.plays.at(-1);
+      if (time !== undefined && stamped?.id === commandId) {
+        next = { ...next, plays: [...next.plays.slice(0, -1), { ...stamped, ...time }] };
       }
     } catch (thrown) {
       if (thrown instanceof basketball.TrackerError) return refused(thrown.message);
