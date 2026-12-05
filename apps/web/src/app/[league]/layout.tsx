@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
-import type { ReactNode } from 'react';
+import { Suspense, type ReactNode } from 'react';
 import { PickersTrue, TableEdge } from '@srleagues/ui';
 import {
   accountMenuOf,
@@ -20,6 +20,8 @@ import {
   SiteHeader,
   SiteNotice,
   isOwnTextPage,
+  LeagueDeleted,
+  PlatformNotFound,
   ownTextPages,
   type LeagueRouteProps,
 } from '../../features/shell/index.ts';
@@ -34,7 +36,12 @@ import type { LeagueView } from '../../server/league-gate.ts';
 import { seasonsOfLeague } from '../../server/league-seasons.ts';
 import { siteOfThisRequest } from '../../server/league-site.ts';
 import { leagueRobots, siteFactsOfThisRequest } from '../../server/league-search-marks.ts';
-import { leagueView, signedInEmail } from '../../server/load-league-page.ts';
+import {
+  leagueDeletedAtAddress,
+  leagueView,
+  leagueViewAndRefusal,
+  signedInEmail,
+} from '../../server/load-league-page.ts';
 import { t } from '../../server/messages.ts';
 import { shownHere } from '../../server/releases.ts';
 import { pathHeader } from '../../server/request-facts-header.ts';
@@ -109,7 +116,18 @@ export default async function LeagueLayout({
   params,
 }: LeagueRouteProps & { readonly children: ReactNode }) {
   const routeLeague = (await params).league;
-  const view = await leagueView(routeLeague, 'site');
+  const { view, refusal } = await leagueViewAndRefusal(routeLeague, 'site');
+  // Step 2.217 (record 108): a page the gate refuses as "not found" (no such league, one
+  // hidden from this person, one deleted) answers 404 from the proxy and still calls
+  // `notFound()`; its screen is drawn by the server as this boundary's fallback, so it shows
+  // with scripts off. It is the screen `not-found.tsx` draws once scripts run, the same for
+  // a hidden league as for none (U-9), and is drawn here with no further wait.
+  if (view === null && refusal === 404) {
+    const deleted = await leagueDeletedAtAddress();
+    return (
+      <Suspense fallback={deleted ? <LeagueDeleted /> : <PlatformNotFound />}>{children}</Suspense>
+    );
+  }
   if (view === null) return children;
   const site = await siteOfThisRequest(view.context.league.id, view.context.league.slug);
   const path = (await headers()).get(pathHeader) ?? '';

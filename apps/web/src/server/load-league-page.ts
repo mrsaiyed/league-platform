@@ -42,6 +42,7 @@ import {
   type LeagueWant,
   type ResolvedLeagueRequest,
 } from './league-gate.ts';
+import { refusalOfResolved, type Refusal } from './refusal-status.ts';
 import { pathHeader } from './request-facts-header.ts';
 import { thisRequestFacts } from './this-request.ts';
 
@@ -244,4 +245,24 @@ export async function leagueView(
 ): Promise<LeagueView | null> {
   const outcome = await outcomeFor(routeLeague, page, area);
   return outcome.kind === 'show' ? outcome.view : null;
+}
+
+/**
+ * For the league layouts (step 2.217, record 108): `leagueView`'s answer, and the refusal
+ * the proxy answered this address with (refusal-status.ts), from the same request worked out
+ * once, in one wait, as `leagueView` takes. The refusal is null when the proxy did not run
+ * (the address and the route disagree): the page then answers as before.
+ */
+export async function leagueViewAndRefusal(
+  routeLeague: string,
+  page: LeagueWant['page'],
+  area: AdminArea | null = null,
+): Promise<{ readonly view: LeagueView | null; readonly refusal: Refusal | null }> {
+  const { path, resolved } = await resolvedRequest();
+  if (!addressMatchesRoute(path, routeLeague)) return { view: null, refusal: null };
+  const outcome = leaguePageOutcome(resolved, page === 'admin' ? { page, area } : { page });
+  return {
+    view: outcome.kind === 'show' ? outcome.view : null,
+    refusal: refusalOfResolved(path, resolved),
+  };
 }
