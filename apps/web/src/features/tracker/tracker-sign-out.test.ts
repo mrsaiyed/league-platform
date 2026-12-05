@@ -1,8 +1,10 @@
 // Signing out with a game open (step 2.127): the session is released first, the person
 // is asked when plays are waiting, and the game is kept on the device while they wait.
 import { afterEach, describe, expect, it } from 'vitest';
+import { forgetAllDrafts, nameBox, readDrafts, typed, writeDrafts } from './players-form.ts';
 import {
   beforeSignOut,
+  clearOnSignOut,
   holdSignOut,
   trackerSignOutHold,
   waitingOnDevice,
@@ -105,5 +107,58 @@ describe('holdSignOut', () => {
     expect(trackerSignOutHold()).toBe(second);
     letGo();
     expect(trackerSignOutHold()).toBeNull();
+  });
+});
+
+/** A device's storage with only what the drafts and the sign-out use. */
+const deviceStorage = () => {
+  const kept = new Map<string, string>();
+  return {
+    kept,
+    get length() {
+      return kept.size;
+    },
+    key: (i: number) => [...kept.keys()][i] ?? null,
+    getItem: (key: string) => kept.get(key) ?? null,
+    setItem: (key: string, value: string) => void kept.set(key, value),
+    removeItem: (key: string) => void kept.delete(key),
+  };
+};
+
+describe('clearOnSignOut (step 2.325)', () => {
+  const scorer = { gameId: 'game-1', accountId: 'person-a' };
+  const ways = (store: ReturnType<typeof deviceStorage>, cleared: string[]) => ({
+    pages: async () => void cleared.push('pages'),
+    account: async () => void cleared.push('account'),
+    games: async () => void cleared.push('games'),
+    drafts: () => forgetAllDrafts(store),
+  });
+
+  it('forgets a half-typed player name, so the next scorer on the device never sees it', async () => {
+    const store = deviceStorage();
+    writeDrafts(store, scorer, typed({}, nameBox('home'), 'Half a na'));
+    const cleared: string[] = [];
+    await clearOnSignOut({ go: true, clearKeptGames: true }, ways(store, cleared));
+    expect(readDrafts(store, scorer)).toEqual({});
+    expect(store.kept.size).toBe(0);
+    expect(cleared).toEqual(['pages', 'account', 'games']);
+  });
+
+  it('forgets the drafts even when the games stay because plays wait to be sent', async () => {
+    const store = deviceStorage();
+    writeDrafts(store, scorer, typed({}, nameBox('away'), 'Made Up'));
+    const cleared: string[] = [];
+    await clearOnSignOut({ go: true, clearKeptGames: false }, ways(store, cleared));
+    expect(readDrafts(store, scorer)).toEqual({});
+    expect(cleared).toEqual(['pages', 'account']);
+  });
+
+  it('clears nothing when the sign-out does not go ahead', async () => {
+    const store = deviceStorage();
+    writeDrafts(store, scorer, typed({}, nameBox('home'), 'Still typing'));
+    const cleared: string[] = [];
+    await clearOnSignOut({ go: false, clearKeptGames: false }, ways(store, cleared));
+    expect(readDrafts(store, scorer)).toEqual({ 'home:name': 'Still typing' });
+    expect(cleared).toEqual([]);
   });
 });

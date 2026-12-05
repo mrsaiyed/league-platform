@@ -130,9 +130,33 @@ export function fixChange(
  */
 export type DraftsOwner = { readonly gameId: string; readonly accountId: string };
 
+const draftsPrefix = 'srleagues.tracker.players-drafts.';
+
 /** The place a person's drafts of a game are kept on this device (losing it loses only typing). */
 export const draftsKey = (owner: DraftsOwner) =>
-  `srleagues.tracker.players-drafts.${owner.accountId}.${owner.gameId}`;
+  `${draftsPrefix}${owner.accountId}.${owner.gameId}`;
+
+/**
+ * Forgets every Players panel draft this device keeps, of every person and game (step
+ * 2.325): signing out leaves nobody signed in here, so a half-typed name never waits on
+ * a shared device for the next scorer. A storage that cannot be read keeps nothing to
+ * forget that it could show, so its failure is let go.
+ */
+export function forgetAllDrafts(
+  store: Pick<Storage, 'length' | 'key' | 'removeItem'> | null,
+): void {
+  try {
+    if (store === null) return;
+    const keys: string[] = [];
+    for (let i = 0; i < store.length; i += 1) {
+      const key = store.key(i);
+      if (key?.startsWith(draftsPrefix) === true) keys.push(key);
+    }
+    for (const key of keys) store.removeItem(key);
+  } catch {
+    // Private windows and blocked storage keep no drafts to forget.
+  }
+}
 
 type DraftStore = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 

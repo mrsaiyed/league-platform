@@ -1,6 +1,7 @@
 'use client';
 // A sign-out form that also clears the games the tracker kept on this device (T-115),
-// so players' names do not stay for the next person to use it. The form waits for the
+// and the Players panel's half-typed lines (step 2.325), so players' names do not stay
+// for the next person to use it. The form waits for the
 // clearing before it is sent, but never longer than `clearingWaitMs`: signing out is
 // never held up (forgetOpenedGamesOnDevice never fails either). Before the page has
 // loaded its script the form is sent straight away, and the next opening of the
@@ -13,9 +14,11 @@
 import { useEffect, useRef, type FormEvent, type MouseEvent, type ReactNode } from 'react';
 import { clearDeviceAccount, markSignedInHere } from './device-account.ts';
 import { forgetOpenedGamesOnDevice } from './indexeddb-opened-game-storage.ts';
+import { forgetAllDrafts } from './players-form.ts';
 import { forgetTrackerPagesOnDevice } from './tracker-worker-registration.ts';
 import {
   beforeSignOut,
+  clearOnSignOut,
   trackerSignOutHold,
   waitingQuestionText,
   type WaitingQuestion,
@@ -23,6 +26,15 @@ import {
 
 /** The longest signing out waits for the device's games to be cleared. */
 const clearingWaitMs = 1500;
+
+/** The device's own storage, or none where it cannot be reached. */
+function deviceStorage(): Storage | null {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
 
 const atMost = (work: Promise<void>, ms: number): Promise<void> =>
   Promise.race([work, new Promise<void>((resolve) => setTimeout(resolve, ms))]);
@@ -32,16 +44,18 @@ async function readyToSignOut(question: WaitingQuestion): Promise<boolean> {
   const plan = await beforeSignOut(trackerSignOutHold(), (waiting) =>
     window.confirm(waitingQuestionText(question, waiting)),
   );
-  // Signing out also deletes the tracker pages the device kept (step 2.38, T-115).
-  if (plan.go) {
-    // Nobody is signed in here once this is sent (T-327).
-    const clearing = [forgetTrackerPagesOnDevice(), clearDeviceAccount()];
-    if (plan.clearKeptGames) clearing.push(forgetOpenedGamesOnDevice());
-    await atMost(
-      Promise.all(clearing).then(() => undefined),
-      clearingWaitMs,
-    );
-  }
+  // Signing out also deletes the tracker pages the device kept (step 2.38, T-115), the
+  // device's mark (nobody is signed in here once this is sent, T-327) and the Players
+  // panel's half-typed lines (step 2.325).
+  await atMost(
+    clearOnSignOut(plan, {
+      pages: forgetTrackerPagesOnDevice,
+      account: clearDeviceAccount,
+      games: forgetOpenedGamesOnDevice,
+      drafts: () => forgetAllDrafts(deviceStorage()),
+    }),
+    clearingWaitMs,
+  );
   return plan.go;
 }
 
