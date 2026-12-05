@@ -64,7 +64,7 @@ async function act(action: ImportAction, form: FormData): Promise<never> {
   if (shown !== undefined && shown !== '') query.set('import', shown);
   const holder = noticeHolderOf(context);
   if (holder !== undefined) {
-    savedNoticesHere().leave(holder, {
+    await savedNoticesHere().leave(holder, {
       screen: 'import',
       thing: shown === undefined || shown === '' ? noImport : shown,
       said: importSaid(result, action),

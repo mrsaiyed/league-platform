@@ -69,7 +69,7 @@ export async function VenuesPage({ league }: { readonly league: string }) {
     listVenues(context, {}, deps),
     countPlaceGames(context, {}, deps),
   ]);
-  const notice = takeNotice(context, 'venues');
+  const notice = await takeNotice(context, 'venues');
   const page = venuesAddress(addressee);
   const schedule = leagueUrl(addressee, 'admin-area', { area: 'schedule' });
   // A fresh one-time token for each form as it is drawn (server/same-request.ts).

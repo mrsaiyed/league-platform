@@ -27,7 +27,10 @@ export async function LeaveLeaguePage({
   if (view.context.account === null) return redirect(signInFirstUrl(await requestPath()));
   const here = view.context.league;
   const shown = await readHandOver(view.context, (await webPorts()).adminAccess.ownership);
-  const said = saidOf(leaveSaid, takeNotice(commandContextOf(view.context), 'leave-league')?.said);
+  const said = saidOf(
+    leaveSaid,
+    (await takeNotice(commandContextOf(view.context), 'leave-league'))?.said,
+  );
   const hasPassword = view.context.account.hasPassword;
   const settings = (subpath: string) =>
     leagueUrl(here, 'admin-area', { area: 'settings', subpath: [subpath] });

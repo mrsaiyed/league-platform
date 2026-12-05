@@ -219,7 +219,7 @@ export async function createTeamAction(_state: FormState, form: FormData): Promi
     return refusedWith(code, fields, refusal.wrong, t(refusal.said));
   }
   const teamId = outcome.value.teamId;
-  return answerSavedAt(
+  return await answerSavedAt(
     context,
     { screen: 'teams', thing: teamId, said: 'created' },
     leagueUrl(view.context.league, 'admin-area', { area: 'teams', subpath: [teamId] }),

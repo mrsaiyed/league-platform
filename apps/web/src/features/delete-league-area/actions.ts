@@ -34,7 +34,11 @@ export async function deleteLeagueAction(form: FormData): Promise<void> {
   const back = async (problem: DeleteProblem): Promise<void> => {
     const holder = noticeHolderOf(commandContextOf(view.context));
     if (holder !== undefined) {
-      savedNoticesHere().leave(holder, { screen: 'delete-league', thing: here, said: problem });
+      await savedNoticesHere().leave(holder, {
+        screen: 'delete-league',
+        thing: here,
+        said: problem,
+      });
     }
     if ((await headers()).has('next-action')) return refresh();
     return redirect(page);

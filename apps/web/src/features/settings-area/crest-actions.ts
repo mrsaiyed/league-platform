@@ -51,7 +51,11 @@ async function answerCrestForm(
   }
   // Back to League's section, at the logo's row, where "Saved" is said (as 2.267's rows do).
   const at = sectionAddress(view.context.league, 'league');
-  return answerSavedAt(context, { screen: 'crest', thing: said, said }, `${at}#${crestPlace}`);
+  return await answerSavedAt(
+    context,
+    { screen: 'crest', thing: said, said },
+    `${at}#${crestPlace}`,
+  );
 }
 
 /** "Save logo" (the league's): the PNG the form redrew in the browser, or the file as chosen without scripts. */

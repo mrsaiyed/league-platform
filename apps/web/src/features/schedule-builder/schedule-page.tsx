@@ -197,7 +197,7 @@ export async function ScheduleBuilderPage({
   const taken =
     noticeHolder === undefined
       ? undefined
-      : savedNoticesHere().take(noticeHolder, 'schedule', season.id);
+      : await savedNoticesHere().take(noticeHolder, 'schedule', season.id);
   const action = leagueUrl(addressee, 'admin-area', { area: 'schedule' });
   const search = answerShown(inAddress, taken, action);
   const notice = noticeOf(search);
@@ -409,7 +409,7 @@ export async function ScheduleBuilderPage({
   const playoffRounds = basis.canPublish
     ? await ports.scheduleAdmin.playoffRoundsOf(addressee.id, season.id)
     : [];
-  const playoffNotice = takeNotice(context, 'playoffs', season.id);
+  const playoffNotice = await takeNotice(context, 'playoffs', season.id);
   const playoffSwitch = (round: GridRound): ReactNode => {
     const found = playoffRounds.find((r) => r.roundId === round.id);
     if (found === undefined) return null;
@@ -440,7 +440,7 @@ export async function ScheduleBuilderPage({
       id: game.id,
       name: t('schedule.admin.gameVs', { away: game.awayName, home: game.homeName }),
     }));
-  const bracketSaved = takeNotice(context, 'bracket', season.id) !== undefined;
+  const bracketSaved = (await takeNotice(context, 'bracket', season.id)) !== undefined;
   const preview =
     draft.draft === null
       ? undefined

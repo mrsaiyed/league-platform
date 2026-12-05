@@ -42,7 +42,7 @@ async function sayOn(
 ): Promise<void> {
   const holder = noticeHolderOf(commandContextOf(view.context));
   if (holder !== undefined) {
-    savedNoticesHere().leave(holder, { screen, thing: view.context.league.id, said });
+    await savedNoticesHere().leave(holder, { screen, thing: view.context.league.id, said });
   }
   return again(page);
 }

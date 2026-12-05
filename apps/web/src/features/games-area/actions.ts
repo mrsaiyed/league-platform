@@ -101,7 +101,7 @@ async function gamesOf(fields: TypedFields) {
 }
 
 /** The one-time notice that the screen is to say "Saved" beside this game. */
-function leaveNotice(
+async function leaveNotice(
   context: CommandContext,
   screen: NoticeScreen,
   thing: string,
@@ -110,7 +110,7 @@ function leaveNotice(
 ) {
   const holder = noticeHolderOf(context);
   if (holder === undefined) return;
-  savedNoticesHere().leave(holder, {
+  await savedNoticesHere().leave(holder, {
     screen,
     thing,
     said,
@@ -214,7 +214,7 @@ export async function finalScoreAction(
   // The question names the score as a number; "No" gives back exactly what was typed.
   if (result === 'ask') return { kind: 'ask', ...scores, version, typed };
   if (result.ok) {
-    leaveNotice(context, 'games', gameId, 'final');
+    await leaveNotice(context, 'games', gameId, 'final');
     // To the "Saved" line itself: the game has gone to Earlier games, the line stays on top.
     await showSaved(`${list}#${savedLineAnchor}`);
     return untouched;
@@ -270,7 +270,7 @@ async function act(
           : result.putBack.status === 'postponed'
             ? 'putBackPostponed'
             : 'putBack';
-    leaveNotice(context, 'games', gameId, said, result.putBack?.clashes);
+    await leaveNotice(context, 'games', gameId, said, result.putBack?.clashes);
     // Postponed with its new date given at once (S-49): to its "Give it a new date".
     // A forfeit is a result: to the "Saved" line itself, as a final score is.
     const place =
@@ -289,7 +289,7 @@ async function act(
   // which may take away the panel this form is in, and its sentence with it. So it is left
   // as a notice and said beside the game, as "Saved" is, never in the form.
   if (gameId !== undefined && calledOffMeanwhile.includes(result.code)) {
-    leaveNotice(context, 'games', gameId, result.code);
+    await leaveNotice(context, 'games', gameId, result.code);
     if (fields['then'] === 'games') return redirect(`${list}#${gameAnchor(gameId)}`);
     await showSaved(`${list}#${gameAnchor(gameId)}`);
     return untouched;
@@ -379,7 +379,7 @@ export async function saveBoxScoreAction(
   const { result, context, gameId, list, sheet } = await onBoxScore('save', fields);
   if (result.ok) {
     if (gameId === undefined) return redirect(list);
-    leaveNotice(context, 'box-score', gameId, 'save');
+    await leaveNotice(context, 'box-score', gameId, 'save');
     await showSaved(`${sheet(gameId)}#${sheetScoresId}`);
     return untouched;
   }
@@ -401,10 +401,10 @@ export async function reopenBoxScoreAction(_state: FormState, form: FormData): P
   if (result.ok) {
     if (gameId === undefined) return redirect(list);
     if (fields['then'] === 'games') {
-      leaveNotice(context, 'games', gameId, 'reopen');
+      await leaveNotice(context, 'games', gameId, 'reopen');
       return redirect(`${list}#${gameAnchor(gameId)}`);
     }
-    leaveNotice(context, 'box-score', gameId, 'reopen');
+    await leaveNotice(context, 'box-score', gameId, 'reopen');
     await showSaved(sheet(gameId));
     return untouched;
   }
@@ -426,7 +426,7 @@ export async function putSheetBackAction(_state: FormState, form: FormData): Pro
   const { result, context, gameId, list, sheet } = await onBoxScore('put-back', fields);
   if (result.ok) {
     if (gameId === undefined) return redirect(list);
-    leaveNotice(context, 'box-score', gameId, 'put-back');
+    await leaveNotice(context, 'box-score', gameId, 'put-back');
     await showSaved(sheet(gameId));
     return untouched;
   }
@@ -461,7 +461,7 @@ export async function correctTrackedGridAction(
     runTrackedGridAction(fields, context, games.deps),
   );
   if (result.ok && gameId !== undefined) {
-    leaveNotice(context, 'tracked-grid', gameId, 'save', result.plays.map(playMark));
+    await leaveNotice(context, 'tracked-grid', gameId, 'save', result.plays.map(playMark));
     // An empty list of marks leaves none: the screen then says nothing was changed.
     await showSaved(leagueUrl(league, 'admin-area', { area: 'games', subpath: [gameId, 'edit'] }));
     return untouched;
@@ -493,7 +493,7 @@ export async function endTrackedGameAgainAction(
     runEndAgainAction(fields, context, games.deps),
   );
   if (result.ok && gameId !== undefined) {
-    leaveNotice(context, 'box-score', gameId, 'save');
+    await leaveNotice(context, 'box-score', gameId, 'save');
     // From the grid too: the game's page, where its result now is.
     return redirect(leagueUrl(league, 'admin-area', { area: 'games', subpath: [gameId] }));
   }

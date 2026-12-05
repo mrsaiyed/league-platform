@@ -134,7 +134,7 @@ function onlyMadeUpEmail(typed: TypedFields): Refused {
   };
 }
 
-function leaveNotice(
+async function leaveNotice(
   context: CommandContext,
   screen: NoticeScreen,
   thing: string,
@@ -143,7 +143,7 @@ function leaveNotice(
 ) {
   const holder = noticeHolderOf(context);
   if (holder !== undefined) {
-    savedNoticesHere().leave(holder, {
+    await savedNoticesHere().leave(holder, {
       screen,
       thing,
       said,
@@ -264,7 +264,7 @@ export async function searchPeopleAction(form: FormData): Promise<void> {
     .slice(0, 100)
     .replace(/[\u2018\u2019]/g, "'");
   if (typed.includes('@')) {
-    leaveNotice(context, 'people', '', 'email-not-searched');
+    await leaveNotice(context, 'people', '', 'email-not-searched');
     redirect(list);
   }
   redirect(typed === '' ? list : searched(typed));
@@ -295,7 +295,12 @@ export async function addPersonAction(_state: FormState, form: FormData): Promis
   });
   if (!result.ok) return refused('create_person', result.code, fields, []);
   // S-109: the adult league's first child put its "children in full" back to no.
-  leaveNotice(context, 'person', result.personId, result.firstChild ? 'added.firstChild' : 'added');
+  await leaveNotice(
+    context,
+    'person',
+    result.personId,
+    result.firstChild ? 'added.firstChild' : 'added',
+  );
   return redirect(`${record(result.personId)}#${detailsAnchor}`);
 }
 
@@ -331,7 +336,7 @@ export async function savePersonAction(_state: FormState, form: FormData): Promi
   });
   if (!result.ok) return refused('update_person', result.code, fields, []);
   if (!uuidShape.test(personId)) return redirect(list);
-  leaveNotice(context, 'person', personId, result.firstChild ? 'saved.firstChild' : 'saved');
+  await leaveNotice(context, 'person', personId, result.firstChild ? 'saved.firstChild' : 'saved');
   await showSaved(`${record(personId)}#${detailsAnchor}`);
   return untouched;
 }
@@ -357,7 +362,7 @@ export async function setNameRequestAction(_state: FormState, form: FormData): P
   });
   if (!result.ok) return refused('set_name_request', result.code, fields, []);
   if (!uuidShape.test(result.personId)) return redirect(list);
-  leaveNotice(context, 'person', result.personId, 'showAsSaved');
+  await leaveNotice(context, 'person', result.personId, 'showAsSaved');
   await showSaved(`${record(result.personId)}#${showAsAnchor}`);
   return untouched;
 }
@@ -382,7 +387,7 @@ export async function removePersonAction(_state: FormState, form: FormData): Pro
       : { ok: false, code: lockedRefusalCode(removed.error.code, leagueStatus) };
   });
   if (!result.ok) return refused('remove_person', result.code, fields, [], name);
-  leaveNotice(context, 'people', personId, 'removed', name);
+  await leaveNotice(context, 'people', personId, 'removed', name);
   return redirect(list);
 }
 
@@ -413,7 +418,7 @@ export async function erasePersonAction(_state: FormState, form: FormData): Prom
       : { ok: false, code: lockedRefusalCode(erased.error.code, leagueStatus) };
   });
   if (!result.ok) return erasureRefused(result.code, fields);
-  leaveNotice(context, 'person', personId, 'erased');
+  await leaveNotice(context, 'person', personId, 'erased');
   await showSaved(`${record(personId)}#${detailsAnchor}`);
   return untouched;
 }
@@ -443,10 +448,16 @@ export async function putBackPersonAction(form: FormData): Promise<void> {
     // Named as the bin lists them, read from the store (never the form), when it still does.
     const binned = await listBinPart(context, {}, putBack);
     const item = binned.ok ? binned.value.items.find((i) => i.id === personId) : undefined;
-    leaveNotice(context, 'people', personId, `notPutBack.${result.code}`, item?.name || undefined);
+    await leaveNotice(
+      context,
+      'people',
+      personId,
+      `notPutBack.${result.code}`,
+      item?.name || undefined,
+    );
     redirect(list);
   }
-  leaveNotice(context, 'person', personId, 'putBack');
+  await leaveNotice(context, 'person', personId, 'putBack');
   redirect(`${record(personId)}#${detailsAnchor}`);
 }
 
@@ -501,6 +512,12 @@ export async function reviewTablePlayerAction(
       said: tableReviewRefusalText(command, result.code),
     };
   }
-  leaveNotice(context, 'people', rosterEntryId, bin ? 'walkUpBinned' : 'walkUpConfirmed', name);
+  await leaveNotice(
+    context,
+    'people',
+    rosterEntryId,
+    bin ? 'walkUpBinned' : 'walkUpConfirmed',
+    name,
+  );
   return redirect(list);
 }

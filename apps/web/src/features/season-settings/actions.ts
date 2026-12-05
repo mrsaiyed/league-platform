@@ -48,15 +48,15 @@ import { seasonPanelPlaces, sectionQuery } from '../settings-area/index.ts';
  * Leaves a visibility, current-or-archived or start answer as the one-time notice (step 2.155
  * part 6, T-437) and gives the season's address with no answer in it: a reload says nothing.
  */
-function answeredAt(
+async function answeredAt(
   context: CommandContext,
   league: LeagueAddressee,
   seasonSlug: string | undefined,
   answer: Answer,
-): string {
+): Promise<string> {
   const holder = noticeHolderOf(context);
   if (holder !== undefined) {
-    savedNoticesHere().leave(holder, {
+    await savedNoticesHere().leave(holder, {
       screen: 'season',
       thing: seasonAnswerThing(seasonSlug),
       said: answerSaid(answer),
@@ -93,7 +93,7 @@ export async function changeVisibilityAction(form: FormData): Promise<never> {
   const context = commandContextOf(view.context);
   const ran = await runVisibilityChange(context, fields, adminSettings.deps);
   const { answer, seasonSlug } = { ...ran, answer: lockedAnswer(ran.answer, view.context.league) };
-  const address = answeredAt(context, view.context.league, seasonSlug, answer);
+  const address = await answeredAt(context, view.context.league, seasonSlug, answer);
   return redirect(`${address}#${visibilityAnchor}`);
 }
 
@@ -105,7 +105,7 @@ export async function changeSeasonAction(form: FormData): Promise<never> {
   const context = commandContextOf(view.context);
   const ran = await runSeasonChange(context, fields, adminSettings.deps);
   const { answer, seasonSlug } = { ...ran, answer: lockedAnswer(ran.answer, view.context.league) };
-  const address = answeredAt(context, view.context.league, seasonSlug, answer);
+  const address = await answeredAt(context, view.context.league, seasonSlug, answer);
   return redirect(`${address}#${seasonStateAnchor}`);
 }
 
@@ -136,7 +136,12 @@ export async function startSeasonAction(_state: FormState, form: FormData): Prom
       ),
     );
   }
-  const address = answeredAt(context, view.context.league, started.seasonSlug, done('started'));
+  const address = await answeredAt(
+    context,
+    view.context.league,
+    started.seasonSlug,
+    done('started'),
+  );
   return redirect(`${address}#${visibilityAnchor}`);
 }
 
@@ -173,7 +178,7 @@ export async function savePartAction(_state: PartState, form: FormData): Promise
   }
   const holder = noticeHolderOf(context);
   if (holder !== undefined) {
-    savedNoticesHere().leave(holder, {
+    await savedNoticesHere().leave(holder, {
       screen: 'season',
       thing: result.seasonId,
       said: result.part,

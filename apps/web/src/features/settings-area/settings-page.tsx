@@ -267,9 +267,9 @@ export async function SettingsPage({
         );
   // A Profile form's or a setting's "Saved" (step 2.155 parts 3 and 4): taken once, so a
   // reload says nothing old.
-  const notice = takeNotice(context, 'settings');
+  const notice = await takeNotice(context, 'settings');
   // The league logo's "Saved" or "Removed" (step 2.274), said beside its row once.
-  const crestNotice = takeNotice(context, 'crest');
+  const crestNotice = await takeNotice(context, 'crest');
   // Whether the league keeps a logo: nothing when logos are not kept here (the stand-in).
   const crest =
     shown?.league === undefined || logos.deps === null
@@ -285,7 +285,7 @@ export async function SettingsPage({
     leagueRow === 'awards' && awardsShown !== undefined
       ? await givenAwardsOf(view, firstOf(query['awardSeason']))
       : undefined;
-  const awardsNotice = takeNotice(context, 'awards');
+  const awardsNotice = await takeNotice(context, 'awards');
   // The current seasons' sponsors (step 2.283), drawn in Your site: read only for whoever
   // may edit them, as the awards are; none otherwise. Read for the list too when the
   // league's settings are not the reader's (2.299, T-935), so an editor finds the row.
@@ -295,7 +295,7 @@ export async function SettingsPage({
   // Your site rows and their panels, never the league's settings.
   const contentOnly =
     shown === undefined && (awardsShown !== undefined || sponsorsBlocks !== undefined);
-  const sponsorsNotice = takeNotice(context, 'sponsors');
+  const sponsorsNotice = await takeNotice(context, 'sponsors');
   // A part switched off in Features (step 2.174, S-331): its panel says so, read only on its page.
   const { awards: awardsPorts, sponsors: sponsorsPorts } = await webPorts();
   const sponsorsOn =

@@ -370,7 +370,7 @@ export async function ImportPage({
   const here = leagueUrl(addressee, 'admin-area', { area: 'schedule', subpath: ['import'] });
   const importId = first(search['import']);
   // The step's answer, taken once (T-434): a reload or a typed address says nothing.
-  const notice = importNotice(takeNotice(context, 'import'), importId);
+  const notice = importNotice(await takeNotice(context, 'import'), importId);
   const found =
     importId === undefined
       ? undefined

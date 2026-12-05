@@ -83,7 +83,7 @@ export async function performScheduleAction(
   const holder = noticeHolderOf(context);
   if (holder !== undefined) {
     const seasonId = form.get('seasonId');
-    savedNoticesHere().leave(holder, {
+    await savedNoticesHere().leave(holder, {
       screen: 'schedule',
       ...(noticeOfAnswer(outcome) ?? { thing: base, said: answerSaid(outcome) }),
       // Said only on this season's schedule, never on another's in a second tab.

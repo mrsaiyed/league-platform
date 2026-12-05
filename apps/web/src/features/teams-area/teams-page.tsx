@@ -55,7 +55,7 @@ export async function TeamsPage({
   }
   const binLink = await binLinkFor(here, context, 'teams');
   // A removed team's answer, taken once, never from the address (T-435).
-  const query = answerQueryOf(takeNotice(context, 'teams', teamsListThing), teamsListThing);
+  const query = answerQueryOf(await takeNotice(context, 'teams', teamsListThing), teamsListThing);
   // An archived or suspended league (step 2.167, U-9): said once under the banner, and no
   // form the server would refuse.
   const locked = leagueLocked(here.status);

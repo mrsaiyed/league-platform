@@ -90,7 +90,7 @@ async function answer(
   if (outcome.kind === 'left') return redirect(home);
   const holder = noticeHolderOf(context);
   if (holder !== undefined) {
-    savedNoticesHere().leave(holder, {
+    await savedNoticesHere().leave(holder, {
       screen: 'admins',
       thing: outcome.thing,
       said: outcome.said,

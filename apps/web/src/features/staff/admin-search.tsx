@@ -24,7 +24,7 @@ export async function AdminSearch({
 }) {
   const league: LeagueAddressee = view.context.league;
   // What the box was sent, left by its action for this person once (never the address).
-  const sent = takeNotice(commandContextOf(view.context), 'search');
+  const sent = await takeNotice(commandContextOf(view.context), 'search');
   const asked = (sent?.name ?? '').trim().slice(0, searchMaxLength);
   return (
     <section aria-labelledby="staff-home-search" data-admin-search="">

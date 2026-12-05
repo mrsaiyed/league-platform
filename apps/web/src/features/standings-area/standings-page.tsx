@@ -95,7 +95,7 @@ export async function StandingsAreaPage({
     listAdjustments(context, { seasonId }, ports.games.standingsDeps),
     ports.scheduleAdmin.teamsOf(addressee.id, seasonId),
   ]);
-  const notice = takeNotice(context, 'standings');
+  const notice = await takeNotice(context, 'standings');
   const nameOf = (teamId: string) => teams.find((x) => x.id === teamId)?.name ?? '';
   const hidden = (more: Readonly<Record<string, string>> = {}): Hidden => ({
     league: addressee.slug,
