@@ -47,6 +47,7 @@ export const HELPERS = [
   'scoring-clock-steps.mjs',
   'tracker-driver.mjs',
   'web-browser-kit.mjs',
+  'web-invitation-steps.mjs',
 ];
 
 /** Whether a file in tests/browser is a test of the chain. */

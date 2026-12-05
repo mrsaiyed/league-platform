@@ -9,6 +9,7 @@ import { createRequire } from 'node:module';
 import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readFileSync } from 'node:fs';
 import { withLoopback } from '../../scripts/web-listen.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -229,9 +230,34 @@ export function titleInHeadProblem(html) {
     : 'the page has no title';
 }
 
+let axeSource;
+/**
+ * axe-core's findings on the screen the page shows (step 2.88, T-186): the "serious" and
+ * "critical" ones, one sentence each (rule, impact, and the first selector). The engine is
+ * run in the page with its own rule set, none switched off. Used together with the
+ * hand-written checks below, not instead of them: axe cannot see everything those do
+ * (one main area, one level-one heading) and the other way round. Waits as
+ * accessibilityProblems does, for the document and its title.
+ */
+export async function axeProblems(page) {
+  await page.waitForLoadState('load');
+  await page
+    .waitForFunction(() => document.title.trim() !== '', null, { timeout: 5000 })
+    .catch(() => {});
+  axeSource ??= readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
+  // A page evaluation, not a script tag: a page's own content rules cannot refuse it.
+  await page.evaluate(axeSource);
+  return page.evaluate(async () => {
+    const result = await window.axe.run(document, { resultTypes: ['violations'] });
+    return result.violations
+      .filter((v) => v.impact === 'serious' || v.impact === 'critical')
+      .map((v) => `axe ${v.id} (${v.impact}): ${v.nodes[0]?.target?.join(' ') ?? ''}`);
+  });
+}
+
 /**
  * Accessibility checks on the screen the page shows (T-186), used by every browser test
- * (the exit test too: one copy). axe is not a dependency, so these are the checks that
+ * (the exit test too: one copy). Beside axe (axeProblems above) these are the checks that
  * can be made from the page itself: language, title, one main landmark and one level-one
  * heading, names on every link, button and field, descriptions on images, no repeated
  * ids, and text contrast of at least 4.5 to 1 (3 to 1 for large text).

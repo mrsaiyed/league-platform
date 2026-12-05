@@ -69,6 +69,7 @@ test('a file that is neither a test nor a listed helper, or a test that does not
     'scoring-clock-steps.mjs',
     'tracker-driver.mjs',
     'web-browser-kit.mjs',
+    'web-invitation-steps.mjs',
   ]);
   const files = {
     'web-exit-test.mjs': ends,

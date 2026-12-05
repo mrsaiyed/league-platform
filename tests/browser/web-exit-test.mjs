@@ -27,9 +27,12 @@
 // title in its head, with scripts off; the accessibility checks are the kit's, one copy.
 // A part that throws (a wait that times out, a build that fails) is recorded by name and
 // the other parts still run and print.
-// Not covered: (1) the invitation email being captured and its link followed: the
-// stand-in has no invitations (stand-in-ports.ts); (2) axe: it is not a dependency, so
-// the accessibility checks are the hand-written ones below; (3) signing in as the made-up
+// Since step 2.88: every accessibility check is the kit's hand-written checks plus
+// axe-core (serious and critical findings, no rule switched off), and a last part runs the
+// web app a second time on the made-up database (the stand-in has no invitations): the
+// owner invites an address, the captured email's link is followed by a new person, who
+// signs up, accepts and lands on the league's home (web-invitation-steps.mjs).
+// Not covered: (3) signing in as the made-up
 // league people (they are given only by their cookie; only the made-up member signs in
 // with a password); (4) renewing an access token that has run out: the stand-in cannot
 // be made to expire one from outside, so only the renewal cookie's lasting is checked.
@@ -40,8 +43,10 @@ import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { withLoopback } from '../../scripts/web-listen.mjs';
+import { followInvitationFromCapturedEmail } from './web-invitation-steps.mjs';
 import {
   accessibilityProblems,
+  axeProblems,
   sayOnFailure,
   titleInHeadProblem,
   waitFor,
@@ -124,7 +129,9 @@ async function open(page, address) {
   return response;
 }
 async function accessible(page, label) {
-  const problems = await accessibilityProblems(page);
+  // The hand-written checks (the kit's) and axe-core's serious and critical findings, on
+  // every screen the test visits (step 2.88): both must be empty.
+  const problems = [...(await accessibilityProblems(page)), ...(await axeProblems(page))];
   note(`accessibility: ${label}`, problems.length === 0, problems.join('; '));
 }
 /**
@@ -1545,6 +1552,31 @@ if (browser) {
       await context.close();
     }
   });
+}
+
+if (browser !== null) {
+  const madeUpOrigin = `http://localhost:${await freePort()}`;
+  const madeUpServer = start(['start', '--port', new URL(madeUpOrigin).port], {
+    APP_ENV: 'test',
+    PUBLIC_BASE_URL: madeUpOrigin,
+    LOCAL_DATA: 'made-up-database',
+  });
+  try {
+    await step(
+      'an invitation: the captured email, its link followed, axe on each screen',
+      async () => {
+        await waitFor(`${madeUpOrigin}/`, madeUpServer, [{ address: '/lakeside' }]);
+        await followInvitationFromCapturedEmail({
+          browser,
+          origin: madeUpOrigin,
+          note,
+          accessible,
+        });
+      },
+    );
+  } finally {
+    madeUpServer.child.kill();
+  }
 }
 
 await browser?.close();
