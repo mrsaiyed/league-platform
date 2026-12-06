@@ -609,6 +609,58 @@ describe('the tracker transfer (step 2.58)', () => {
     expect(await fingerprint(pglite, league.leagueId)).toEqual(after);
   });
 
+  it('compares each side’s Total as the game page reads it with the tracker’s, and stops naming the game, the side and the count (step 2.348)', async () => {
+    const slug = 'made-up-totals';
+    const league = await makeLeague(pglite, slug);
+    const clean = await run(optionsFor(league, slug, { withOpponents: false }));
+    expect(clean.report?.stopped, clean.reportText).toBeNull();
+    expect(clean.report?.transferred).toHaveLength(10);
+
+    // The saved other side of game 3 loses one foul: its plays are what its Total is read
+    // from (it has no lines), and the score does not move.
+    const g = 3;
+    const gameId = league.games[g]!;
+    const side = fixtures[g]!.home === 'owls' ? 'away' : 'home';
+    const saved = (
+      await pglite.query<{ state: { plays: { type: string; side?: string }[] } }>(
+        'select state from game_states where game_id = $1',
+        [gameId],
+      )
+    ).rows[0]!.state;
+    const foul = saved.plays.findIndex((play) => play.type === 'foul' && play.side === side);
+    expect(foul).toBeGreaterThanOrEqual(0);
+    const plays = saved.plays.filter((_, i) => i !== foul);
+    await pglite.query('update game_states set state = $2 where game_id = $1', [
+      gameId,
+      JSON.stringify({ ...saved, plays }),
+    ]);
+
+    const fouls = (key: TeamKey) =>
+      clean.backup.games
+        .find((game) => game.id === fixtures[g]!.id)!
+        .lines.filter((line) => line.teamId === teamIds[key])
+        .reduce((sum, line) => sum + line.fouls, 0);
+    const other = fixtures[g]![side];
+    const differs = await run(optionsFor(league, slug, { withOpponents: false }));
+    expect(differs.report?.stopped).toEqual({
+      trackerGameId: fixtures[g]!.id,
+      stop: {
+        kind: 'totals-differ',
+        side,
+        trackerTeamId: teamIds[other],
+        differences: [{ what: 'fouls', tracker: fouls(other), here: fouls(other) - 1 }],
+      },
+    });
+    expect(differs.reportText).toContain(
+      `The ${side} side’s Total here (${teamNames[other]}) differs from the tracker’s:`,
+    );
+    expect(differs.reportText).toContain(
+      `fouls ${fouls(other)} in the tracker, ${fouls(other) - 1} here.`,
+    );
+    // The games before it were compared again and agree.
+    expect(differs.report?.checked).toHaveLength(g);
+  });
+
   it('agrees with the load that made people of the other side: the standings, every team total and every game’s Total (step 2.233, T-771)', async () => {
     /** The league's public numbers, its ids put as the names both loads share. */
     const numbers = async (league: Awaited<ReturnType<typeof makeLeague>>) => {

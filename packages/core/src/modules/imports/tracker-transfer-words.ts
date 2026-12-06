@@ -313,6 +313,13 @@ function stopLines(words: Words, stop: TransferStop): string[] {
         'These box score lines differ from the tracker’s:',
         ...stop.differences.map((d) => `  ${differenceLine(words, d)}`),
       ];
+    case 'totals-differ':
+      return [
+        `The ${stop.side} side’s Total here (${teamName(words, stop.trackerTeamId)}) differs from the tracker’s:`,
+        ...stop.differences.map(
+          (d) => `  ${statWords[d.what]} ${d.tracker} in the tracker, ${d.here} here.`,
+        ),
+      ];
   }
 }
 

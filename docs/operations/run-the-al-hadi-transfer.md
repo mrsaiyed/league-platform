@@ -38,6 +38,7 @@ On the test copy and the real database add `--hosted`, in the sitting's window, 
 
 - The dry run ends with a line like "10 games to transfer, 0 already here, 0 not transferred, 0 games with a problem." Only go on with `--run` when the last number is 0.
 - After `--run` every box score line is compared with the tracker's, and the transfer stops on any difference, saying which game and which player.
+- Then each game's totals for both teams, as the game's page shows them in its Total row, are compared with the tracker's. This checks the other team too, even when it came in only as a team. On any difference the transfer stops, saying which game, which team and which numbers differ. The game stays as it was loaded: tell the lead before running again.
 - **A second run** says "Already here" for each game and sends nothing. Give it the same `--with-opponents` choice as the first run: a second run without it, after a first run with it, lists each opponent's line as "Someone the tracker does not have". That is the comparison, not a fault, and nothing is changed.
 
 ## The drill

@@ -137,6 +137,7 @@ function readsOf(season: Season = {}): TrackerTransferReads {
       ...season.facts?.[gameId],
     }),
     lines: async () => [],
+    totals: async () => ({ home: {}, away: {} }),
     uniqueJerseys: season.uniqueJerseys ?? false,
     statisticsKept: keptForScoring(undefined),
     peopleOffRosters: async (name) =>

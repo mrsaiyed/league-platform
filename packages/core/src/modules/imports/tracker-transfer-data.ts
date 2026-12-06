@@ -110,6 +110,12 @@ export type ListedPersonFact = {
   readonly lastName: string;
 };
 
+/** Each side's Total of one game here, by count (points, fouls, ...). */
+export type SideTotalsFact = {
+  readonly home: Readonly<Record<string, number>>;
+  readonly away: Readonly<Record<string, number>>;
+};
+
 /** Where one platform game stands, for the commands the transfer would send it. */
 export type PlatformGameFact = {
   readonly status: string;
@@ -143,6 +149,11 @@ export type TrackerTransferReads = {
   ) => Promise<PlatformGameFact | undefined>;
   /** A game's box score lines as saved now. */
   readonly lines: (gameId: string) => Promise<readonly LiveGameLine[]>;
+  /**
+   * A game's Total for each side as saved now, by count: the game page's own (its box
+   * scores' `totals`, step 2.196), or undefined when the game is not here (step 2.348).
+   */
+  readonly totals: (gameId: string) => Promise<SideTotalsFact | undefined>;
   /** Whether the season asks for unique jersey numbers in a team (0008). */
   readonly uniqueJerseys: boolean;
   /**
