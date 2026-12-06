@@ -4,6 +4,8 @@ Moved out of `STATUS.md` on 2026-11-22 so that the status stays short (USAGE.md,
 
 ## Entries
 
+- 2026-12-06 02:43 UTC — Step 2.333 landed (SHORTCUTS.md: 21 mended rows removed, the scripts-off row re-pointed to No step yet).
+
 - 2026-12-06 02:41 UTC — Step 2.331 part 1 landed (the online session's page; T-1036 to T-1038).
 
 - 2026-12-06 02:38 UTC — Step 2.335 landed (a real-postgres job in ci.yml runs npm run test:real-postgres on GitHub's PostgreSQL 18; the fence guard's version check asks for another major than 17; T-1039).
