@@ -4,6 +4,8 @@ Moved out of `STATUS.md` on 2026-11-22 so that the status stays short (USAGE.md,
 
 ## Entries
 
+- 2026-12-06 06:10 UTC — Step 2.341 part 1 landed (lane/2.341-play-period, 4e45f3c): a corrected play keeps its own period; the admin may choose the period of a save's new plays (each play's own by default); the game page orders plays by period then running time; period names Q1, Half 2, OT1. Reviewed, the Medium mended. Left: a browser step showing an earlier period.
+
 - 2026-12-06 05:27 UTC — Step 2.342 landed (the scorer's rosters read lists a transferred game's stand-ins as Player n tiles; the made-up world keeps the side-as-team mark; reviewed: nothing High or Medium; S-393, T-1069).
 
 - 2026-12-06 04:48 UTC — Step 2.340 landed (the rehearsal makes worker_login, starts the worker with the page's settings and sees health turn well; a reset and five wrong codes at 390; the page's worker settings were incomplete and 9.5's words wrong: both mended; T-1063).

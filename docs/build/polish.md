@@ -447,3 +447,5 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 - Imported scores: a scheduler who may import but not score is told the scores could not be recorded (not why); recordSeasonScores stops at the first refused import (2.336's note).
 
 - Reopened tracked game: a kept team's real roster member who later goes to the bin returns on the scoring screen as a Player n tile (no name; same league and team); each rosters refresh reads the whole saved game even with no kept side (2.342 review).
+
+- 2.341 review Lows: endOfPeriod after back-and-forth periods; a clock set after a correction restamps; playTimeKey lives in core, not contracts; a clock set back mid-period now lists plays by game time; a live game's pushed recent plays are put on top by the browser, not reordered.
