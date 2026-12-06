@@ -99,9 +99,26 @@ npm run league:structure -- --hosted --from $HOME\association\districts-and-scho
 
 The first line changes nothing: it lists each district and school with “would make” or “already there”. The second shows that list again under “What --apply will make”, the league as that database holds it, and the Supabase project, then asks for the league's short name; typed, it makes them and ends with “Made 2 districts and 5 schools.” (your numbers) and “Everything in the file is in the league.” Run the second line again and it makes nothing: everything is “already there”. That is how you know it is complete.
 
-### 3. Put Al-Hadi's games in the schedule
+### 3. Put the league's games in the schedule, with the other schools' results
 
-In the league's admin, open the schedule, then "Import games from a spreadsheet": a spreadsheet saved as CSV with one row per Al-Hadi game (run 2: made-up rows, a few dates between Larkvale schools; run 3: the real games) (date, home team, away team, time), the team names as in your structure file. Then "Publish this schedule". The season does not need to be shown to visitors for the transfer to find its games: show it when you are ready (League settings, the season); the league itself stays unpublished either way.
+In the league's admin, open the schedule, then "Import games from a spreadsheet": one spreadsheet saved as CSV with one row per league game, every school's (run 2: made-up rows between Larkvale schools; run 3: the real games). Its columns are `Date`, `Time`, `Home`, `Away`, `Home score` and `Away score`, the team names as in your structure file:
+
+- **Al-Hadi's games**: date, time, home and away, and **both score cells left empty**. Their results come from the tracker in step 4, with the box scores.
+- **Every game between two other schools**: the same, and its final score in `Home score` and `Away score` (from the association's published results).
+
+For example (made up):
+
+```csv
+Date,Time,Home,Away,Home score,Away score
+2026-01-05,18:30,Larkvale Prep,North placeholder school 1,,
+2026-01-08,18:00,North placeholder school 1,North placeholder school 2,50,40
+```
+
+Before you press "Add … games to the schedule draft", the preview must say how many games and “… of them have final scores.”: that second number is the number of games between two other schools. Then "Publish this schedule". The season does not need to be shown to visitors for the transfer to find its games: show it when you are ready (League settings, the season); the league itself stays unpublished either way.
+
+**If you filled an Al-Hadi game's score by mistake**, that game counts as decided by the spreadsheet, and step 4's dry run shows it as a game with a problem (“The game here already has a result entered by hand or imported.”): it is never brought twice, but its box score does not come until you reopen that game in the admin, as the message says, and run the dry run again.
+
+**The other schools' scores after publishing.** The import keeps each final score until its game is published, and the import's page says “… final scores will be recorded once their games are published.” Recording them is a command of its own (`record_imported_scores`), which the drill below runs, but **the website has no button for it yet** (see “What does not work yet”). Until it has, enter each of those results in the admin's Games, on the game, with "Enter the final score", from the same spreadsheet.
 
 ### 4. Bring Al-Hadi's games from the tracker
 
@@ -163,12 +180,13 @@ The whole chain is practised on the made-up association, Larkvale, and a made-up
 npx vitest run packages/database/src/transfers/association-demo.test.ts
 ```
 
-It makes a league, chooses the school kind, loads the districts and schools from a made-up file outside the project, puts one school's games in the schedule and publishes it, and, with the season not shown to visitors, brings that school's four games from a made-up backup. It then checks that the school has its full season (every game final, its players, its box score lines) and that every other school is a placeholder (in its district and the table, with no players and no lines). It should end with “2 passed”. It also checks that, with “Who plays?” on Under-18s, every transferred player's public name is first name and last initial (“Ada E.”). It runs on a database in memory; the `--hosted` way of `league:structure` is tested on a throw-away database server on this computer, and of `transfer:tracker` only up to reading the backup (`tests/real-postgres/structure-tracker-hosted.test.ts`).
+It makes a league, chooses the school kind, loads the districts and schools from a made-up file outside the project, puts one school's games in the schedule and publishes it, and, with the season not shown to visitors, brings that school's four games from a made-up backup. It then checks that the school has its full season (every game final, its players, its box score lines) and that every other school is a placeholder (in its district and the table, with no players and no lines). It should end with “2 passed”. It also checks that, with “Who plays?” on Under-18s, every transferred player's public name is first name and last initial (“Ada E.”). A second test, `association-demo-other-schools.test.ts`, does step 3 with the other schools' results alongside the transfer (see [The drill](#the-drill), item 5). They run on a database in memory; the `--hosted` way of `league:structure` is tested on a throw-away database server on this computer, and of `transfer:tracker` only up to reading the backup (`tests/real-postgres/structure-tracker-hosted.test.ts`).
 
 ## What does not work yet
 
 - **No made-up backup to take to the test copy yet.** The practice run makes its made-up backup inside the test and removes it; a command that writes a made-up Larkvale backup into a folder of your own is not built yet. Until it is, in run 2 do steps 1 to 3, 5 and 6 and skip step 4. Never use Al-Hadi's real backup instead.
 - **Not yet run on the test copy itself.** The `--hosted` way is tested on made-up databases on this computer only; run 2 is its first run on the test copy, and it goes before run 3 for that reason. The whole tracker transfer with a backup has been run on a database in memory, not yet on a hosted one.
+- **The website does not record an import's waiting scores.** The command that records a spreadsheet's final scores once their games are published exists and is drilled (below), but no screen calls it, so after "Publish this schedule" the other schools' scores stay waiting. Until a button lands, enter each of those results by hand on the game's page (step 3).
 - **The “keeps statistics” switch** (S-237) is designed in [League types and presets](../design/league-types-and-presets.md), section 3, but not built.
 - **The school kind cannot be chosen at the terminal**: only the set-up screens choose it.
 
@@ -180,5 +198,7 @@ It makes a league, chooses the school kind, loads the districts and schools from
 2. `npm run seed`: the made-up league of the demo's shape, Larkvale, loaded in 17 seconds with its tracked school's games transferred, its tracked school's statistics for everyone and every other school's for staff only, as step 7 asks.
 3. The Al-Hadi transfer's own command on the seed's made-up backup: see [Running the Al-Hadi transfer](run-the-al-hadi-transfer.md#the-drill).
 4. Step 7's switches were checked against the words League settings shows (`packages/site/src/messages/en/admin-settings.ts`, `packages/site/src/messages/en/admin-teams.ts`); the publish check's privacy item and the switches are opened in a real browser on every run by the kept browser tests `privacy-names-test` and `league-profile-test`, which this drill did not rerun.
+
+5. **The other schools' results together with the transfer** (step 2.332, stage 2 report F2): `npx vitest run packages/database/src/transfers/association-demo-other-schools.test.ts`, 2 passed. One spreadsheet of nine games: the tracked school's four with empty score cells and five games between two other schools with their final scores. After publishing, the five scores are recorded (as the `record_imported_scores` command does; the website has no button for it yet), then the dry run says “4 games to transfer, 0 already here, 0 not transferred, 0 games with a problem.” and the run brings them. The season then has exactly nine games, all final; only the tracked school has box score lines; and the table matches sums made by hand from the spreadsheet: Larkvale Prep 4 played, 4 won, 28 points for, 8 against; North 1: 5, 2–3, 145–144; North 2: 4, 1–3, 104–119; South 1: 3, 1–2, 152–157; South 2: 2, 1–1, 85–86. Run again, both record and bring nothing (the four games “already here”, still nine games). With one of the tracked school's score cells filled by mistake, that game is a problem in the dry run (“1 game with a problem.”), the run is not ready, and there are still nine games.
 
 Not drilled: needs the founder. Run 2 on the test copy and run 3 on the real database (their logins, the certificate files, Al-Hadi's real backup and the school's written yes), the terminal's `--hosted` commands of steps 1, 2 and 4, and publishing itself.
