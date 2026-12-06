@@ -512,7 +512,11 @@ export function worldLiveGames(s: LeagueWorld, now: () => Date): LiveGamesStore 
       const found = s.states.find((x) => x.gameId === gameId);
       return found === undefined
         ? undefined
-        : { seq: found.seq, state: structuredClone(found.state) };
+        : {
+            seq: found.seq,
+            state: structuredClone(found.state),
+            ...(found.sideAsTeam === undefined ? {} : { sideAsTeam: found.sideAsTeam }),
+          };
     },
     takenCommands: async (gameId, commandIds) =>
       s.events
@@ -534,8 +538,14 @@ export function worldLiveGames(s: LeagueWorld, now: () => Date): LiveGamesStore 
     wasDecided: async (gameId) =>
       s.corrections.some((c) => c.gameId === gameId) ||
       s.events.some((e) => e.gameId === gameId && (e.type === 'end' || e.type === 'reopen')),
-    saveState: async (gameId, seq, state) => {
-      s.states = [...s.states.filter((x) => x.gameId !== gameId), { gameId, seq, state }];
+    // The side kept as a team is set once, never changed or cleared by a save (T-770), as
+    // the database's trigger keeps it (0043).
+    saveState: async (gameId, seq, state, sideAsTeam) => {
+      const kept = s.states.find((x) => x.gameId === gameId)?.sideAsTeam ?? sideAsTeam;
+      s.states = [
+        ...s.states.filter((x) => x.gameId !== gameId),
+        { gameId, seq, state, ...(kept === undefined ? {} : { sideAsTeam: kept }) },
+      ];
     },
     players: async (gameId) => {
       const teams = teamsOfGame(s, gameId);

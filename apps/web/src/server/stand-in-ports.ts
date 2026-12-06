@@ -92,6 +92,7 @@ import { madeUpWorld } from './stand-in-world.ts';
 import { binTeamOfFirstLeague } from './stand-in-world-binned-team.ts';
 import { withScoringNames } from './stand-in-world-scoring-names.ts';
 import { addUndatedGame } from './stand-in-world-undated-game.ts';
+import { addSideAsTeamGame, playSideAsTeamGame } from './stand-in-world-side-as-team.ts';
 import { addWalkUp } from './stand-in-world-walk-up.ts';
 import { leaveWithoutCurrentSeason } from './stand-in-world-no-current-season.ts';
 import { lockStandInLeague } from './stand-in-world-locked-league.ts';
@@ -306,6 +307,11 @@ export type StandInOptions = {
    */
   readonly walkUp?: string;
   /**
+   * LOCAL_SIDE_AS_TEAM (step 2.342): the short name of a made-up league given one tracked
+   * game ended with its away side kept as a team, as the transfer brings one.
+   */
+  readonly sideAsTeam?: string;
+  /**
    * LOCAL_NOT_SET_UP (step 2.269): the short name of a made-up league that starts "not set
    * up", or several with commas between (step 2.277), so its owner is offered the set-up;
    * every other made-up league arrives set up.
@@ -372,6 +378,8 @@ export type StandInPorts = WebPorts & {
    * accounts on the sign-in stand-in, through the same steps. The stand-in only.
    */
   readonly signUpMadeUpStaff: () => Promise<void>;
+  /** Plays LOCAL_SIDE_AS_TEAM's game through the tracker's door (step 2.342); else nothing. */
+  readonly playSideAsTeamGame: () => Promise<void>;
   /** From now on emails to made-up addresses are written to the kept emails' folder. */
   readonly startKeeping: () => void;
 };
@@ -591,6 +599,8 @@ export function standInPorts(options: StandInOptions): StandInPorts {
   for (const slug of options.notSetUp?.split(',') ?? []) startNotSetUp(worldLeagues, slug);
   if (options.undatedGame !== undefined) addUndatedGame(worldLeagues, options.undatedGame);
   if (options.walkUp !== undefined) addWalkUp(worldLeagues, options.walkUp);
+  const sideAsTeamGame =
+    options.sideAsTeam === undefined ? null : addSideAsTeamGame(worldLeagues, options.sideAsTeam);
   if (options.scoringNames !== undefined) {
     withScoringNames(worldLeagues, options.scoringNames, new Date(clock.now()).toISOString());
   }
@@ -773,6 +783,11 @@ export function standInPorts(options: StandInOptions): StandInPorts {
     signUpMadeUpStaff: async () => {
       for (const person of Object.values(standInStaffSignIns)) {
         await signUpMadeUp(person.email, person.password);
+      }
+    },
+    playSideAsTeamGame: async () => {
+      if (sideAsTeamGame !== null) {
+        await playSideAsTeamGame(games.deps, owner.accountId, sideAsTeamGame);
       }
     },
   };

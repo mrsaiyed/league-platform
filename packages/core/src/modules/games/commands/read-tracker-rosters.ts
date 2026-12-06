@@ -21,12 +21,20 @@
 // game at a level score at once, with or without a signal, when it may not. It is read
 // from the rules the game is played under, the same ones the End tap is judged by
 // (games.apply_tracker_commands), which stays the judge.
+//
+// Step 2.342 (S-393, T-1069): a game that keeps a side as a team (T-770) lists that side's
+// stand-ins already in its saved plays as players of that team, so a scorer who reopens
+// it can pick one; the door takes them (T-772). A stand-in has no name and no number: it
+// is listed by a place after the team's own ("Player 3"), never left, never added at a
+// table, so the table can neither rename nor take one off.
+import { basketball } from '@srleagues/sports';
 import { z } from 'zod';
 import { defineCommand, fail, ok, type Result } from '../../../command/index.ts';
 import { recordingOf } from '../game-fields.ts';
 import { tablePlayersOf } from '../table-players.ts';
 import { mayScoreGame } from '../policy.ts';
-import type { GameRosterPlayer, GamesTx } from '../ports.ts';
+import type { GameRosterPlayer, SavedGameState, TrackerTx } from '../ports.ts';
+import { readState, teamOfSide } from '../live-game.ts';
 import { lowerId } from '../scoring-session.ts';
 import { effectiveRulesOf, seasonRulesOf } from '../season-rules-of.ts';
 import { keptForScoring } from '../statistic-of-tap.ts';
@@ -59,13 +67,19 @@ export const readTrackerRosters = defineCommand({
   name: 'games.read_tracker_rosters',
   permission: 'games.score',
   input: z.object({ gameId: lowerId }),
-  allowed: (context, input, tx: GamesTx) => mayScoreGame(context, tx, input.gameId),
+  allowed: (context, input, tx: TrackerTx) => mayScoreGame(context, tx, input.gameId),
   run: async ({ input, tx }): Promise<Result<TrackerRosters, ReadTrackerRostersError>> => {
     const game = await tx.games.find(input.gameId);
     if (game === undefined || game.binned) return fail({ code: 'game-not-found' });
     // A sport with no tracker (step 2.291, T-933): its game is not opened in the tracker.
     if (await seasonFinalScoreOnly(tx, game.seasonId)) return fail({ code: 'final-score-only' });
-    const players = await tx.games.listRoster(game.id, await scoringNameSettingsOf(tx));
+    const roster = await tx.games.listRoster(game.id, await scoringNameSettingsOf(tx));
+    const saved = await tx.liveGames.findState(game.id);
+    const keptAs = saved?.sideAsTeam;
+    const players =
+      saved === undefined || keptAs === undefined
+        ? roster
+        : [...roster, ...standInsOf(saved, teamOfSide(game, keptAs), keptAs, roster)];
     const { uniqueJerseys } = (await seasonRulesOf(tx, game.seasonId)).rosters;
     const { allowTies } = await effectiveRulesOf(tx, game);
     const statistics = keptForScoring((await tx.games.findSeason(game.seasonId))?.rules);
@@ -83,3 +97,32 @@ export const readTrackerRosters = defineCommand({
     });
   },
 });
+
+/**
+ * The stand-ins of the side kept as a team (T-770) in the order they first play, as players
+ * of its team: each one in the saved plays on that side who is no one on its roster, given
+ * a place after the team's own (S-393, T-1069).
+ */
+function standInsOf(
+  saved: SavedGameState,
+  teamId: string,
+  side: basketball.Side,
+  roster: readonly GameRosterPlayer[],
+): GameRosterPlayer[] {
+  const own = roster.filter((p) => p.teamId === teamId);
+  const listed = new Set(own.map((p) => p.personId.toLowerCase()));
+  const after = Math.max(0, ...own.map((p) => p.ordinal ?? 0));
+  return Object.entries(basketball.derive(readState(saved.state)).players)
+    .filter(([id, line]) => line.side === side && !listed.has(id.toLowerCase()))
+    .map(([personId], i) => ({
+      teamId,
+      personId: personId.toLowerCase(),
+      firstName: '',
+      lastName: '',
+      ordinal: after + i + 1,
+      jerseyNumber: null,
+      left: false,
+      addedAtGameId: null,
+      needsReview: false,
+    }));
+}

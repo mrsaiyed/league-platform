@@ -4,6 +4,8 @@ Moved out of `STATUS.md` on 2026-11-22 so that the status stays short (USAGE.md,
 
 ## Entries
 
+- 2026-12-06 05:27 UTC — Step 2.342 landed (the scorer's rosters read lists a transferred game's stand-ins as Player n tiles; the made-up world keeps the side-as-team mark; reviewed: nothing High or Medium; S-393, T-1069).
+
 - 2026-12-06 04:48 UTC — Step 2.340 landed (the rehearsal makes worker_login, starts the worker with the page's settings and sees health turn well; a reset and five wrong codes at 390; the page's worker settings were incomplete and 9.5's words wrong: both mended; T-1063).
 
 - 2026-12-06 04:16 UTC — Step 2.336 landed (Publish this schedule records the season's imported final scores and says the counts; a past import's Record the final scores button; a failure does not undo the publish; S-385, T-1051; association-demo.md step 3 updated).
