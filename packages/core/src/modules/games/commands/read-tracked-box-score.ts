@@ -5,6 +5,7 @@
 // and whether the grid may be saved now: reopened with a reason, that reopen still open.
 // Minutes are the clock's, shown and never typed. For whoever may correct the game; in an
 // archived or suspended league it is shown and not correctable (T-519).
+import { basketball } from '@srleagues/sports';
 import { z } from 'zod';
 import { defineCommand, fail, ok, type Result } from '../../../command/index.ts';
 import { isDecided } from '../game-fields.ts';
@@ -37,6 +38,8 @@ export type TrackedBoxScore = {
    */
   readonly notCorrectable?: 'league-read-only' | 'game-final' | 'reason-needed' | 'game-not-live';
   readonly lines: readonly TrackedGridRow[];
+  /** The periods the game reached, which a save may put its new plays in (T-1066). */
+  readonly periodsPlayed: number;
 };
 
 export type ReadTrackedBoxScoreError = { readonly code: 'game-not-found' | 'not-tracked' };
@@ -98,6 +101,7 @@ export const readTrackedBoxScore = defineCommand({
       correctable: notCorrectable === undefined,
       ...(notCorrectable === undefined ? {} : { notCorrectable }),
       lines,
+      periodsPlayed: basketball.derive(readState(saved.state)).period,
     });
   },
 });

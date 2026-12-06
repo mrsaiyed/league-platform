@@ -297,6 +297,12 @@ describe('the grid form', () => {
       save: 'Save',
       reload: 'Load it again',
       saveAnyway: 'Save it anyway',
+      period: {
+        label: 'Period of the new plays',
+        help: 'Moved plays keep theirs.',
+        own: 'Each play’s own period',
+        options: [1, 2, 3, 4].map((n) => ({ value: String(n), label: `Period ${n}` })),
+      },
     },
   };
   const draw = (state: FormState) => {
@@ -325,6 +331,25 @@ describe('the grid form', () => {
     expect(lowered).toMatch(
       /aria-invalid="true"[^>]*\/><span[^>]*data-grid-problem="basket-not-in-plays">fg2 for #4 Ada: too few baskets to take back\.</,
     );
+  });
+
+  it('offers the period of the new plays, each play’s own first, and keeps the one posted after a refusal (step 2.341)', () => {
+    const fresh = draw({ kind: 'untouched' });
+    expect(fresh).toMatch(
+      /<select name="period" data-grid-period=""><option value="" selected="">Each play’s own period<\/option><option value="1">Period 1<\/option>/,
+    );
+    expect(fresh).toContain('<option value="4">Period 4</option></select>');
+    const refused = draw({
+      kind: 'refused',
+      code: 'period-not-played',
+      typed: { 'grid-a-fouls': '4', period: '3' },
+      wrong: [],
+      said: 'The game never reached that period.',
+    });
+    expect(refused).toContain('data-grid-problem="period-not-played"><p>The game never reached');
+    expect(refused).toContain('<option value="3" selected="">Period 3</option>');
+    expect(refused).toMatch(/<select name="period" data-grid-period="" aria-invalid="true">/);
+    expect(refused).toContain('name="grid-a-fouls" value="4"');
   });
 
   it('asks before a save that changes who won, with a "Save it anyway" that sends that change (step 2.327)', () => {

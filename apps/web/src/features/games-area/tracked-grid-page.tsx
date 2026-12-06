@@ -210,6 +210,15 @@ export async function TrackedGridPage({
           save: t('admin.boxScore.tracked.save'),
           reload: t('admin.boxScore.tracked.reload'),
           saveAnyway: t('admin.boxScore.tracked.saveAnyway'),
+          period: {
+            label: t('admin.boxScore.tracked.period'),
+            help: t('admin.boxScore.tracked.periodHelp'),
+            own: t('admin.boxScore.tracked.periodOwn'),
+            options: Array.from({ length: grid.periodsPlayed }, (_, i) => ({
+              value: String(i + 1),
+              label: t('admin.boxScore.tracked.periodOption', { number: i + 1 }),
+            })),
+          },
         }}
       />
       {readOnly ? null : (

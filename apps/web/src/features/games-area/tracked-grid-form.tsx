@@ -42,6 +42,16 @@ export type TrackedGridTexts = {
   readonly reload: string;
   /** "Save it anyway": the answer to the question before a save that changes who won. */
   readonly saveAnyway: string;
+  /**
+   * The period the save's new plays land in (step 2.341, T-1066): its label, help, the
+   * first choice (each play's own period, sent empty) and the periods the game reached.
+   */
+  readonly period: {
+    readonly label: string;
+    readonly help: string;
+    readonly own: string;
+    readonly options: readonly { readonly value: string; readonly label: string }[];
+  };
 };
 
 export type TrackedGridFormProps = {
@@ -188,6 +198,27 @@ export function TrackedGridForm(props: TrackedGridFormProps) {
           )}
         </section>
       ))}
+      {props.readOnly ? null : (
+        <label className="staff-field">
+          <span>{texts.period.label}</span>
+          <select
+            // Drawn afresh with what was posted, so a refusal keeps the choice.
+            key={refused?.typed['period'] ?? ''}
+            name="period"
+            defaultValue={refused?.typed['period'] ?? ''}
+            data-grid-period=""
+            {...(refused?.code === 'period-not-played' ? { 'aria-invalid': true } : {})}
+          >
+            <option value="">{texts.period.own}</option>
+            {texts.period.options.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+          <small>{texts.period.help}</small>
+        </label>
+      )}
       {props.readOnly ? null : (
         <p className="staff-buttons">
           <button type="submit" className="ui-button" data-kind="main">
