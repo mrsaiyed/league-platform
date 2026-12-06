@@ -443,3 +443,5 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 - 2.341 review Lows: endOfPeriod after back-and-forth periods; a clock set after a correction restamps; playTimeKey lives in core, not contracts; a clock set back mid-period now lists plays by game time; a live game's pushed recent plays are put on top by the browser, not reordered.
 
 - 2.344: the use-end-game hook is not rendered in any test (its wiring to keepAskingReopen read only); the database seed has no second scorekeeper, so game night is proved on the stand-in only.
+
+- 2.307 (left by 2.345): a home with no banner hides live games and two banners draw them twice; every upcoming block draws the awaiting list; the team page reads the team twice (title and page); a document with an unknown top-level key or another version still falls back whole; the 2.190 pictures (right-to-left box score, pencil) were never taken.
