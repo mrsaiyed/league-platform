@@ -4,6 +4,8 @@ Moved out of `STATUS.md` on 2026-11-22 so that the status stays short (USAGE.md,
 
 ## Entries
 
+- 2026-12-06 02:46 UTC — Step 2.334 landed (T-1032: a command is tested beside it or by a database test that imports it; tests/command-tests.test.mjs checks every command and read file is imported by a test; eleven untested files given tests).
+
 - 2026-12-06 02:43 UTC — Step 2.333 landed (SHORTCUTS.md: 21 mended rows removed, the scripts-off row re-pointed to No step yet).
 
 - 2026-12-06 02:41 UTC — Step 2.331 part 1 landed (the online session's page; T-1036 to T-1038).
