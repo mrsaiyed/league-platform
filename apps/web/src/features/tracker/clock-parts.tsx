@@ -529,14 +529,14 @@ function TeamTimeouts(props: {
         data-seconds={seconds}
         data-none={left === 0 ? '' : undefined}
         disabled={final}
-        aria-label={t(`tracker.timeouts.call.${length}`, {
-          team: team.name,
-          left: leftText(left, t),
-        })}
         onClick={(event) => on.callTimeout({ side: team.side, seconds }, event)}
       >
-        <span className="court-opt-word">{t(`tracker.timeouts.${length}`)}</span>
+        {/* Named by what it shows ("Full 2 left", T-998), then whose timeout it is. */}
+        <span className="court-opt-word">{t(`tracker.timeouts.${length}`)}</span>{' '}
         <span className="court-opt-small">{leftText(left, t)}</span>
+        <span className="court-sr">
+          {t(`tracker.timeouts.callMore.${length}`, { team: team.name })}
+        </span>
       </button>
     );
   };
@@ -754,20 +754,26 @@ export function ClockSheetView(props: {
                     data-next={choice.next ? (clock.over ? 'due' : 'later') : undefined}
                     aria-pressed={choice.current}
                     disabled={choice.current}
-                    aria-label={t(
-                      choice.current
-                        ? 'tracker.clockSheet.periodNow'
-                        : 'tracker.clockSheet.periodGo',
-                      { period: name },
-                    )}
                     onClick={() => on.pickPeriod(choice.period)}
                   >
+                    {/* Named by what it shows ("Q2 next", T-998), then what it does. */}
                     <span className="court-opt-word">{name}</span>
                     {choice.current ? (
-                      <span className="court-opt-small">{t('tracker.clockSheet.now')}</span>
+                      <>
+                        {' '}
+                        <span className="court-opt-small">{t('tracker.clockSheet.now')}</span>
+                      </>
                     ) : choice.next ? (
-                      <span className="court-opt-small">{t('tracker.clockSheet.next')}</span>
+                      <>
+                        {' '}
+                        <span className="court-opt-small">{t('tracker.clockSheet.next')}</span>
+                      </>
                     ) : null}
+                    <span className="court-sr">
+                      {choice.current
+                        ? t('tracker.clockSheet.periodNowMore')
+                        : t('tracker.clockSheet.periodGoMore', { period: name })}
+                    </span>
                   </button>
                 );
               })}
