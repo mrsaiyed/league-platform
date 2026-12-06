@@ -31,6 +31,16 @@ export const doing = {
   walk: 'Steps 8.1.3 to 8.1.5: the first test’s walk (step 2.194) to the final table, a second browser watching signed out.',
   checkCopy:
     'Steps 8.2 and 8.3: npm run check:test-copy against the rehearsed site, with the build’s manifest.',
+  liveUpdates:
+    'Part 9.1: live updates on the real service ("Allow public access", the public key).',
+  emailCallback:
+    'Part 9.2: the delivery callback address, with EMAIL_CALLBACK_SECRET set, refuses an unsigned message.',
+  worker: 'Part 9.3: the worker’s login with the sign-in store, and its two sign-in settings.',
+  safetyCheck: 'Part 9.4: the start-up safety check’s first start.',
+  signInLimits: 'Part 9.5: a sign-in, a reset and five wrong codes.',
+  restore: 'Part 9.6: the restore into a scratch project.',
+  figures: 'Part 9.7: the online figures.',
+  uptime: 'Part 9.8: the two addresses an uptime checker is pointed at.',
 };
 
 export const walked = (checks) =>
@@ -62,10 +72,12 @@ export const leftInGit = (paths) =>
   `FAILED: the rehearsal left these in git’s view: ${paths.join(', ')}.`;
 
 export const passed = [
-  'PASSED: the procedure was followed on this computer through its steps 8.1 to 8.3: the owner',
-  'signed up, the first test’s walk reached the final table with a visitor watching signed out,',
-  'and the test copy check passed every line. Left for the supervised session: step 6’s checks,',
-  'steps 8.4 and 8.5, and what a rehearsal cannot show (the page’s list at its top).',
+  'PASSED: the procedure was followed on this computer through its steps 8.1 to 8.3 and the',
+  'parts of section 9 a rehearsal can do: the owner signed up, the first test’s walk reached the',
+  'final table with a visitor watching signed out, the test copy check passed every line, the',
+  'callback address refused an unsigned message and the two health addresses answered. Left for',
+  'the supervised session: step 6’s checks, steps 8.4 and 8.5, parts 9.1, 9.3, 9.5 (the reset',
+  'and the wrong codes), 9.6 and 9.7, and what a rehearsal cannot show (the page’s list at its top).',
 ].join('\n');
 
 export const reasons = {
@@ -86,6 +98,10 @@ export const reasons = {
   notRefused: (setting) =>
     `with ${setting}, the website was expected to refuse to start, and it did not.`,
   walkStopped: (at, why) => `the walk stopped at ${at}: ${why}`,
+  callback: (status) =>
+    `the callback address answered ${status} to an unsigned message; 401 (refused, not signed) was expected.`,
+  uptime: (address, status, body) =>
+    `${address} answered ${status}: ${body}; the page says what it should answer.`,
   walkChecks: (count, total) =>
     `${count} of the walk’s ${total} checks did not answer as first-test.md says (listed below).`,
 };
