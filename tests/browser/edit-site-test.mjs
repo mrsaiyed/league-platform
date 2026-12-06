@@ -539,13 +539,11 @@ if (browser && ownerState !== undefined) {
           const draft = /name="[^"]*draft"\r\n\r\n(\d+)\r\n/.exec(body)?.[1];
           if (op !== undefined) sent.push({ op, draft: Number(draft) });
         });
-        const cdp = await context.newCDPSession(page);
-        await cdp.send('Network.enable');
-        await cdp.send('Network.emulateNetworkConditions', {
-          offline: false,
-          latency: 400,
-          downloadThroughput: -1,
-          uploadThroughput: -1,
+        // Every request held 400 ms before it goes: Playwright's own routing, so the same slow
+        // network on every engine (Chromium's network emulation exists on Chromium only; 2.338).
+        await page.route('**/*', async (route) => {
+          await new Promise((done) => setTimeout(done, 400));
+          await route.continue();
         });
         await page.goto(editor('home', '&design=open'));
         const order = () =>
