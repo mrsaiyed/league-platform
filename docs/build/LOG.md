@@ -4,6 +4,16 @@ Moved out of `STATUS.md` on 2026-11-22 so that the status stays short (USAGE.md,
 
 ## Entries
 
+- 2026-12-06 02:46 UTC — Step 2.334 landed (T-1032: a command is tested beside it or by a database test that imports it; tests/command-tests.test.mjs checks every command and read file is imported by a test; eleven untested files given tests).
+
+- 2026-12-06 02:43 UTC — Step 2.333 landed (SHORTCUTS.md: 21 mended rows removed, the scripts-off row re-pointed to No step yet).
+
+- 2026-12-06 02:41 UTC — Step 2.331 part 1 landed (the online session's page; T-1036 to T-1038).
+
+- 2026-12-06 02:38 UTC — Step 2.335 landed (a real-postgres job in ci.yml runs npm run test:real-postgres on GitHub's PostgreSQL 18; the fence guard's version check asks for another major than 17; T-1039).
+
+- 2026-12-06 02:33 UTC — Step 2.83 landed (docs/build/STAGE-2-REPORT.md: findings F1 High to F5 Low, each a step 2.331 to 2.335; F3 and part of F4 fixed in the lane).
+
 - 2026-12-06 02:04 UTC — Step 2.330 landed WHOLE (part 2: Edit site's phone, tablet and laptop previews draw the page at their own width by container queries, T-1029, T-1030; one frame test's pinned list mended after GitHub).
 
 - 2026-12-06 01:10 UTC — Step 2.82 landed: record 111 the two transfer formats (T-1021); T9 §5 lists stage 2's records; the four procedures: run-the-al-hadi-transfer.md (new), transfer-faraj-history.md, association-demo.md (step 7: the under-18s privacy confirmation; S-366 decided for you), game-night-checklist.md; each drilled on made-up data (T-1022); league:make says where a draft is published.

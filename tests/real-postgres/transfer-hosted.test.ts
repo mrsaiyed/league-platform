@@ -82,6 +82,8 @@ const kinds = async (leagueId: string) => {
       (select count(*) from games where league_id = $1)::int as games,
       (select count(*) from games where league_id = $1
         and status in ('final', 'forfeit'))::int as results,
+      (select count(*) from awards where league_id = $1)::int as awards,
+      (select count(*) from sponsors where league_id = $1)::int as sponsors,
       (select count(*) from player_game_stats where league_id = $1)::int as game_lines`,
     [leagueId],
   );

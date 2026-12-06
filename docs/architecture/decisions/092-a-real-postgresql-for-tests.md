@@ -2,7 +2,7 @@
 
 Date: 2026-11-17. Step 2.202 (T-292). Serves T-60, T-61, T-201, T9 §3 and the going-online audit ([going-online.md](../../build/audits/going-online.md), its case notes 6.2 and finding H1).
 
-**Run on PostgreSQL 16.15 on a cloud machine of the Claude app (Linux, as root, so the server ran as the machine's `postgres` account). Not run on Windows or macOS, nor on GitHub's machines yet.**
+**Run on PostgreSQL 16.15 on a cloud machine of the Claude app (Linux, as root, so the server ran as the machine's `postgres` account). Not run on Windows or macOS. Step 2.335 (T-1039) adds the GitHub job; its first run there is the lead's push.**
 
 ## Problem
 
@@ -30,7 +30,7 @@ Every database test ran on PGlite: one session, no encryption, every statement a
 
 ## Would make us revisit
 
-- GitHub's check runs it (step 2.99, after lane 2.191): the job needs only `/usr/lib/postgresql/16/bin`, which GitHub's Ubuntu machines carry.
+- GitHub's check runs it (step 2.335, T-1039: the `real-postgres` job of `ci.yml`): the job needs only `/usr/lib/postgresql/16/bin`, which GitHub's Ubuntu machines carry.
 - Supabase's database is PostgreSQL 17: the newest installed version is chosen, so a computer with 17 runs on 17. If a difference between 16 and 17 matters, the tests say which version they ran on.
 - The two-league harness (T-65) on the real server: its harness takes PGlite only. Moving it here is its own step; this server, the helper and the hosted path to make leagues are what it would use.
 - A Windows or macOS computer that runs it: the script is written for them (program names, `REAL_POSTGRES_BIN`, Git Bash's paths) but has not been run there.

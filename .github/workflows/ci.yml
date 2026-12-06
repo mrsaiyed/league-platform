@@ -202,6 +202,31 @@ jobs:
         if: failure() && steps.web-browser.outcome == 'failure'
         shell: bash
         run: node scripts/browser-failure-notes.mjs "$RUNNER_TEMP/web-browser-output.txt"
+  # The database tests on a real PostgreSQL server (step 2.335, T-292, T-1039): the races
+  # between two saves at the same moment, the restore rehearsal's role statements, the fence
+  # guard. scripts/real-postgres.mjs starts a throw-away server on this machine from the
+  # PostgreSQL GitHub's Ubuntu image already has (/usr/lib/postgresql, not started there):
+  # this machine only, encrypted with a made-up certificate, made-up data, no secret. It
+  # fails, never skips, when no PostgreSQL is found, and stops and removes what it started.
+  real-postgres:
+    name: database tests on a real PostgreSQL
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: npm run test:real-postgres
+        shell: bash
+        run: |
+          set -o pipefail
+          npm run test:real-postgres 2>&1 | tee "$RUNNER_TEMP/verify-output.txt"
+      - name: Say what failed in verify
+        if: failure()
+        shell: bash
+        run: node scripts/verify-failure-notes.mjs "$RUNNER_TEMP/verify-output.txt"
   hosted-build:
     runs-on: ubuntu-latest
     steps:
