@@ -559,10 +559,10 @@ describe('a game page', () => {
     const colors = startingDesign(light ?? startingDesignKeys[0]).colors;
     const pale: GamePage = {
       ...page,
-      boxScores: page.boxScores.map((box) => ({
-        ...box,
-        color: box.side === 'home' ? '#ffffff' : '#fff59d',
-      })),
+      boxScores: [
+        { ...page.boxScores[0], color: page.boxScores[0].side === 'home' ? '#ffffff' : '#fff59d' },
+        { ...page.boxScores[1], color: page.boxScores[1].side === 'home' ? '#ffffff' : '#fff59d' },
+      ],
     };
     const fit = (color: string | null) => teamFill(color, colors);
     const rows = buildPlays(pale, gameWords(), fit).flatMap((period) => period.rows);
