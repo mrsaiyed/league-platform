@@ -118,7 +118,7 @@ Before you press "Add … games to the schedule draft", the preview must say how
 
 **If you filled an Al-Hadi game's score by mistake**, that game counts as decided by the spreadsheet, and step 4's dry run shows it as a game with a problem (“The game here already has a result entered by hand or imported.”): it is never brought twice, but its box score does not come until you reopen that game in the admin, as the message says, and run the dry run again.
 
-**The other schools' scores after publishing.** The import keeps each final score until its game is published, and the import's page says “… final scores will be recorded once their games are published.” Recording them is a command of its own (`record_imported_scores`), which the drill below runs, but **the website has no button for it yet** (see “What does not work yet”). Until it has, enter each of those results in the admin's Games, on the game, with "Enter the final score", from the same spreadsheet.
+**The other schools' scores after publishing.** The import keeps each final score until its game is published. "Publish this schedule" then records them and says how many were recorded, are waiting, refused, left alone or postponed (step 2.336). A score still waiting later (its game published afterwards) is recorded by the past import's "Record the final scores" button on the import page.
 
 ### 4. Bring Al-Hadi's games from the tracker
 
@@ -186,7 +186,6 @@ It makes a league, chooses the school kind, loads the districts and schools from
 
 - **No made-up backup to take to the test copy yet.** The practice run makes its made-up backup inside the test and removes it; a command that writes a made-up Larkvale backup into a folder of your own is not built yet. Until it is, in run 2 do steps 1 to 3, 5 and 6 and skip step 4. Never use Al-Hadi's real backup instead.
 - **Not yet run on the test copy itself.** The `--hosted` way is tested on made-up databases on this computer only; run 2 is its first run on the test copy, and it goes before run 3 for that reason. The whole tracker transfer with a backup has been run on a database in memory, not yet on a hosted one.
-- **The website does not record an import's waiting scores.** The command that records a spreadsheet's final scores once their games are published exists and is drilled (below), but no screen calls it, so after "Publish this schedule" the other schools' scores stay waiting. Until a button lands, enter each of those results by hand on the game's page (step 3).
 - **The “keeps statistics” switch** (S-237) is designed in [League types and presets](../design/league-types-and-presets.md), section 3, but not built.
 - **The school kind cannot be chosen at the terminal**: only the set-up screens choose it.
 
