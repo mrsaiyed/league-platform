@@ -7,6 +7,7 @@
 import {
   applyTrackerCommands,
   openScoringSession,
+  releaseScoringSession,
   type CommandDeps,
   type TrackerTx,
 } from '@srleagues/core';
@@ -93,4 +94,11 @@ export async function playSideAsTeamGame(
   if (!result.ok || result.value.results.some((r) => r.status !== 'accepted')) {
     throw new Error('LOCAL_SIDE_AS_TEAM: the made-up game’s plays were not all taken.');
   }
+  // Let go of, so the scorer's device finds the game free and not held by another.
+  const released = await releaseScoringSession(
+    context,
+    { gameId, sessionId: opened.value.sessionId },
+    deps,
+  );
+  if (!released.ok) throw new Error('LOCAL_SIDE_AS_TEAM: the made-up game was not let go of.');
 }

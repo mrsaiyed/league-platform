@@ -694,6 +694,19 @@ describe('loadConfig', () => {
     }
   });
 
+  it('takes LOCAL_SIDE_AS_TEAM in local work and tests only, and only a short name (step 2.342)', () => {
+    const name = 'LOCAL_SIDE_AS_TEAM';
+    expect(loadConfig(localOnly)[name]).toBeUndefined();
+    expect(loadConfig({ ...localOnly, [name]: 'north-valley' })[name]).toBe('north-valley');
+    expect(failure({ ...localOnly, [name]: 'North Valley' }).invalid.join()).toContain(name);
+    expect(failure({ ...localOnly, [name]: 'north-valley,' }).invalid.join()).toContain(name);
+    for (const appEnv of ['staging', 'production']) {
+      expect(failure({ ...production, APP_ENV: appEnv, [name]: 'north-valley' }).invalid).toEqual([
+        `${name}: invalid, may be set only when APP_ENV is local or test`,
+      ]);
+    }
+  });
+
   it('takes LOCAL_NOT_SET_UP in local work and tests only, and only a short name (step 2.269)', () => {
     const name = 'LOCAL_NOT_SET_UP';
     expect(loadConfig(localOnly)[name]).toBeUndefined();
