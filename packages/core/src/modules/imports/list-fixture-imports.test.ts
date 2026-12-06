@@ -85,6 +85,7 @@ describe('an import that keeps its promises (step 2.166)', () => {
       undoneAt: null,
       version: 3,
       gamesAdded: 4,
+      scoresWaiting: 0,
       undo: 'possible',
     });
     if (past === undefined) throw new Error('not listed');
@@ -110,7 +111,9 @@ describe('an import that keeps its promises (step 2.166)', () => {
     world.db.state.draft = { ...draft, id: '0000f000-0000-4000-8000-000000000099' };
     expect(await listed(world)).toMatchObject([{ undo: 'draft-gone' }]);
     world.db.state.imports = world.db.state.imports.map((x) => ({ ...x, created: { version: 1 } }));
-    expect(await listed(world)).toMatchObject([{ undo: 'record-unreadable', gamesAdded: 0 }]);
+    expect(await listed(world)).toMatchObject([
+      { undo: 'record-unreadable', gamesAdded: 0, scoresWaiting: 0 },
+    ]);
   });
 
   it('lists only applied fixtures imports of that season, and only to those who may import', async () => {

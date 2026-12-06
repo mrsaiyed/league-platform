@@ -6,6 +6,7 @@
 // An unknown code becomes the general "that did not work".
 import type { SavedNotice } from '../../server/saved-notice.ts';
 import type { TextKey } from '../../server/messages.ts';
+import { scoreCountsOf, scoreCountsText, type ImportedScores } from './imported-scores.ts';
 import {
   isImportAction,
   peopleChoicesOf,
@@ -71,6 +72,8 @@ export type ImportNotice = {
   readonly clashes?: number;
   /** The row a refusal is about (step 2.75 fix 1). */
   readonly rowNumber?: number;
+  /** After "Record the final scores": the command's counts, said in words (step 2.336). */
+  readonly scores?: ImportedScores;
   /** A refused people apply: what the admin had chosen, put back on the form (fix 1). */
   readonly kept?: PeopleChoices;
 };
@@ -123,13 +126,17 @@ function keptOf(about: readonly string[] | undefined): Pick<ImportNotice, 'rowNu
 /** The notice's `thing` when a step names no import (an upload refused before it made one). */
 export const noImport = 'none';
 
-/** What a step leaves as `said`: `done.<step>`, `done.apply.<clashes>`, or `problem.<code>`. */
+/**
+ * What a step leaves as `said`: `done.<step>`, `done.apply.<clashes>`,
+ * `done.record-scores.<counts>` (step 2.336), or `problem.<code>`.
+ */
 export function importSaid(
   result:
     | {
         readonly ok: true;
         readonly clashCount?: number;
         readonly childrenInFullWasCleared?: boolean;
+        readonly scores?: ImportedScores;
       }
     | { readonly ok: false; readonly code: string },
   action: string,
@@ -137,6 +144,9 @@ export function importSaid(
   if (!result.ok) return `problem.${result.code}`;
   if (action === 'undo-people' && result.childrenInFullWasCleared === true) {
     return 'done.undo-people.children';
+  }
+  if (action === 'record-scores' && result.scores !== undefined) {
+    return `done.record-scores.${scoreCountsText(result.scores)}`;
   }
   const clashes = result.clashCount ?? 0;
   return action === 'apply' && clashes > 0 ? `done.apply.${clashes}` : `done.${action}`;
@@ -156,6 +166,12 @@ export function importNotice(
   if (rest.length > 0) return undefined;
   if (kind === 'done' && isImportAction(word)) {
     if (count === undefined) return { key: `admin.import.done.${word}`, problem: false };
+    if (word === 'record-scores') {
+      const scores = scoreCountsOf(count);
+      return scores === undefined
+        ? undefined
+        : { key: 'admin.import.done.record-scores', problem: false, scores };
+    }
     if (word === 'undo-people' && count === 'children') {
       return { key: 'admin.import.done.undo-people-children', problem: false };
     }
