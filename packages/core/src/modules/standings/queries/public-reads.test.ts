@@ -456,3 +456,80 @@ describe("a team's season totals count what was charged to the team itself (step
     ).toEqual({ [openTeam]: [], [staffTeam]: [] });
   });
 });
+
+describe('a statistics row is named by the first team its reader is shown (step 2.330)', () => {
+  /** The open team's id sorts first: here it is the staff-only team, the other the public one. */
+  const staffFirst = (): StandingsReadStore => {
+    const base = memoryStandingsReadWithMixedPlayer();
+    return {
+      ...base,
+      teams: async (id) =>
+        (await base.teams(id)).map((team) =>
+          team.id === openTeam
+            ? { ...team, statsVisibility: 'staff' }
+            : team.id === staffTeam
+              ? { ...team, statsVisibility: 'everyone' }
+              : team,
+        ),
+    };
+  };
+  const nameOf = async (store: StandingsReadStore, who: StatisticsViewing, stage?: 'regular') => {
+    const table = await readStatisticsTable(store, {
+      seasonId,
+      viewing: who,
+      ...(stage === undefined ? {} : { stage }),
+    });
+    return table.ok ? table.value.players.find((p) => p.personId === mixedPlayer)?.name : undefined;
+  };
+
+  it('names a player of a staff-only team (first in id order) and a public team for every reader', async () => {
+    const coachOfStaffOnly = viewing({ leagueId, leagueAdmin: false, staffOfTeamIds: [openTeam] });
+    const coachOfPublic = viewing({ leagueId, leagueAdmin: false, staffOfTeamIds: [staffTeam] });
+    for (const who of [visitor, coachOfStaffOnly, coachOfPublic, admin]) {
+      for (const stage of [undefined, 'regular'] as const) {
+        expect(await nameOf(staffFirst(), who, stage)).toEqual({
+          text: 'Sam Player',
+          hiddenBecause: null,
+          number: null,
+        });
+      }
+    }
+  });
+
+  it('never names a row, nor counts its numbers, by a team the season list lacks', async () => {
+    const base = staffFirst();
+    const stray = '01900000-0000-7000-8000-0000000a0000';
+    const store: StandingsReadStore = {
+      ...base,
+      decidedGamesOf: async (id, people) => [
+        ...(await base.decidedGamesOf(id, people)),
+        {
+          gameId: 'g3',
+          status: 'final',
+          captureMode: 'box',
+          homeTeamId: stray,
+          awayTeamId: staffTeam,
+          lines: [
+            {
+              teamId: stray,
+              personId: mixedPlayer,
+              played: true,
+              secondsPlayed: null,
+              stats: { points: 7 },
+            },
+          ],
+        },
+      ],
+    };
+    expect(await nameOf(store, visitor)).toEqual({
+      text: 'Sam Player',
+      hiddenBecause: null,
+      number: null,
+    });
+    const table = await readStatisticsTable(store, { seasonId, viewing: visitor });
+    const row = table.ok ? table.value.players.find((p) => p.personId === mixedPlayer) : undefined;
+    // The public team's 40 alone: the staff-only team's 10 and the stray team's 7 stay out.
+    expect(row?.stats['points']?.total).toBe(40);
+    expect(row?.teamIds).toEqual([staffTeam]);
+  });
+});
