@@ -536,5 +536,5 @@ export const made = (outcome, plan, address) => [
   ownerMadeWords[outcome.owner](plan.ownerEmail),
   `League id: ${outcome.leagueId}`,
   ...readBackLines(outcome.readBack, plan),
-  'Nothing was sent to anyone: tell the owner yourself to sign up with exactly that email address. Nothing can publish the league yet (part 2 of step 2.125).',
+  'Nothing was sent to anyone: tell the owner yourself to sign up with exactly that email address. It stays a draft until the owner or an admin publishes it in League settings, Profile.',
 ];
