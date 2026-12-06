@@ -400,12 +400,6 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 
 - 2.307: no case sets a draft unlike the release and shows `findPublishedPages` returns the release; add one before 2.308 writes drafts.
 
-- 2.307: two `recent-results` blocks with no games draw the "no games" panel twice; a home with no banner hides live games, two banners draw them (and the page title) twice.
-
-- 2.307: with `count`, the upcoming block's title still comes from the default `next`, and every upcoming block draws `awaiting`.
-
-- 2.307: one page that does not parse drops the league's good pages too (`database-league-sites.ts`); parse page by page, or record the whole-document fallback in T-937.
-
 - 2.307: `no-import-cycle.test.ts` misses `import('...')`, `import '...'` and imports through `server/` and `app/`.
 
 - 2.309: placeStartingPages compares pages with plain JSON.stringify; the database reorders keys, so a transfer re-run reports kept-yours instead of already (sort keys, as 2.311 does)
@@ -415,8 +409,6 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 - 2.314: the contrast refusal is only in the web action (T-961); a design saved another way is not checked; no preview sizes, drag, history; no boxes for spacing, backdrop, logo — the contrast refusal is core's now: done in 2.322 (T-970); the rest stays
 
 - 2.317: where an undated award-only week sorts on the schedule page is not checked; two non-current undated seasons still sort by name (2.316) — done in 2.322
-
-- 2.190: a team's page tab reads 'Team · League', not the team's own name (needs generateMetadata on the team page); the right-to-left box score and the pencil were not pictured
 
 - 2.88: other browser tests still use only the hand-written accessibility checks; moderate and minor axe findings not looked at
 

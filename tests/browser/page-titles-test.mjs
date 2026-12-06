@@ -10,6 +10,7 @@
 //   there is one, and the league's name.
 // - No preview names a person (so a youth league's name setting is kept): a player's page
 //   is "Player · …", its name in neither the title nor the preview.
+// - A team's page reads its own name and the league's: "Harbor Hawks · North Valley League".
 // - An admin page reads "Teams · Admin · North Valley League" for its admin.
 // - A draft league gives nothing away to a visitor: no name in its title, no preview of its
 //   own; the icon is ours there too.
@@ -202,7 +203,22 @@ if (browser) {
         );
         const found = hrefs.find((h) => h !== null && shape.test(new URL(h, origin).pathname));
         note(`${league.slug}: a ${name.toLowerCase()} link on ${list}`, found !== undefined);
-        if (found !== undefined) {
+        if (found !== undefined && name === 'Team') {
+          // A team's tab reads the team's own name and the league's (step 2.345, T-1079).
+          const marks = await checkPage(
+            page,
+            new URL(found, origin).href,
+            new RegExp(`^(.+) · ${league.name}$`),
+            league.name,
+            `${league.slug} team`,
+          );
+          const heading = ((await page.textContent('main h1')) ?? '').trim();
+          note(
+            `${league.slug} team: the tab names the team, not the word "Team"`,
+            heading !== '' && heading !== 'Team' && marks.title === `${heading} · ${league.name}`,
+            `${marks.title} / ${heading}`,
+          );
+        } else if (found !== undefined) {
           await checkPage(
             page,
             new URL(found, origin).href,

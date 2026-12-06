@@ -41,6 +41,8 @@ export function HomeBlocks({
     (block, n) => block.type === 'recent-results' && sections[n + 1]?.type === 'standings',
   );
   let besideDrawn = false;
+  // The season's empty panel is drawn once, however many results blocks the page holds.
+  let noGamesDrawn = false;
   for (let n = 0; n < sections.length; n++) {
     const block = sections[n];
     if (block === undefined) continue;
@@ -63,7 +65,10 @@ export function HomeBlocks({
     const following = sections[n + 1];
     if (block.type === 'recent-results') {
       // With no games at all, the season's empty panel stands where the results stand.
-      if (data.empty) column.push(<NoGamesPanel key={`${block.id}-none`} data={data} />);
+      if (data.empty && !noGamesDrawn) {
+        column.push(<NoGamesPanel key={`${block.id}-none`} data={data} />);
+        noGamesDrawn = true;
+      }
       if (following?.type === 'standings') {
         column.push(
           <div
