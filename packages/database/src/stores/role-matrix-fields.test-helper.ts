@@ -491,6 +491,7 @@ export const readFields: Readonly<Record<string, ReadFields>> = {
       'lines[].turnovers',
       'notCorrectable',
       'periodsPlayed',
+      'regulationPeriods',
       'sequence',
     ],
   },

@@ -4,6 +4,9 @@ import {
   getBoxScoreSheet,
   openScoringSession,
   readTrackedBoxScore,
+  defaultNamePolicy,
+  publicViewer,
+  readGamePage,
   type AccessReader,
   type TrackedGridRow,
 } from '@srleagues/core';
@@ -27,6 +30,7 @@ import {
   winnerChangeToken,
 } from './tracked-grid.ts';
 import { TrackedGridForm } from './tracked-grid-form.tsx';
+import { buildPlays, gameWords } from '../live-game/build-game.ts';
 
 // The form's answer, as the test sets it: a static render cannot post, so the answer a
 // post would give is handed to the form here.
@@ -68,7 +72,7 @@ const tap = (input: unknown) => {
  * Lions v Tigers scored with the tracker: tipped off, a basket of 2 and a foul for the
  * home team's first player, and (unless `live`) ended and reopened with a reason.
  */
-async function trackedGame(live = false) {
+async function trackedGame(live = false, later: (away: readonly string[]) => unknown[] = () => []) {
   const ports = world();
   const sheet = await getBoxScoreSheet(ctx, { gameId: trackedId }, ports.deps);
   if (!sheet.ok) throw new Error(sheet.error.code);
@@ -93,6 +97,7 @@ async function trackedGame(live = false) {
         tap({ type: 'start' }),
         tap({ type: 'score', side: 'home', playerId: home[0], points: 2 }),
         tap({ type: 'foul', side: 'home', playerId: home[0] }),
+        ...later(of(game.awayTeamId)).map(tap),
         ...(live ? [] : [tap({ type: 'end' })]),
       ],
     },
@@ -119,7 +124,7 @@ async function trackedGame(live = false) {
     return now.value;
   };
   const drawn = await getBoxScoreSheet(ctx, { gameId: trackedId }, ports.deps);
-  return { ports, read, statKeys: drawn.ok ? drawn.value.statKeys : [] };
+  return { ports, read, statKeys: drawn.ok ? drawn.value.statKeys : [], home };
 }
 
 /** Every box of the grid as the read gives it, as the form posts it, with some changed. */
@@ -260,6 +265,55 @@ describe('the grid of a tracked game (step 2.65)', () => {
   });
 });
 
+describe('a play the grid puts in an earlier period (step 2.341 fix, T-1067)', () => {
+  it('stands in that period’s one table on the game page, with the running score at that point', async () => {
+    // Two halves. Half 1: home's basket of 2 and foul; half 2: away's free throw. Ended, reopened.
+    const { ports, read, statKeys, home } = await trackedGame(false, (away) => [
+      { type: 'period', period: 2 },
+      { type: 'score', side: 'away', playerId: away[0], points: 1 },
+    ]);
+    const before = await read();
+    const scorer = before.lines.find((l) => l.personId === home[0]);
+    if (scorer === undefined) throw new Error('no scorer');
+    const saved = await runTrackedGridAction(
+      {
+        ...posted(before, statKeys, {
+          [trackedGridField(scorer.personId, 'fg2')]: String(scorer.fg2 + 1),
+        }),
+        period: '1',
+      },
+      ctx,
+      ports.deps,
+    );
+    expect(saved).toMatchObject({ ok: true });
+    const viewing = {
+      leagueId,
+      viewer: publicViewer(leagueId),
+      audience: 'adult' as const,
+      policy: defaultNamePolicy,
+    };
+    const page = await readGamePage(
+      ports.tracker.snapshotStoreOf(leagueId),
+      { gameId: trackedId },
+      viewing,
+    );
+    if (!page.ok) throw new Error('no page');
+    const tables = buildPlays(page.value, gameWords());
+    // Newest first, one table a period: half 2 on top, the one half 1 below it.
+    expect(tables.map((table) => table.title)).toEqual(['Half 2', 'Half 1']);
+    const scores = (title: string) =>
+      tables
+        .find((table) => table.title === title)
+        ?.rows.flatMap((row) => (row.score === undefined ? [] : [[row.clock, row.score.text]]));
+    // Away first: the added basket stands at half 1's end with 0–4, half 2's free throw after it.
+    expect(scores('Half 1')).toEqual([
+      ['0:00', '0–4'],
+      [expect.any(String), '0–2'],
+    ]);
+    expect(scores('Half 2')).toEqual([[expect.any(String), '1–4']]);
+  });
+});
+
 describe('the grid form', () => {
   const box = (personId: string, stat: string, saved: string) => ({
     field: `grid-${personId}-${stat}`,
@@ -301,7 +355,7 @@ describe('the grid form', () => {
         label: 'Period of the new plays',
         help: 'Moved plays keep theirs.',
         own: 'Each play’s own period',
-        options: [1, 2, 3, 4].map((n) => ({ value: String(n), label: `Period ${n}` })),
+        options: [1, 2, 3, 4].map((n) => ({ value: String(n), label: `Q${n}` })),
       },
     },
   };
@@ -336,9 +390,9 @@ describe('the grid form', () => {
   it('offers the period of the new plays, each play’s own first, and keeps the one posted after a refusal (step 2.341)', () => {
     const fresh = draw({ kind: 'untouched' });
     expect(fresh).toMatch(
-      /<select name="period" data-grid-period=""><option value="" selected="">Each play’s own period<\/option><option value="1">Period 1<\/option>/,
+      /<select name="period" data-grid-period=""><option value="" selected="">Each play’s own period<\/option><option value="1">Q1<\/option>/,
     );
-    expect(fresh).toContain('<option value="4">Period 4</option></select>');
+    expect(fresh).toContain('<option value="4">Q4</option></select>');
     const refused = draw({
       kind: 'refused',
       code: 'period-not-played',
@@ -347,7 +401,7 @@ describe('the grid form', () => {
       said: 'The game never reached that period.',
     });
     expect(refused).toContain('data-grid-problem="period-not-played"><p>The game never reached');
-    expect(refused).toContain('<option value="3" selected="">Period 3</option>');
+    expect(refused).toContain('<option value="3" selected="">Q3</option>');
     expect(refused).toMatch(/<select name="period" data-grid-period="" aria-invalid="true">/);
     expect(refused).toContain('name="grid-a-fouls" value="4"');
   });

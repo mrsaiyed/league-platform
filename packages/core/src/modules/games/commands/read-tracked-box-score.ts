@@ -40,6 +40,8 @@ export type TrackedBoxScore = {
   readonly lines: readonly TrackedGridRow[];
   /** The periods the game reached, which a save may put its new plays in (T-1066). */
   readonly periodsPlayed: number;
+  /** The game's regulation periods, 2 halves or 4 quarters, to name the periods (T-1068). */
+  readonly regulationPeriods: 2 | 4;
 };
 
 export type ReadTrackedBoxScoreError = { readonly code: 'game-not-found' | 'not-tracked' };
@@ -102,6 +104,7 @@ export const readTrackedBoxScore = defineCommand({
       ...(notCorrectable === undefined ? {} : { notCorrectable }),
       lines,
       periodsPlayed: basketball.derive(readState(saved.state)).period,
+      regulationPeriods: readState(saved.state).rules.periods,
     });
   },
 });

@@ -149,7 +149,8 @@ describe('a corrected play keeps its own period (step 2.341, T-1066)', () => {
       basketball.derive(stateOf(t)).teams.home.fouls,
     ]).toEqual([0, 2, 2]);
     const fouls = (await playByPlay(t)).filter((p) => p.type === 'foul');
-    expect(fouls.map((p) => p.period)).toEqual([1, 4, 1]);
+    // In the order they count (T-1067): the moved foul stands in Q1, before Q4's.
+    expect(fouls.map((p) => p.period)).toEqual([1, 1, 4]);
   });
 
   it('the period the admin gives: an added foul and basket land there, the score by period follows, the event keeps it', async () => {
@@ -173,8 +174,12 @@ describe('a corrected play keeps its own period (step 2.341, T-1066)', () => {
     const score = await correct(t, [{ teamId: homeTeamId, personId: h0, fg2: 1 }], 1);
     expect(score.ok).toBe(true);
     expect(basketball.scoreByPeriod(stateOf(t).plays).home).toEqual([2, 0, 3]);
-    expect((await playByPlay(t)).filter((p) => p.type === 'score').map((p) => p.period)).toEqual([
-      1, 3, 1,
+    // In Q1, after Q1's own plays, with the running score at that point (T-1067).
+    const baskets = (await playByPlay(t)).filter((p) => p.type === 'score');
+    expect(baskets.map((p) => [p.period, p.score])).toEqual([
+      [1, { home: 0, away: 2 }],
+      [1, { home: 2, away: 2 }],
+      [3, { home: 5, away: 2 }],
     ]);
   });
 

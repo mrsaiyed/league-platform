@@ -170,7 +170,6 @@ export const enAdminGames = {
   'admin.boxScore.tracked.period': 'Period of the new plays',
   'admin.boxScore.tracked.periodHelp':
     'A foul or turnover moved to another player keeps the period it was called in. Added plays go where the game ended. Choose a period to put this save’s new plays there instead, at the end of that period.',
-  'admin.boxScore.tracked.periodOption': 'Period {number}',
   'admin.boxScore.tracked.periodOwn': 'Each play’s own period',
   'admin.boxScore.tracked.refused.basket-not-in-plays':
     '{cell}: the list of plays does not hold that many of these baskets to take back. Load the grid again to see the plays’ numbers. Nothing was saved.',

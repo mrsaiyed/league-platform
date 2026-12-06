@@ -23,6 +23,7 @@ import { scoringNameText } from '../../server/scoring-name-text.ts';
 import { noticeHolderOf, savedNoticesHere } from '../../server/saved-notice.ts';
 import { StaffTrail } from '../staff/index.ts';
 import { columnLabel } from './column-label.ts';
+import { periodLabel } from './period-label.ts';
 import { hasName, rosterName } from '../teams-area/index.ts';
 import { correctTrackedGridAction, endTrackedGameAgainAction } from './actions.ts';
 import { EndAgainForm } from './end-again-form.tsx';
@@ -216,7 +217,7 @@ export async function TrackedGridPage({
             own: t('admin.boxScore.tracked.periodOwn'),
             options: Array.from({ length: grid.periodsPlayed }, (_, i) => ({
               value: String(i + 1),
-              label: t('admin.boxScore.tracked.periodOption', { number: i + 1 }),
+              label: periodLabel(i + 1, grid.regulationPeriods),
             })),
           },
         }}
