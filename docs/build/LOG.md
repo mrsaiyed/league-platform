@@ -4,6 +4,8 @@ Moved out of `STATUS.md` on 2026-11-22 so that the status stays short (USAGE.md,
 
 ## Entries
 
+- 2026-12-06 00:29 UTC — Step 2.329 landed: old-site award notes show their words only to those who may read people (S-363 decided for you); youth awards pages and the player-link case tested, no fault found; reviewed (no High or Medium).
+
 - 2026-12-06 00:02 UTC — Step 2.81 landed whole (part 4): the scoring screen's last six button kinds are named by their shown words (T-1015 to T-1017) and axe runs in scoring-screen-test; every journey's browser test now runs axe and passed on GitHub.
 
 - 2026-12-05 23:59 UTC — Step 2.327 landed: a grid save that changes a final's winner asks first (S-354); the read-only grid is reached from Earlier games and a called-off game says it has no box score (S-356); the put-back offer ends after a later correction (S-355); corrections over the size limits refused in words (T-1003, T-1004); the grid's column words were already in place (test added).
