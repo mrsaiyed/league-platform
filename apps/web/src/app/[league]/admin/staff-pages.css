@@ -1515,7 +1515,10 @@ fieldset:disabled .league-setup-choice {
   max-width: 100%;
   overflow-x: auto;
 }
+/* The chosen size is a container the mirror's blocks answer (step 2.330, T-1029): the shared
+   width rules have twins under `@container ui-frame` (packages/ui frame-css.ts). */
 .edit-site-frame[data-size] > .edit-site-page {
+  container: ui-frame / inline-size;
   box-sizing: border-box;
   margin-inline: auto;
   outline: 1px solid var(--color-line);

@@ -8,7 +8,9 @@
 //   public page still has the second words; Publish makes the first words public as a new
 //   version, and the badge goes;
 // - scripts off: the Phone, Tablet and Laptop links draw the mirror 390, 768 and 1280 wide,
-//   the choice kept in the address and after a press; the page never scrolls sideways at 390.
+//   the choice kept in the address and after a press; the page never scrolls sideways at 390;
+// - step 2.330: in a window 1280 wide, Phone lays the home's parts out as the public home at
+//   390 does, and nothing in the mirror passes its block's edge.
 // That a restore changes no game, team or score is counted on the database
 // (leagues-commands.test.ts), and who may restore is in the role rows (role-matrix.test.ts).
 // Builds the app first unless given --no-build. Pictures go to `.local/` (never committed).
@@ -220,6 +222,66 @@ if (browser) {
   });
 }
 
+/**
+ * What each part that hides its overflow holds past its own edge, by its class: the most
+ * for each class under `root` (step 2.330). A card's link words are pushed out of sight by
+ * design, so the mirror is held to what the public page at 390 hides, never to nothing.
+ */
+function hiddenOf(page, root) {
+  return page
+    .locator(root)
+    .first()
+    .evaluate((top) => {
+      const out = {};
+      for (const el of top.querySelectorAll('*')) {
+        const kind = el.getAttribute('class');
+        if (kind === null || kind.startsWith('edit-') || el.getClientRects().length === 0) continue;
+        if (!['hidden', 'clip'].includes(getComputedStyle(el).overflowX)) continue;
+        out[kind] = Math.max(out[kind] ?? 0, el.scrollWidth - el.clientWidth);
+      }
+      return out;
+    });
+}
+
+/**
+ * How the home's parts are laid out under `root`: for the first drawn one of each kind, its
+ * display, its number of grid columns and its flex direction (step 2.330).
+ */
+function layoutOf(page, root) {
+  return page
+    .locator(root)
+    .first()
+    .evaluate((top) => {
+      const kinds = [
+        '.home-pair',
+        '.home-tables',
+        '.home-next .ui-card-grid',
+        '.ui-card-grid',
+        '.ui-spot-row',
+        '.ui-hero',
+        '.ui-stat-strip',
+        '.award-cards',
+        '.public-bracket',
+        '.home-leaders-beside',
+      ];
+      const out = {};
+      for (const kind of kinds) {
+        const el = [...top.querySelectorAll(kind)].find((one) => one.getClientRects().length > 0);
+        if (el === undefined) continue;
+        const style = getComputedStyle(el);
+        const columns =
+          style.gridTemplateColumns === 'none'
+            ? 0
+            : style.gridTemplateColumns
+                .replace(/\[[^\]]*\]/g, '')
+                .trim()
+                .split(/\s+/).length;
+        out[kind] = `${style.display} ${columns} ${style.flexDirection}`;
+      }
+      return out;
+    });
+}
+
 const first = 'Made-up first version words';
 const second = 'Made-up second version words';
 
@@ -378,6 +440,102 @@ if (browser && ownerState !== undefined) {
       }
     },
   );
+
+  // Step 2.330 (T-1029): in a window 1280 wide, Phone draws the mirror as a phone 390 wide
+  // draws the page: the same layout of its parts as the public home at 390, and nothing of
+  // a block past the block's edge (each block hides what passes it, so a cut is measured).
+  await step('Phone in a 1280 window: the phone layout, nothing cut', async () => {
+    const { context, page } = await owner(false);
+    try {
+      await page.setViewportSize({ width: 1280, height: 900 });
+      await page.goto(home);
+      const wide = await layoutOf(page, 'main');
+      await page.setViewportSize(phone);
+      await page.goto(home);
+      const narrow = await layoutOf(page, 'main');
+      const hiddenOnPhone = await hiddenOf(page, 'main');
+      note(
+        'the public home is laid out otherwise at 1280 and at 390 (the check can tell)',
+        JSON.stringify(wide) !== JSON.stringify(narrow) && Object.keys(narrow).length >= 3,
+        JSON.stringify(narrow),
+      );
+      await page.setViewportSize({ width: 1280, height: 900 });
+      await page.goto(editor('home', '&size=phone'));
+      note(
+        'the mirror is 390 wide',
+        (await page.locator('.edit-site-page').evaluate((el) => el.offsetWidth)) === 390,
+      );
+      const mirrored = await layoutOf(page, '.edit-site-page');
+      // The mirror frames each block alone, so the home's pairing of blocks is not in it.
+      const shared = Object.keys(narrow).filter((key) => key in mirrored);
+      const differ = shared.filter((key) => mirrored[key] !== narrow[key]);
+      note(
+        'Phone at 1280: the mirror has parts of the public home to compare',
+        shared.length >= 3,
+        `${shared.join()} of ${Object.keys(mirrored).join()}`,
+      );
+      note(
+        'a part the mirror has is laid out otherwise at 1280 (so the comparison can tell)',
+        shared.some((key) => wide[key] !== narrow[key]),
+        shared.map((key) => `${key}: ${wide[key]} / ${narrow[key]}`).join('; '),
+      );
+      note(
+        'Phone at 1280: each part is laid out as on the public home at 390',
+        differ.length === 0,
+        differ.map((key) => `${key}: ${mirrored[key]} not ${narrow[key]}`).join('; '),
+      );
+      // Each block is drawn in a part that hides or scrolls away what passes its edge
+      // (`.edit-block-drawn`): what passes that edge is cut from the preview. A part of the
+      // page that scrolls or hides by design (a wide table, a card's link words pushed out of
+      // sight) is measured as a whole.
+      const cut = await page.locator('.edit-site-page').evaluate((frame) => {
+        const clips = (el) => getComputedStyle(el).overflowX !== 'visible';
+        let most = { by: 0, what: '' };
+        const pass = (by, el) => {
+          if (by > most.by)
+            most = {
+              by: Math.round(by),
+              what: `${el.getAttribute('class') || el.tagName} in ${el.parentElement?.getAttribute('class')} (${getComputedStyle(el).position} ${Math.round(el.getBoundingClientRect().width)}px ${getComputedStyle(el).clipPath} ${(el.textContent ?? '').slice(0, 30)})`,
+            };
+        };
+        pass(frame.scrollWidth - frame.clientWidth, frame);
+        const drawn = [...frame.querySelectorAll('.edit-block-drawn')];
+        for (const part of drawn) {
+          pass(part.scrollWidth - part.clientWidth, part);
+          const edge = part.getBoundingClientRect();
+          for (const el of part.querySelectorAll('*')) {
+            const box = el.getBoundingClientRect();
+            if (box.width === 0 || box.height === 0) continue;
+            let up = el.parentElement;
+            while (up !== part && up !== null && !clips(up)) up = up.parentElement;
+            if (up !== part) continue;
+            pass(Math.max(box.right - edge.right, edge.left - box.left), el);
+          }
+        }
+        return { ...most, parts: drawn.length };
+      });
+      note('Phone at 1280: the mirror has blocks to measure', cut.parts >= 3, String(cut.parts));
+      note(
+        'Phone at 1280: nothing in the mirror passes its block (by more than 1px)',
+        cut.by <= 1,
+        `${cut.by}px: ${cut.what}`,
+      );
+      const hidden = await hiddenOf(page, '.edit-site-page');
+      const more = Object.keys(hidden).filter(
+        (kind) => hidden[kind] > (hiddenOnPhone[kind] ?? 0) + 20,
+      );
+      note(
+        'Phone at 1280: no part hides 20px more than on the public home at 390',
+        more.length === 0,
+        more
+          .map((kind) => `${kind}: ${hidden[kind]}px, ${hiddenOnPhone[kind] ?? 0}px at 390`)
+          .join('; '),
+      );
+      await page.screenshot({ path: picture('phone-in-wide-window'), fullPage: true });
+    } finally {
+      await context.close();
+    }
+  });
 }
 
 await browser?.close();
