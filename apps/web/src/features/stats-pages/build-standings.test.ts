@@ -642,9 +642,19 @@ describe('the columns the season chose (step 2.47; the numbers audit M7)', () =>
     expect(made.html).not.toContain('>PCT<');
   });
 
-  it('draws the starting columns for a season on the starting rules', async () => {
+  // S-384: a new season starts with S-79's standard set, which the first test's walk reads.
+  it('draws the standard set for a season on the starting rules (S-384)', async () => {
     const made = await tableAfter(['Ash', 'Birch', 'Cedar'], games);
-    expect(keys(made)).toEqual(['played', 'wins', 'losses', 'winPercentage', 'pointDifference']);
+    expect(keys(made)).toEqual([
+      'played',
+      'wins',
+      'losses',
+      'winPercentage',
+      'pointsFor',
+      'pointsAgainst',
+      'pointDifference',
+      'streak',
+    ]);
   });
 
   it('draws nothing for "last five", which nothing works out yet', async () => {

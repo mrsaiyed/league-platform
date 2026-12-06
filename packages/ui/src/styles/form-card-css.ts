@@ -259,11 +259,16 @@ export const formCardCss = `
   grid-row: 1 / span 2;
 }
 /* Two ways at the far end ("Admin" and "Leave this league", step 2.133): one above the
-   other, each on its own row, never drawn over each other. */
-:is(.ui-form-card, .ui-page-card) .ui-card-grid > li > .ui-button:nth-child(3):not(:last-child) {
+   other, each on its own row, never drawn over each other. Found by their order among the
+   buttons, not by place: the lines between them (the role, the sport and state of step
+   2.292) come and go, and counting children once put "Leave" over "Admin" (T-1049). */
+:is(.ui-form-card, .ui-page-card)
+  .ui-card-grid
+  > li
+  > .ui-button:not(:first-child):has(~ .ui-button) {
   grid-row: 1;
 }
-:is(.ui-form-card, .ui-page-card) .ui-card-grid > li > .ui-button:nth-child(4) {
+:is(.ui-form-card, .ui-page-card) .ui-card-grid > li > .ui-button:not(:first-child) ~ .ui-button {
   grid-row: 2;
 }
 `;

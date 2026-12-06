@@ -102,6 +102,7 @@ Technical choices that are not obvious are written as a page each in `docs/archi
 - **T-193:** a shared abstraction is created the third time something is needed, not the first. Two similar pieces of code are fine.
 - A short list of known shortcuts lives in `docs/` with why each was taken and what would trigger fixing it.
 - **T-194:** code that is no longer used is deleted, not left "in case". Git remembers it.
+- **T-1049 (step 2.331):** a shared style that places one of several controls in a row finds it by its kind and order among its own kind (the first button after the name, the last one), never by its place among all the row's children: a line added between them (2.292's sport and state on the account page) once drew "Leave this league" over "Admin". The first test's walk taps "Admin" at 390 wide and proves it.
 
 ## 11. Made-up leagues for testing
 
