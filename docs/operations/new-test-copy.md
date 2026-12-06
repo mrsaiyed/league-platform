@@ -2,7 +2,7 @@
 
 > **Not yet followed.** This procedure counts as written only once it has been followed in the supervised session the founder starts with the lead beside them (T8 §11, T-165; it is the audit 2.110's section 10, steps 3 to 13, as the lead corrected it). Until then it is **not verified**. When it has been followed, the lead writes "Followed on (date)" here.
 
-> **Followed on this computer on 2026-11-22 by `npm run rehearse:test-copy`** (step 2.207), with made-up data only: a throw-away PostgreSQL 16 with a certificate, the sign-in service's stand-in answering over HTTP, the website built as the image builds it and started in staging mode with exactly the Render page's settings, steps 1 to 5, 7 and 8.1 to 8.3 in order (8.1 with the first test's walk to the final table, a second browser watching signed out). `--expect-refusal=certificate` and `--expect-refusal=confirm-email` show the website refusing to start, in its own words, with the certificate setting taken out and with "Confirm email" off. It is a command the lead runs; GitHub's machines do not run it.
+> **Followed on this computer on 2026-11-22 by `npm run rehearse:test-copy`** (step 2.207), with made-up data only: a throw-away PostgreSQL 16 with a certificate, the sign-in service's stand-in answering over HTTP, the website built as the image builds it and started in staging mode with exactly the Render page's settings, steps 1 to 5, 7 and 8.1 to 8.3 in order (8.1 with the first test's walk to the final table, a second browser watching signed out). `--expect-refusal=certificate` and `--expect-refusal=confirm-email` show the website refusing to start, in its own words, with the certificate setting taken out and with "Confirm email" off. It is a command the lead runs; GitHub's machines do not run it. Since step 2.331 it goes on into section 9 in its order: it does part 9.2 (the callback address refuses an unsigned message), 9.4 (the start at step 7) and 9.8 (the two health addresses), and names 9.1, 9.3, 9.5's reset and wrong codes, 9.6 (its own rehearsal, `npm run rehearse:restore`) and 9.7 as left for the session. **On 2026-12-06 the rehearsal did not pass whole:** the walk's step 17 found the standings of the league `league:make` makes without the points-for and streak columns [the first test's page](first-test.md) expects (two of its 65 checks); with those two let through by hand, everything after it, section 9 included, passed. Until that is mended the rehearsal ends at step 8.1.
 >
 > **The league is published by its owner before the second sitting.** The league `league:make` makes is a **draft**: until it is published, a visitor who is signed out gets "not found" on every page of it. Its owner publishes it in League settings, in the Publishing part at the top, once its "Must fix before publishing" list is met (step 8.1.4 below). The rehearsal checks the "not found" once, has the owner publish after step 15 of the first test's walk, and then has the visitor, signed out, read the league home, game 1, the standings and the statistics.
 >
@@ -107,6 +107,100 @@ Then deploy the commit the release command named, and read the log together: sec
 4. **From a phone:** signing up with a real-looking address that is not made up is refused in plain words.
 5. **Two phones, two addresses.** Wrong passwords typed for an address lock that **address** for 15 minutes on every network. So, to see that one visitor's wrong guesses do not lock out everyone, phone A types wrong passwords for one made-up address, and phone B, on mobile data, signs in with a **different** made-up address. Phone B must be let in; if not, `TRUSTED_PROXY` is wrong for Render: stop.
 
+## 9. The online session, in order (step 2.331)
+
+Everything below has been built and tried only on this computer, on made-up data. Each part is **not verified** until it has been done here, on the test copy, in a session the founder started with the lead beside them. Do the parts in this order, after step 8 (the website is running and a league exists). Each says what to set, what to see, and what the rehearsal on this computer did or could not do. A part that cannot be done that day is written down as not done; the next part can still go on.
+
+### 9.1 Live updates: "Allow public access" off, then the public key (steps 2.124 and 2.116)
+
+1. In the test copy's Supabase dashboard: **Realtime**, then its **Settings**: "Allow public access" **off** (to confirm where the switch is on the day). See it off. This comes first: with it on, a browser could listen to a channel without the listening rules of migration 0069.
+2. In Render, add the setting `SUPABASE_PUBLISHABLE_KEY`: the test copy's **publishable** key (Supabase dashboard, API keys; it starts `sb_publishable_`, to confirm). It is public by design: every home, schedule and game page carries it. The website refuses a secret key put there by mistake. Save, and let Render deploy again.
+3. **The check.** On one phone, signed in as a scorekeeper, open a game and record a play. On a second screen, signed out, have the same game's page open: the play must show within **two seconds**. Do it a few times; then the same with the home page's Live marker and running score.
+4. Without the key, pages ask again every 5 seconds: it works, but plays show up to about 7 seconds late.
+
+The rehearsal does **not** do this part: there is no stand-in for Supabase's live-updates service on this computer (the browser tests use a made-up one, `live-game-service-test`).
+
+### 9.2 Email delivery callbacks: `EMAIL_CALLBACK_SECRET` and the callback address (step 2.137)
+
+The test copy sends no real email (every email is kept: [reading the test copy's codes](reading-test-copy-codes.md)), so no email service calls it back yet. What can be checked is that the callback address exists and refuses a message that is not signed.
+
+1. `EMAIL_CALLBACK_SECRET` is set at step 7 with the other settings (it is in [the Render page's](render-test-copy.md) table). For the test copy it is a made-up value you make in your password manager: `whsec_` followed by at least 24 letters and digits. When the live site has an email service, its value is the signing secret that service gives for its callback; the test copy's is never reused.
+2. The **delivery callback address** is `https://<name>.onrender.com/api/v1/email/status`. It is the address given to the email service, later, as its callback ("webhook").
+3. **The check, from the lead's terminal** (it needs no secret): `curl -s -o /dev/null -w '%{http_code}\n' -X POST https://<name>.onrender.com/api/v1/email/status` answers **401** (refused: not signed). **404** means the setting is missing.
+
+The rehearsal does this check.
+
+### 9.3 The worker: `grant sign_in_store to worker_login`, and its two sign-in settings (steps 2.91 and 2.133)
+
+**Only when the worker is added.** The first test copy runs without the worker. The worker needs Render's smallest paid instance (about $7 a month; check the price first): adding it is the founder's spending, so it waits for their word. When it is added:
+
+1. Make `worker_login` as in "Later: the worker's own login" below, **including** its step 4, `grant sign_in_store to worker_login;`: the worker's nightly tidy of the sign-in store (step 2.91) works through that role. Without it the worker logs `worker.sessions_tidy_failed` every night.
+2. On the worker's own Render service, set `SUPABASE_URL` and `SUPABASE_SECRET_KEY`, the same two values the website has (step 2.133). With them the worker removes from the sign-in service the user of an account deleted with "Delete my account". Without them it starts, logs `worker.sign_in_removals_off`, and those removals wait.
+3. **The check.** The worker's log says it started and shows neither line above, and `https://<name>.onrender.com/api/v1/health/everything` answers `"status":"ok"` within a minute of its start (part 9.8).
+
+The rehearsal does **not** do this part: it starts no worker.
+
+### 9.4 The start-up safety check's first start (step 2.238)
+
+The website refuses to start when the database's protections between leagues have been changed by hand (it reads the fence itself, not only who holds the key). It has been tried only on made-up databases. Its first real start is step 7: read that log together.
+
+- If it started, this part is done: write it down.
+- If it refuses and names a function or table of Supabase's own (not one of ours), stop: the lead reviews it, or takes the website's access to it away, before anything else.
+
+The rehearsal does this at its step 7, on a bare database made as a new Supabase project is (not Supabase's own, so its functions are not there).
+
+### 9.5 A sign-in, a reset and five wrong codes (step 2.234)
+
+The limits on wrong sign-in tries, the known-device cookie and the caps on asking for a code have been tried only on the made-up sign-in stand-in.
+
+1. `SESSION_SECRET` is set at step 7 with the other settings: a long random value of at least 32 letters and digits, made in your password manager. Without it the known-device cookie's secret is taken from `SUPABASE_SECRET_KEY`, so changing that key would make every device unknown again.
+2. **A sign-in.** On a phone, sign in as the owner with the right password: it lets you in.
+3. **A reset.** Signed out, ask for a new password for a made-up address, read the code at your terminal (`node scripts/read-kept-emails.mjs --hosted --to <the address>`), type it and choose a new password. Sign in with the new one.
+4. **Five wrong codes.** Ask for a code again and type a wrong code five times. It must stop taking codes for that address and say so in plain words (to confirm the exact words on the day).
+
+The rehearsal does the owner's sign-in (in the walk), not the reset or the wrong codes.
+
+### 9.6 The restore into a scratch project (step 2.210)
+
+Follow [restore the database](restore-the-database.md) **from the test copy into a scratch Supabase project** made for the day and deleted afterwards (a new free project; if it would cost money, it waits for the founder's word). When every step has answered as that page says, the lead writes "Followed on (date)" on it.
+
+The rehearsal for this part is its own: `npm run rehearse:restore` (that page, "The rehearsal on this computer").
+
+### 9.7 The online figures (step 2.215)
+
+**Not built yet.** When step 2.215 lands, the lead runs its measuring script against the test copy in this session: how long a tap takes to show on a second screen (within 2 seconds, 95 times in 100) and how long a public page's main content takes on a slow phone. The figures go with their date into `docs/operations/measured.md`. Until then no speed figure is promised to anyone.
+
+### 9.8 The uptime checker (step 2.209)
+
+Signing up for an outside uptime checker is the founder's (an account in their name; check the price first: [what is watched](what-is-watched.md)). It needs no setting on our side.
+
+- **With the worker running**, point it at `https://<name>.onrender.com/api/v1/health/everything`: the one check that covers the website, its database and the worker. It answers 200 with `"status":"ok"`.
+- **While the test copy runs without the worker**, that address answers **503** with `"worker":"late"`: that is expected, not a fault. Point the checker at `/api/v1/health` (the website and its database) until the worker exists.
+- **The check.** Open both addresses in a browser and see the answers above; then suspend the website once in Render, see the checker report it, and resume it.
+
+The rehearsal opens both addresses (200, and 503 with the worker "late", as there is none).
+
+## The founder's items for the test copy, and where each is here
+
+Every open item under "Needs the founder" in `docs/build/STATUS.md` that names the test copy is listed here with what it names; `tests/online-session-page.test.mjs` fails when one is missing.
+
+| The item (as `STATUS.md` names it)                                                                                                                        | Where it is done                                                                         |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| Live updates on the test copy (steps 2.124 and 2.116)                                                                                                     | 9.1                                                                                      |
+| "Delete my account" needs two settings on the worker (step 2.133, `render-test-copy.md`)                                                                  | 9.3                                                                                      |
+| The start-up safety check (step 2.238; the worker's start waited for step 2.112)                                                                          | 9.4 and 9.3                                                                              |
+| A sign-in, a reset and five wrong codes (step 2.234)                                                                                                      | 9.5                                                                                      |
+| A restore you can trust (step 2.210, `restore-the-database.md`; the uptime checker of step 2.209)                                                         | 9.6 and 9.8                                                                              |
+| Two new things: the lawyer's question 13 (`respond-to-an-incident.md`, not part of this session) and the restore (step 2.210)                             | 9.6                                                                                      |
+| What is wanted for the first online test copy (T-270; the database password of step 2.95; "Confirm email" of step 2.115)                                  | steps 2 to 5                                                                             |
+| Stage 1 checklist (T-83, T-166, T-167; leaked-password protection, T-85; continuous backup's cost, T-153; the session once steps 2.92 to 2.97 had landed) | accounts, vault and prices are the founder's, before step 1; the session is steps 1 to 9 |
+| Seeing the new product online (T-270; steps 2.93, 2.95, 2.96 and 2.97 are built; `run-it-locally.md` on this computer)                                    | the whole page                                                                           |
+| Making the first leagues on the test copy (step 2.125; removing a league, step 2.150; `make-a-league.md`)                                                 | step 8.1                                                                                 |
+| Faraj's history into a hosted database (step 2.258, `transfer-faraj-history.md`)                                                                          | a sitting of its own, after this session                                                 |
+| The association demo (step 2.271, `association-demo.md`)                                                                                                  | **never on the test copy**: only on the platform's own real project                      |
+| Leaked-password protection (T-85): off on the test copy                                                                                                   | the founder's choice; if it needs a paid plan it costs money                             |
+| Google sign-in: off on the test copy                                                                                                                      | needs a sign-in key made in the founder's Google account                                 |
+
 ## Where each password lives, and how it is changed
 
 | Login or key                                            | Where it lives                                                                                                                   | Never                                                                                                       | How it is changed                                                |
@@ -122,7 +216,7 @@ Then deploy the commit the release command named, and read the log together: sec
 The first test copy runs **without the worker**. When the worker is added, it gets a login of its own, in this order:
 
 1. Section 3 first (change 0031 must have made `queue_owner`). Run what follows as the tables' owner (`postgres`), in the dashboard's **SQL editor**: it may give `queue_owner` away because its own change made that role.
-2. Make the worker's login and give it the website's role and the queue's, with nothing else:
+2. Make the worker's login and give it the website's role and the queue's, with nothing else (step 4 adds the sign-in store):
 
    ```sql
    create role worker_login login;
@@ -130,6 +224,13 @@ The first test copy runs **without the worker**. When the worker is added, it ge
    ```
 
 3. Set its password with `\password worker_login`, as in step 4, and save it as "test copy: worker_login".
+4. Give it the sign-in store, as step 5 gave the website's login (the worker's nightly tidy of the sign-in store, step 2.91, works through it):
+
+   ```sql
+   grant sign_in_store to worker_login;
+   ```
+
+5. On the worker's own Render service, set its database address (as step 7, with `worker_login`), and `SUPABASE_URL` and `SUPABASE_SECRET_KEY` with the website's two values (step 2.133). Then part 9.3's check.
 
 Never give `queue_owner` to `app_login`, to `app_user`, or to any role `app_login` holds. The website refuses to start with a login that holds `queue_owner` (it names the statement that takes it away, `revoke queue_owner from …`), and the worker refuses to start without it (`grant it queue_owner`), so the two are never the same login. The worker's first start makes the queue's tables; it starts again after that.
 

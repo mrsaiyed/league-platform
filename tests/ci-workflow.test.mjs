@@ -43,14 +43,10 @@ const jobIds = [
   'web-shell',
   'tracker-browser',
   'web-browser',
+  'real-postgres',
   'hosted-build',
   'image',
 ];
-/**
- * Test scripts GitHub has never run: the single job did not either. test:real-postgres
- * starts a PostgreSQL from programs on the computer it runs on (step 2.202), run by hand.
- */
-const notOnGitHub = ['test:real-postgres'];
 /** Jobs the split leaves exactly as the single job's workflow had them. */
 const keptWhole = ['hosted-build', 'image'];
 /** Commands that read the web app test:web built: after it, in its job. */
@@ -276,12 +272,9 @@ function gateProblems(text, old = before) {
   const verify = scripts.verify.split('&&').map((part) => part.trim());
   if (verify.length < 7) say(`verify has only ${verify.length} parts`);
   for (const part of verify) if (!runs(part)) say(`${part} is in verify but no job runs it`);
-  const tests = Object.keys(scripts)
-    .filter((name) => name === 'test' || name.startsWith('test:'))
-    .filter((name) => !notOnGitHub.includes(name));
-  for (const name of notOnGitHub) {
-    if (old.includes(name)) say(`the single job ran ${name}, which is listed as not on GitHub`);
-  }
+  // Every test script, test:real-postgres included since step 2.335 (T-1039): none is left
+  // to be run only by hand.
+  const tests = Object.keys(scripts).filter((name) => name === 'test' || name.startsWith('test:'));
   for (const name of tests) {
     const npm = name === 'test' ? 'npm test' : `npm run ${name}`;
     if (!runs(npm)) say(`${npm} is a test script but no job runs it`);
@@ -522,6 +515,22 @@ const faults = {
     ),
     /"node scripts\/page-size-budget.mjs" reads the build after/,
   ],
+  'the real-PostgreSQL tests not run': [
+    put(real, '          npm run test:real-postgres 2>&1', '          echo 2>&1'),
+    /npm run test:real-postgres is a test script but no job runs it/,
+  ],
+  'the real-postgres job deleted': [
+    put(real, '  real-postgres:\n', '  real-postgres-gone:\n'),
+    /the job real-postgres is missing[\s\S]*a job real-postgres-gone nobody knows/,
+  ],
+  'the real-PostgreSQL tests skipped by a condition': [
+    put(
+      real,
+      '      - name: npm run test:real-postgres\n',
+      "      - name: npm run test:real-postgres\n        if: github.event_name == 'push'\n",
+    ),
+    /real-postgres: the step "npm run test:real-postgres" has a condition/,
+  ],
   'a job the gate does not know': [
     put(
       real,
@@ -691,14 +700,6 @@ test('a step counts as run only by its run: body, never by its name or a comment
     'npm run c -- --d=1/2 2>&1',
     'tee y',
   ]);
-});
-
-test('a test script listed as not on GitHub must not be one the single job ran', () => {
-  const ran = before.replace('npm run test:pages:browser', 'npm run test:real-postgres');
-  assert.match(
-    gateProblems(real, ran).join('\n'),
-    /the single job ran test:real-postgres, which is listed as not on GitHub/,
-  );
 });
 
 test('the single job kept for comparison is a whole workflow with the jobs it had', () => {

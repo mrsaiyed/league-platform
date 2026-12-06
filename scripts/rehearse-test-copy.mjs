@@ -18,7 +18,10 @@
 //   watching signed out (the league is a draft: it is told the home is not found, the
 //   owner publishes it in League settings after step 15, and it then reads steps 16 to 18);
 // - steps 8.2 and 8.3, `npm run check:test-copy` against the rehearsed site with the build's
-//   own manifest, so that the posted "be this person" line is checked too.
+//   own manifest, so that the posted "be this person" line is checked too;
+// - section 9, the online session (step 2.331), in its order: 9.2 the callback address
+//   refusing an unsigned message (EMAIL_CALLBACK_SECRET and SESSION_SECRET are set at step 7),
+//   9.8 the two health addresses; the other parts are named as left for the session.
 //
 // `--expect-refusal=certificate` (PLATFORM_DATABASE_CA taken out of the website's settings)
 // and `--expect-refusal=confirm-email` (the fake saying "Confirm email" is off) rehearse the
@@ -222,6 +225,11 @@ async function rehearse() {
   let commit = '';
   let origin = '';
   const secretKey = `made-up-supabase-secret-key-${run}`;
+  // Parts 9.2 and 9.5: set at step 7 with the other settings (the Render page's table).
+  // SUPABASE_PUBLISHABLE_KEY is not: it is added in part 9.1, which needs the real service.
+  const sessionSecret = randomBytes(24).toString('hex');
+  const callbackSecret = `whsec_${randomBytes(24).toString('base64')}`;
+  secrets.push(sessionSecret, callbackSecret);
   const shortName = `rehearsal-${run}`;
   const ownerEmail = `owner-${run}@example.test`;
   const leagueName = 'Made-up Rehearsal League';
@@ -377,6 +385,8 @@ async function rehearse() {
       PLATFORM_DATABASE_CA: caText,
       SUPABASE_URL: auth.url,
       SUPABASE_SECRET_KEY: secretKey,
+      SESSION_SECRET: sessionSecret,
+      EMAIL_CALLBACK_SECRET: callbackSecret,
       LOG_LEVEL: 'info',
     };
     if (refusal === 'certificate') delete settings.PLATFORM_DATABASE_CA;
@@ -440,6 +450,10 @@ async function rehearse() {
       '--who-plays adults',
       '--city Springfield',
       '--time-zone America/Chicago',
+      // The game rules league:make asks since step 2.245 (S-106): its own suggestions.
+      '--clock running',
+      '--mercy-lead none',
+      '--team-fouls-reset period',
       '--contact-email hello@example.test',
       `--owner-email ${ownerEmail}`,
       `--season '${seasonName}'`,
@@ -532,13 +546,13 @@ async function rehearse() {
       const stoppedAt = error?.at ?? 'starting';
       throw new StepFailed(
         words.reasons.walkStopped(stoppedAt, String(error?.message ?? error).split('\n')[0]),
-        [...failures, ...met].join('\n'),
+        [...met, ...failures].join('\n'),
       );
     }
     if (failures.length > 0)
       throw new StepFailed(
         words.reasons.walkChecks(failures.length, checks),
-        [...failures, ...met].join('\n'),
+        [...met, ...failures].join('\n'),
       );
     return words.walked(checks);
   });
@@ -554,6 +568,53 @@ async function rehearse() {
     const all = /All \d+ checks passed\./.exec(out);
     if (all === null) throw new StepFailed(words.reasons.notSeen('every line passed'), out);
     return `${all[0]} (the posted "be this person" form included, by the build's manifest)`;
+  });
+
+  // Section 9, the online session (step 2.331, T-1036): in the page's order, each part done
+  // here where this computer can, and named as left for the session where it cannot.
+  await step(
+    'liveUpdates',
+    async () => 'left for the session: no stand-in for the live-updates service here',
+  );
+  await step('emailCallback', async () => {
+    const answer = await fetch(`${origin}/api/v1/email/status`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{}',
+    });
+    await answer.text();
+    if (answer.status !== 401) throw new StepFailed(words.reasons.callback(answer.status));
+    return '401 to an unsigned message: the address exists and checks signatures';
+  });
+  await step('worker', async () => 'left for the session: the rehearsal starts no worker');
+  await step(
+    'safetyCheck',
+    async () => 'the website started at step 7 past its own fence check, on a bare database',
+  );
+  await step(
+    'signInLimits',
+    async () =>
+      'the owner signed in during the walk; the reset and the wrong codes are left for the session',
+  );
+  await step('restore', async () => 'rehearsed on its own: npm run rehearse:restore');
+  await step('figures', async () => 'left: step 2.215 is not built yet');
+  await step('uptime', async () => {
+    const health = await fetch(`${origin}/api/v1/health`);
+    const healthBody = await health.text();
+    if (health.status !== 200 || !/"status":"ok"/.test(healthBody))
+      throw new StepFailed(words.reasons.uptime('/api/v1/health', health.status, healthBody));
+    const everything = await fetch(`${origin}/api/v1/health/everything`);
+    const body = await everything.text();
+    if (
+      everything.status !== 503 ||
+      !/"website":"ok"/.test(body) ||
+      !/"database":"ok"/.test(body) ||
+      !/"worker":"late"/.test(body)
+    )
+      throw new StepFailed(
+        words.reasons.uptime('/api/v1/health/everything', everything.status, body),
+      );
+    return `/api/v1/health 200; /api/v1/health/everything 503, ${body.slice(0, 120)} (no worker)`;
   });
 }
 

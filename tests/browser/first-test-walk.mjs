@@ -73,7 +73,8 @@ export async function walkFirstTest(o) {
     const tap = async (on, locator, url) => {
       await Promise.all([on.waitForEvent('load'), locator.tap()]);
       // An answer is the server's one-time notice (step 2.155 part 6): what the page says.
-      if (!(url instanceof RegExp)) return answered(on, url.said);
+      // A tap with neither (the season's buttons below) only waits for the page.
+      if (url !== undefined && !(url instanceof RegExp)) return answered(on, url.said);
       if (url !== undefined && !url.test(on.url())) {
         throw new Error(`landed on ${on.url()}, not ${url}`);
       }

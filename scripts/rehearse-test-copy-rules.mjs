@@ -21,6 +21,33 @@ export const pageSteps = {
   signUp: { step: '8.1.2', heading: '## 8. The first checks on the copy' },
   walk: { step: '8.1.3 to 8.1.5', heading: '## 8. The first checks on the copy' },
   checkCopy: { step: '8.2 and 8.3', heading: '## 8. The first checks on the copy' },
+  // Section 9, the online session (step 2.331, T-1036), in the page's order.
+  liveUpdates: {
+    step: '9.1',
+    heading:
+      '### 9.1 Live updates: "Allow public access" off, then the public key (steps 2.124 and 2.116)',
+  },
+  emailCallback: {
+    step: '9.2',
+    heading:
+      '### 9.2 Email delivery callbacks: `EMAIL_CALLBACK_SECRET` and the callback address (step 2.137)',
+  },
+  worker: {
+    step: '9.3',
+    heading:
+      '### 9.3 The worker: `grant sign_in_store to worker_login`, and its two sign-in settings (steps 2.91 and 2.133)',
+  },
+  safetyCheck: {
+    step: '9.4',
+    heading: '### 9.4 The start-up safety check’s first start (step 2.238)',
+  },
+  signInLimits: {
+    step: '9.5',
+    heading: '### 9.5 A sign-in, a reset and five wrong codes (step 2.234)',
+  },
+  restore: { step: '9.6', heading: '### 9.6 The restore into a scratch project (step 2.210)' },
+  figures: { step: '9.7', heading: '### 9.7 The online figures (step 2.215)' },
+  uptime: { step: '9.8', heading: '### 9.8 The uptime checker (step 2.209)' },
 };
 
 /**

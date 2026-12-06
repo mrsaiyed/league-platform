@@ -140,6 +140,8 @@ A page followed as a drill on made-up data says so at its top and in a section "
 
 A procedure that can be rehearsed with made-up data is rehearsed first by a kept command, so the supervised session meets nothing new but what only the real services can show: the new test copy by `npm run rehearse:test-copy` (step 2.207, T-301), which lists at the procedure's top what it cannot show. A rehearsal does not make a procedure followed.
 
+**T-1036 to T-1038 (step 2.331):** every online half of a step and every founder line for the test copy is one ordered part of `docs/operations/new-test-copy.md`, its section 9 (live updates, email callbacks, the worker's sign-in store and keys, the start-up safety check, the sign-in limits, the restore, the figures, the uptime checker), and the rehearsal follows that order, doing each part this computer can and naming each it cannot (T-1036). A test fails when an open "Needs the founder" item that names the test copy names a step, a technical decision or an operations page the page does not (T-1037). On the test copy `SESSION_SECRET` and `EMAIL_CALLBACK_SECRET` are set with the other settings at its first start, `SUPABASE_PUBLISHABLE_KEY` only once "Allow public access" is off, and the uptime checker watches `/api/v1/health` until the worker runs, then `/api/v1/health/everything` (T-1038).
+
 ## 12. When things outside our control fail
 
 | Failure                            | Effect                                                                             | What we have done about it                                                                                                                                                                                                            |
