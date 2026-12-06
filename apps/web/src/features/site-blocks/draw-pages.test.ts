@@ -9,6 +9,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { awardWeeksShown } from '../awards-pages/index.ts';
+import type { GameView } from '../schedule-pages/index.ts';
 import { AwardsBlocks, HomeBlocks, type HomeBlockData } from './index.ts';
 
 const week = (roundNumber: number | null, typeName: string, text: string): PublicAwardWeek => ({
@@ -74,6 +75,65 @@ const at = (drawn: string, mark: string) => {
 };
 
 describe('HomeBlocks', () => {
+  it('draws the "no games" panel once, however many results blocks the page holds (S-397)', () => {
+    const drawn = home({
+      sections: [
+        { id: 'results', type: 'recent-results', options: {} },
+        { id: 'more-results', type: 'recent-results', options: { count: 3 } },
+        { id: 'standings', type: 'standings', options: {} },
+      ],
+    });
+    expect(drawn.split('No games have been scheduled for this season yet.').length - 1).toBe(1);
+  });
+
+  it('with a count, titles the upcoming block from the games it draws, not the default list (S-397)', () => {
+    const game = (id: string, status: GameView['status']): GameView => ({
+      id,
+      home: { name: `Home ${id}`, score: null, color: null },
+      away: { name: `Away ${id}`, score: null, color: null },
+      status,
+      periods: 2,
+      whenText: 'Sat',
+      detailsHref: `/harbor-city/games/${id}`,
+      teamSlugs: [],
+    });
+    // The default list says only postponed games wait; the count draws a game to start.
+    const withGames: HomeBlockData = {
+      ...data,
+      empty: false,
+      next: [game('p1', 'postponed')],
+      coming: [game('s1', 'scheduled')],
+      nextTitle: 'home.upcoming.postponed',
+    };
+    const drawUpcoming = (count?: number) =>
+      renderToStaticMarkup(
+        createElement(HomeBlocks, {
+          page: {
+            sections: [
+              {
+                id: 'upcoming',
+                type: 'upcoming',
+                options: count === undefined ? {} : { count },
+              },
+            ],
+          },
+          data: withGames,
+        }),
+      );
+    expect(drawUpcoming()).toContain('Waiting for a new date');
+    const counted = drawUpcoming(2);
+    expect(counted).toContain('The next matchups');
+    expect(counted).not.toContain('Waiting for a new date');
+    // Only postponed games drawn with a count: the title says so.
+    const onlyPostponed = renderToStaticMarkup(
+      createElement(HomeBlocks, {
+        page: { sections: [{ id: 'upcoming', type: 'upcoming', options: { count: 2 } }] },
+        data: { ...withGames, coming: [], nextTitle: 'home.upcoming' },
+      }),
+    );
+    expect(onlyPostponed).toContain('Waiting for a new date');
+  });
+
   it("draws the default document as today's home: banner, then one column in today's order", () => {
     const drawn = home(defaultPages.home);
     expect(drawn.startsWith('<main class="site-wide"><header class="ui-hero"')).toBe(true);

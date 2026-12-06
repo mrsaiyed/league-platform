@@ -227,6 +227,32 @@ describe('databaseLeagueSites', () => {
     }
   });
 
+  it('keeps the good pages when one page does not pass: the bad one falls back alone (T-1077)', async () => {
+    const league = seedLeague('maple-street');
+    const design = startingDesign('crest');
+    const good = { sections: [{ id: 'note', type: 'text', options: { body: 'Kept' } }] };
+    reports = [];
+    clock += 2 * 60 * 60 * 1000;
+    const number = await storeRelease(league, design, {
+      version: 1,
+      pages: { home: good, awards: { sections: [{ id: 'a', type: 'script', options: {} }] } },
+    });
+    const site = await siteOf(league, sites);
+    expect(site.pages).toEqual({ version: 1, pages: { home: good } });
+    expect(reports).toEqual([
+      { message: pagesNotDrawn, fields: { leagueId: league.id, release: String(number) } },
+    ]);
+    // A page name the schema does not know is dropped alone too; a sound page stays.
+    await storeRelease(league, design, { version: 1, pages: { home: good, gallery: good } });
+    expect((await siteOf(league, sites)).pages).toEqual({ version: 1, pages: { home: good } });
+    // Every page bad: all in their defaults.
+    await storeRelease(league, design, {
+      version: 1,
+      pages: { home: { sections: 'none' }, team: { sections: [{ id: 'x', type: 'awards' }] } },
+    });
+    expect((await siteOf(league, sites)).pages).toBeUndefined();
+  });
+
   it('knows no league for an id that is not one, asking no database', async () => {
     expect(await sites('lakeside')).toBeUndefined();
     expect(await sites('01900000-0000-7000-8000-00000000dead')).toBeUndefined();
