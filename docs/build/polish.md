@@ -435,3 +435,5 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 - 2.176 part 2: a future loading.tsx or Suspense around a league page could make the refusal's one reload loop; a failed account-menu read shows 'You are signed out.' to a signed-in person
 
 - 2.176: a person with no name already on a league page who follows an in-app link with scripts on, or gets a copy from a shared cache, is not sent to the name screen (the proxy is skipped); the account read after the page could cover both.
+
+- 2.329 review Low: League settings → Awards' intro still says the names are kept 'for you only' while each name is withheld from an editor without people.read.
