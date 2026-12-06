@@ -23,6 +23,7 @@ import { leaseMs } from '../scoring-session.ts';
 import { applyTrackerCommands } from './apply-tracker-commands.ts';
 import { correctTrackedBoxScore } from './correct-tracked-box-score.ts';
 import { readTrackedBoxScore } from './read-tracked-box-score.ts';
+import { readTrackerRosters } from './read-tracker-rosters.ts';
 import { reopenGame } from './reopen-game.ts';
 
 const gameId = gameUuid(1);
@@ -180,6 +181,56 @@ describe('a side kept as a team (the transfer, T-770)', () => {
     // Still no line for a stand-in, and the mark stays.
     expect(t.db.state.liveLines.every((line) => homeIds.includes(line.personId))).toBe(true);
     expect(t.db.state.states.find((s) => s.gameId === gameId)?.sideAsTeam).toBe('away');
+  });
+
+  it('reopened, the rosters read lists the stand-ins as players of their team, to be picked (S-393)', async () => {
+    const t = setUp(schedulerId);
+    t.clock.advance(100);
+    const before = await readTrackerRosters(t.as(scorekeeperId), { gameId }, t.deps);
+    expect(before.ok && before.value.players).toEqual([]);
+    await applyTrackerCommands(t.as(schedulerId), batch(played, 'away'), t.deps);
+    const version = t.db.state.games[0]?.version ?? 0;
+    await reopenGame(
+      t.as(schedulerId),
+      { gameId, version, reason: 'A made-up correction' },
+      t.deps,
+    );
+    const read = await readTrackerRosters(t.as(scorekeeperId), { gameId }, t.deps);
+    if (!read.ok) throw new Error(read.error.code);
+    // Written out by hand: each stand-in once, in the order it first played, on the away
+    // team, no name, no number, a place each; not left, not added at a table.
+    expect(read.value.players).toEqual(
+      standIns.map((personId, i) => ({
+        teamId: awayTeamId,
+        personId,
+        firstName: '',
+        lastName: '',
+        ordinal: i + 1,
+        jerseyNumber: null,
+        left: false,
+        addedAtGameId: null,
+        needsReview: false,
+      })),
+    );
+    // One picked from that list is taken from the scorer's own batch.
+    const picked = read.value.players[0]?.personId ?? '';
+    const { withoutMercyOrLastMinutes: _off, ...plain } = batch([
+      { type: 'score', side: 'away', playerId: picked, points: 2 },
+    ]);
+    t.clock.advance(100);
+    const result = await applyTrackerCommands(t.as(schedulerId), plain, t.deps);
+    expect(result.ok && result.value.results.map((r) => r.status)).toEqual(['accepted']);
+  });
+
+  it('a game with both sides people lists no one beyond its rosters', async () => {
+    const t = setUp(schedulerId);
+    t.clock.advance(100);
+    const homeOnly: Input[] = [{ type: 'lineup', side: 'home', playerIds: homeIds }];
+    const { withoutMercyOrLastMinutes: _off, ...plain } = batch(homeOnly);
+    await applyTrackerCommands(t.as(schedulerId), plain, t.deps);
+    expect(t.db.state.states.find((s) => s.gameId === gameId)).toBeDefined();
+    const read = await readTrackerRosters(t.as(scorekeeperId), { gameId }, t.deps);
+    expect(read.ok && read.value.players).toEqual([]);
   });
 
   it('the mark is set once: a batch naming the other side is refused in plain words, and nothing changes', async () => {

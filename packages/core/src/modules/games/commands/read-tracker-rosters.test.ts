@@ -10,7 +10,6 @@ import {
   game,
   gameUuid,
   homeTeamId,
-  memoryGames,
   rules,
   seasonId,
   ownerId,
@@ -18,6 +17,7 @@ import {
   scorekeeperId,
   scoringRule,
 } from '../memory-games.test-helper.ts';
+import { memoryTracker } from '../memory-tracker.test-helper.ts';
 import { readTrackerRosters } from './read-tracker-rosters.ts';
 
 const player = (teamId: string, n: number, left = false) => ({
@@ -37,7 +37,7 @@ const roster = [
 ];
 
 const setUp = (settings = {}) =>
-  memoryGames({
+  memoryTracker({
     status: 'live',
     games: [game(1, { captureMode: 'live' }), game(2, { binned: true })],
     grants: [scorekeeperGrant, editorGrant],
@@ -64,7 +64,7 @@ describe('reading the rosters for the tracker (T-115, T-258)', () => {
       player(awayTeamId, 4),
     ];
     for (const on of [false, true]) {
-      const { deps, as } = memoryGames({
+      const { deps, as } = memoryTracker({
         status: 'live',
         games: [game(1, { captureMode: 'live' })],
         grants: [scorekeeperGrant],
@@ -123,7 +123,7 @@ describe('reading the rosters for the tracker (T-115, T-258)', () => {
       ['allowed', true],
       ['notAllowed', false],
     ] as const) {
-      const { deps, as } = memoryGames({
+      const { deps, as } = memoryTracker({
         status: 'live',
         games: [game(1, { captureMode: 'live' })],
         grants: [scorekeeperGrant],
@@ -138,7 +138,7 @@ describe('reading the rosters for the tracker (T-115, T-258)', () => {
   });
 
   it('says which statistics the season keeps as it stands, so the tracker offers only those (S-93)', async () => {
-    const { deps, as } = memoryGames({
+    const { deps, as } = memoryTracker({
       status: 'live',
       seasons: [
         {
@@ -160,7 +160,7 @@ describe('reading the rosters for the tracker (T-115, T-258)', () => {
 
   it('says whether a level score may end the game, from the rules the game is played under (S-73)', async () => {
     const withTies = (own: boolean) =>
-      memoryGames({
+      memoryTracker({
         status: 'live',
         seasons: [
           {
@@ -200,7 +200,7 @@ describe('reading the rosters for the tracker (T-115, T-258)', () => {
       addedAtGameId: gameUuid(1),
       needsReview: true,
     };
-    const { deps, as } = memoryGames({
+    const { deps, as } = memoryTracker({
       status: 'live',
       seasons: [
         {
@@ -223,7 +223,7 @@ describe('reading the rosters for the tracker (T-115, T-258)', () => {
   });
 
   it('says how the game is recorded, so a game not recorded live is not scored in the tracker', async () => {
-    const { deps, as } = memoryGames({
+    const { deps, as } = memoryTracker({
       status: 'live',
       games: [game(1, { captureMode: 'box' })],
       grants: [scorekeeperGrant],
@@ -234,7 +234,7 @@ describe('reading the rosters for the tracker (T-115, T-258)', () => {
   });
 
   it('says where the game stands, so a game over is not offered for its score again', async () => {
-    const { deps, as } = memoryGames({
+    const { deps, as } = memoryTracker({
       status: 'live',
       games: [game(1, { captureMode: 'final', status: 'final' })],
       grants: [scorekeeperGrant],
