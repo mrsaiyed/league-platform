@@ -70,8 +70,11 @@ function exists(database) {
     () => true,
   );
 }
+// A queue database the list leaves out is "cannot tell" (null), never "nothing waiting": a
+// stale list must not let a game's saved page go, or a release take over, while its plays
+// wait (the review of 2.338 fix 1). Any other database left out reads as never made.
 async function readAll(database, store) {
-  if (!(await exists(database))) return [];
+  if (!(await exists(database))) return database === names.queueDatabase ? null : [];
   return new Promise((resolve) => {
     let asking;
     try {
