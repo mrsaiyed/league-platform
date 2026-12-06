@@ -68,6 +68,12 @@ export const enTrackerStates = {
     'This game cannot be scored now: it is over, cancelled or postponed.',
   'tracker.readOnly.not-allowed': 'You do not have access to score this game.',
   'tracker.readOnly.not-held': 'This device is no longer the one scoring this game.',
+  // A second tab of this browser on a game open in another (step 2.343, T-1072).
+  'tracker.readOnly.other-tab':
+    'This game is already open for scoring in another tab or window on this device. This tab records nothing. Keep scoring there, close it and this tab carries on by itself, or tap Score here instead.',
+  // The tab or window that lost the game to another's "Score here instead" (S-394).
+  'tracker.readOnly.other-tab-took':
+    'This game is now being scored in another tab or window on this device. This tab records nothing more. Plays it had waiting to send are sent from there.',
   'tracker.readOnly.released': 'This device has left the game. Open it again to keep scoring.',
   // "Update needed" (step 2.37, part 2): an installed app has no browser reload button,
   // and opening the game again would be refused again.

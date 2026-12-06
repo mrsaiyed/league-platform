@@ -559,10 +559,10 @@ export function createTrackerQueue(options: TrackerQueueOptions): TrackerQueue {
         const outcome = await send(batch);
         const ids = batch.commands.map((command) => command.commandId);
         // No answer while the device had a network: the batch may have reached the server.
-        // Any answer about the batch as a whole says it did not take it.
-        if (outcome.kind === 'unanswered') {
-          if (known) for (const id of ids) unsure.add(id);
-        } else if (outcome.kind !== 'reply') for (const id of ids) unsure.delete(id);
+        // Only an answer about each tap clears that (step 2.343): a refusal of this request
+        // as a whole (signed out, version refused) says nothing of an earlier send that
+        // was saved, so a Take back after it must not drop an End the server may hold.
+        if (outcome.kind === 'unanswered' && known) for (const id of ids) unsure.add(id);
         if (!(await apply(batch, outcome))) return;
       }
     } catch {

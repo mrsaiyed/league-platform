@@ -746,6 +746,8 @@ export const enTracker = {
   'tracker.say.untimeout': 'Timeout taken back: {team}.',
   // Which one came back: its period and the time it was taken at.
   'tracker.say.untimeoutOf': 'Timeout taken back: {team}, {period} {clock}.',
+  // A second tab or window takes the game from the one scoring it (step 2.343, S-394).
+  'tracker.scoreHereInstead': 'Score here instead',
   'tracker.seeWhoIsScoring': 'See who is scoring',
   // "Send these plays" (S-43): only by the scorekeeper's tap, and only while nothing was recorded since.
   // The device could not tell whose the commands since were (step 2.242, T-357).
