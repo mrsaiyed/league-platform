@@ -155,7 +155,13 @@ export type LeagueWorld = {
   sessionsHeard: Record<string, number>;
   /** The sessions a game was taken from, as the database keeps them (0027, T-335). */
   lostSessions: (LostScoringSession & { readonly gameId: string })[];
-  states: { readonly gameId: string; readonly seq: number; readonly state: unknown }[];
+  states: {
+    readonly gameId: string;
+    readonly seq: number;
+    readonly state: unknown;
+    /** The side kept as a team (T-770), set once. */
+    readonly sideAsTeam?: 'home' | 'away';
+  }[];
   events: NewGameEvent[];
   /** Box score lines, with the number worn: the tracker's and the grid's, one table. */
   lines: LiveGameLine[];

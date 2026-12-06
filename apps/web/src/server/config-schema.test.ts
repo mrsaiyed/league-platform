@@ -44,6 +44,7 @@ const valid: Record<ConfigName, string> = {
   LOCAL_LOCKED_LEAGUE: 'north-valley:archived',
   LOCAL_UNDATED_GAME: 'north-valley',
   LOCAL_WALK_UP: 'north-valley',
+  LOCAL_SIDE_AS_TEAM: 'north-valley',
   LOCAL_NOT_SET_UP: 'still-waters',
   LOCAL_SCORING_NAMES: 'north-valley',
   LOCAL_UNRELEASED: 'hidden',
@@ -68,7 +69,7 @@ const names = Object.keys(fields) as ConfigName[];
 /**
  * Every setting, for staging and production: LOCAL_BINNED_TEAM, LOCAL_BOT_CHECK, LOCAL_DATA,
  * LOCAL_DEMO_LEAGUE, LOCAL_DESIGN, LOCAL_NOW, LOCAL_NO_CURRENT_SEASON, LOCAL_LOCKED_LEAGUE, LOCAL_NOT_SET_UP,
- * LOCAL_SCORING_NAMES, LOCAL_UNDATED_GAME, LOCAL_WALK_UP, LOCAL_UNRELEASED and LOCAL_LIVE_SERVICE are for local
+ * LOCAL_SCORING_NAMES, LOCAL_UNDATED_GAME, LOCAL_WALK_UP, LOCAL_SIDE_AS_TEAM, LOCAL_UNRELEASED and LOCAL_LIVE_SERVICE are for local
  * work and tests only.
  */
 const hosted = {
@@ -90,6 +91,7 @@ const hosted = {
   LOCAL_SCORING_NAMES: undefined,
   LOCAL_UNDATED_GAME: undefined,
   LOCAL_WALK_UP: undefined,
+  LOCAL_SIDE_AS_TEAM: undefined,
   LOCAL_UNRELEASED: undefined,
   LOCAL_LIVE_SERVICE: undefined,
 };
