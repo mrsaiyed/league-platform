@@ -117,7 +117,9 @@ export function GivenAwardsPanel({
               ? (award.teamName ?? '')
               : award.personId !== null
                 ? (award.personName ?? t('awards.notShown'))
-                : (award.note ?? t('awards.notMatched'));
+                : award.noteWithheld === true
+                  ? t('adminSettings.awards.noteWithheld')
+                  : (award.note ?? t('awards.notMatched'));
           const where =
             award.cadence === 'season'
               ? t('awards.seasonAwards')

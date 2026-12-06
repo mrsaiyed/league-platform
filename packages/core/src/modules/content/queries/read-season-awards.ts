@@ -3,7 +3,8 @@
 // (`people.read`) see names in full, as on the people screens. Anyone else who may edit (an
 // editor) sees each winner as a visitor would, by the one name function under the league's
 // rules, and no person to choose: only teams (fix round 1). A kept note is shown here, to
-// those who may edit, only (T-921).
+// those who may edit, only (T-921), and its words to one who may also see people: an editor
+// is told a name is kept there, without it (step 2.329, S-363).
 import { z } from 'zod';
 import { hasPermission, leagueScope } from '../../access/index.ts';
 import { defineCommand, fail, ok, type Result } from '../../../command/index.ts';
@@ -12,8 +13,11 @@ import { mayEditContent } from '../policy.ts';
 import type { AwardChoices, ContentTx, GivenAwardRecord } from '../ports.ts';
 import { winnerOf } from '../public-awards.ts';
 
+/** An award as this reader is given it: a kept note's words withheld from an editor (S-363). */
+export type ShownGivenAward = GivenAwardRecord & { readonly noteWithheld?: true };
+
 export type SeasonAwardsView = {
-  readonly awards: readonly GivenAwardRecord[];
+  readonly awards: readonly ShownGivenAward[];
   readonly choices: AwardChoices;
   /** Whether the reader may give, change and remove now (the league not read-only). */
   readonly mayEdit: boolean;
@@ -60,9 +64,11 @@ export const readSeasonAwards = defineCommand({
     }
     const names = await publicNamesOf(context.leagueId, tx, input.seasonId);
     return ok({
-      awards: awards.map((award) =>
-        award.personId === null ? award : { ...award, personName: names.get(award.id) ?? null },
-      ),
+      awards: awards.map((award): ShownGivenAward => {
+        const named =
+          award.personId === null ? award : { ...award, personName: names.get(award.id) ?? null };
+        return named.note === null ? named : { ...named, note: null, noteWithheld: true };
+      }),
       choices: { ...choices, people: [] },
       mayEdit,
       seesPeople: false,

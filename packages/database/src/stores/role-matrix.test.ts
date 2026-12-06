@@ -1720,6 +1720,12 @@ const gameCommandRows: readonly Row[] = [
          values ($1, $2, $3, $4)`,
         [league.leagueId, award.seasonId, award.typeId, person.id],
       );
+      // A kept note too (step 2.329, S-363): its words to who may see people, never to an editor.
+      await pglite.query(
+        `insert into awards (league_id, season_id, award_type_id, note)
+         values ($1, $2, $3, 'Made-up kept name')`,
+        [league.leagueId, award.seasonId, award.typeId],
+      );
       return { input: { seasonId: award.seasonId } };
     },
     run: (c, i) => readSeasonAwards(c, i, contentDeps),

@@ -108,7 +108,7 @@ export function AwardsPanel({
                       ? t('awards.season')
                       : t('awards.round', { number: String(note.roundNumber) }),
                   award: note.typeName,
-                  note: note.note,
+                  note: 'note' in note ? note.note : t('adminSettings.awards.noteWithheld'),
                 })}
                 {note.seasonInBin ? ` ${t('adminSettings.awards.noteInBin')}` : null}
                 {/* Cleared whatever the league's or season's state (T-921, 2.299): a name

@@ -10,7 +10,7 @@ import type {
   PlayerTeamLink,
   SeasonTeamRow,
 } from '../read-ports.ts';
-import type { StatisticsViewing } from '../statistics-source.ts';
+import { playerNameOf, teamSetting, type StatisticsViewing } from '../statistics-source.ts';
 import type { PlayerPagesState } from '../../leagues/index.ts';
 import { playerPageShown, readPlayerPage } from './read-player-page.ts';
 
@@ -50,6 +50,13 @@ const linksOf: Record<string, PlayerTeamLink[]> = {
     { personId: 'p-mixed', teamId: 'staffonly', jerseyNumber: '23' },
     { personId: 'p-off', teamId: 'open', jerseyNumber: '3' },
     { personId: 'p-walk', teamId: 'open', jerseyNumber: '8' },
+    // Step 2.329: one player on two teams of a season whose settings differ (2.131's
+    // distrusted case): a public team and a staff-only one, and a team in the bin and a
+    // public one.
+    { personId: 'p-two', teamId: 'open', jerseyNumber: '5' },
+    { personId: 'p-two', teamId: 'staffonly', jerseyNumber: '55' },
+    { personId: 'p-binned', teamId: 'gone', jerseyNumber: '6' },
+    { personId: 'p-binned', teamId: 'open', jerseyNumber: '16' },
   ],
 };
 const person = (id: string, first: string, visibility = 'none', isMinor = false) =>
@@ -67,6 +74,8 @@ const people = [
   person('p-off', 'Otto', 'removed'),
   // A walk-up of unknown age (S-136): shown as a child until an admin marks them.
   { ...person('p-walk', 'Wally'), isMinor: null, walkUp: true as const },
+  person('p-two', 'Tove'),
+  person('p-binned', 'Bea'),
 ];
 let gameNo = 0;
 const line = (
@@ -113,6 +122,10 @@ const lines = [
   line(newSeason, 'p-mixed', 'staffonly', 'open', { points: 30 }),
   line(newSeason, 'p-off', 'open', 'staffonly', { points: 2 }),
   line(newSeason, 'p-walk', 'open', 'staffonly', { points: 5 }),
+  line(newSeason, 'p-two', 'open', 'gone', { points: 11 }),
+  line(newSeason, 'p-two', 'staffonly', 'open', { points: 44 }),
+  line(newSeason, 'p-binned', 'gone', 'open', { points: 13 }),
+  line(newSeason, 'p-binned', 'open', 'staffonly', { points: 3 }),
 ];
 
 const store: PlayerPageStore = {
@@ -380,5 +393,66 @@ describe('readPlayerPage by stage (step 2.303, S-298)', () => {
     expect(regular.career.stats['points']!.total + playoff.career.stats['points']!.total).toBe(
       all.career.stats['points']!.total,
     );
+  });
+});
+
+// Step 2.329 part 3 (from 2.131): a player on two teams whose settings differ. A table row
+// names a player by one of their teams (statistics-source.ts, `nameTeamId`) and links by
+// playerPageShown; the page names them by a team this viewer is shown. Whatever team a row
+// names them by, a row that would link always reaches a page that is there, under the same
+// name: no page links to a player page its reader would be refused.
+describe('a player on two teams with different settings (step 2.329)', () => {
+  const viewers: [string, Viewer][] = [
+    ['visitor', publicViewer(league)],
+    ['coach of the staff-only team', coach('staffonly')],
+    ['coach of the public team', coach('open')],
+    ['admin', { leagueId: league, leagueAdmin: true, staffOfTeamIds: [] }],
+  ];
+
+  it('links a row only to a page its reader is given, by whichever team the row names them', async () => {
+    let linked = 0;
+    for (const personId of ['p-two', 'p-binned', 'p-mixed']) {
+      const found = people.find((p) => p.id === personId);
+      for (const [who, viewer] of viewers) {
+        const v = viewing(viewer);
+        const page = await read(personId, v);
+        for (const season of [oldSeason, newSeason]) {
+          for (const link of linksOf[season] ?? []) {
+            if (link.personId !== personId) continue;
+            const row = (teamsOf[season] ?? []).find((t) => t.id === link.teamId);
+            const name = playerNameOf(
+              found,
+              row === undefined ? undefined : teamSetting(league, row),
+              v,
+              link.jerseyNumber ?? undefined,
+            );
+            if (!playerPageShown('onByChoice', name)) continue;
+            linked += 1;
+            const at = `${personId} by ${link.teamId}, ${who}`;
+            expect(page.ok, at).toBe(true);
+            if (page.ok) expect(page.value.name.text, at).toBe(name.text);
+          }
+        }
+      }
+    }
+    // The case is there: rows do link (not a test that passes on no link at all).
+    expect(linked).toBeGreaterThan(6);
+  });
+
+  it("shows a visitor only the public team's lines, never the staff-only team's or the bin's", async () => {
+    const two = await read('p-two');
+    if (!two.ok) throw new Error('not found');
+    expect(two.value.seasons.map((s) => s.teams.map((t) => t.teamId))).toEqual([['open']]);
+    expect(JSON.stringify(two.value)).not.toMatch(/staffonly|"55"|44/);
+    const binned = await read('p-binned');
+    if (!binned.ok) throw new Error('not found');
+    expect(binned.value.seasons[0]?.teams.map((t) => t.teamId)).toEqual(['open']);
+    expect(binned.value.seasons[0]?.totals.stats['points']?.total).toBe(3);
+    // The staff-only team's coach is given both of that player's teams.
+    const coached = await read('p-two', viewing(coach('staffonly')));
+    expect(coached.ok && coached.value.seasons[0]?.teams.map((t) => t.teamId)).toEqual([
+      'open',
+      'staffonly',
+    ]);
   });
 });
