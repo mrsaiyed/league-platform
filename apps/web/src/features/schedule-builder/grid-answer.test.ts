@@ -4,6 +4,7 @@
 import type { ScheduleDraftView } from '@srleagues/core';
 import { describe, expect, it } from 'vitest';
 import {
+  answerParams,
   answerSaid,
   answerShown,
   gridAnswerHolds,
@@ -192,5 +193,21 @@ describe('refusedRoundGone', () => {
     expect(refusedRoundGone(at, [{ id: round }], [])).toBeUndefined();
     expect(refusedRoundGone({ form: 'add-round', label: '', date: '' }, [], [])).toBeUndefined();
     expect(refusedRoundGone(undefined, [], [])).toBeUndefined();
+  });
+});
+
+// Step 2.346: why the imports' scores were left travels with "published", as fixed words.
+describe("the imports' scores beside a publish", () => {
+  it('carries counts, a failure, a refusal, and counts with why some were left', () => {
+    const counts = { recorded: 1, waiting: 0, refused: 0, leftAlone: 0, postponed: 0 };
+    const scoresOf = (scores: Parameters<typeof answerParams>[0]) =>
+      answerParams(scores).query['scores'];
+    expect(scoresOf({ kind: 'published', scores: counts })).toBe('1-0-0-0-0');
+    expect(scoresOf({ kind: 'published', scores: 'failed' })).toBe('failed');
+    expect(scoresOf({ kind: 'published', scores: 'not-allowed' })).toBe('not-allowed');
+    expect(scoresOf({ kind: 'published', scores: { ...counts, left: 'not-allowed' } })).toBe(
+      '1-0-0-0-0-not-allowed',
+    );
+    expect(scoresOf({ kind: 'published' })).toBeUndefined();
   });
 });

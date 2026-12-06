@@ -34,7 +34,9 @@ export const enAdminSettings = {
     'a name from the old site (only those who may see people can read it)',
   'adminSettings.awards.notes': 'Names not matched',
   'adminSettings.awards.notesIntro':
-    'These names from the old site matched nobody in the season. They are kept here, for you only: the awards page says “Name not matched”, and shows the name itself only in an adults’ league that shows full names. Remove a name you do not want kept.',
+    'These names from the old site matched nobody in the season. They are kept here, where only those who may see the league’s people can read them: the awards page says “Name not matched”, and shows the name itself only in an adults’ league that shows full names. Remove a name you do not want kept.',
+  'adminSettings.awards.notesIntroWithheld':
+    'Names from the old site matched nobody in these places. Only those who may see the league’s people can read them, so each is shown here by where it is kept: the awards page says “Name not matched”, and shows the name itself only in an adults’ league that shows full names. You may still remove one.',
   'adminSettings.awards.pickWinner': 'Choose a team or a player',
   'adminSettings.awards.remove': 'Remove',
   'adminSettings.awards.removeType': 'Remove this award',

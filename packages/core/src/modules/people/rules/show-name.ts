@@ -73,7 +73,7 @@ export function showName(person: PersonForDisplay, where: WhereShown): ShownName
     return { shown: false, why: 'restricted' };
   }
   // Anything but a known request counts as a request to be taken off (R-17).
-  if (person.nameRequest !== 'none' && person.nameRequest !== 'initials') {
+  if (takenOff(person.nameRequest)) {
     return { shown: false, why: 'removed' };
   }
 
@@ -137,4 +137,14 @@ export function numberInPlace(
   if (shown.shown || (shown.why !== 'hidden' && shown.why !== 'no_name')) return null;
   const number = (jerseyNumber ?? '').trim();
   return number === '' ? null : number;
+}
+
+/**
+ * Whether a person's recorded request takes them off public pages (R-17): anything but a
+ * known request counts as one. Such a person is a nameless line with no jersey number on
+ * every public surface, whoever views it (S-398, step 2.346), so a number cannot point to
+ * them where the name was taken away.
+ */
+export function takenOff(nameRequest: string): boolean {
+  return nameRequest !== 'none' && nameRequest !== 'initials';
 }

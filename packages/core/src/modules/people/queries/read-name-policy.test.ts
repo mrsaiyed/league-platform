@@ -176,8 +176,9 @@ describe('a youth roster under each name setting (T-81)', () => {
     const display = { viewer: publicViewer('L1'), policy };
     const lines = people.map((p) => publicRosterLine(p, 'youth', display));
     expect(lines.map((l) => (l.name.shown ? l.name.text : null))).toEqual(c.shown);
-    // The person removed still has a line, with their number (R-17).
-    expect(lines[3]).toMatchObject({ jerseyNumber: '7', name: { shown: false, why: 'removed' } });
+    // The person removed still has a line (R-17), with no jersey number either (S-398, step
+    // 2.346): the roster's number column cannot point to a child a guardian had taken off.
+    expect(lines[3]).toMatchObject({ jerseyNumber: null, name: { shown: false, why: 'removed' } });
     const privateValues = people.flatMap((p, i) => [
       ...privateValuesOf(p, lines[i]?.name ?? { shown: false, why: 'no_name' }),
       p.birthDate,

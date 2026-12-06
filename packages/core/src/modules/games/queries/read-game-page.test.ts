@@ -404,7 +404,11 @@ describe('readGamePage', () => {
         })),
     });
     const r = await readGamePage(removed, { gameId }, viewing(publicViewer(leagueId)));
-    expect(r.ok && r.value.boxScores[0].players[0]).toMatchObject({ name: null, jersey: '4' });
+    // S-398 (step 2.346): nameless, and no number either, anywhere in the page's JSON.
+    expect(r.ok && r.value.boxScores[0].players[0]).toMatchObject({ name: null, jersey: null });
+    if (JSON.stringify(r).includes('"jersey":"4"')) {
+      throw new Error("a removed person's number is in the game page's JSON");
+    }
     expect(await readGamePage(store(), { gameId: 'x' }, viewing(publicViewer(leagueId)))).toEqual({
       ok: false,
       error: { code: 'game-not-found' },

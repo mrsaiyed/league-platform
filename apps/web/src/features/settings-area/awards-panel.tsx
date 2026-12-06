@@ -97,7 +97,15 @@ export function AwardsPanel({
       {shown.notes.length === 0 ? null : (
         <>
           <h3>{t('adminSettings.awards.notes')}</h3>
-          <p>{t('adminSettings.awards.notesIntro')}</p>
+          {/* Each name's words reach only a reader who may read people (S-363): the intro
+              says so to both, true for the one who reads them and the one who does not. */}
+          <p>
+            {t(
+              shown.seesPeople
+                ? 'adminSettings.awards.notesIntro'
+                : 'adminSettings.awards.notesIntroWithheld',
+            )}
+          </p>
           <ul data-awards="kept-notes">
             {shown.notes.map((note) => (
               <li key={note.awardId} dir="auto">

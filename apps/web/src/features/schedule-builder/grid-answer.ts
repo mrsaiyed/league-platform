@@ -254,9 +254,13 @@ export function answerParams(outcome: ScheduleActionOutcome): {
   const query: Record<string, string> = {
     done: outcome.kind,
     ...(outcome.kind === 'published' && outcome.already === true ? { already: '1' } : {}),
-    // The imports' final scores recorded with it (step 2.336): fixed words, counts or failed.
+    // The imports' final scores recorded with it (step 2.336): fixed words, counts or why
+    // none was (`failed`, `not-allowed`, step 2.346).
     ...(outcome.kind === 'published' && outcome.scores !== undefined
-      ? { scores: outcome.scores === 'failed' ? 'failed' : scoreCountsText(outcome.scores) }
+      ? {
+          scores:
+            typeof outcome.scores === 'string' ? outcome.scores : scoreCountsText(outcome.scores),
+        }
       : {}),
   };
   // How many games the publish moved to the bin, for "Moved to the bin" with the way back.

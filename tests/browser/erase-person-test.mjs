@@ -12,8 +12,8 @@
 // chooses why, ticks that it cannot be undone and erases. The record turns into "Erased
 // person" without the page being loaded again. A visitor then finds no "Morgan Example" on the
 // team's page, the box score or the statistics, and every number on those pages is the
-// one it was before: the line stays, nameless, so the roster, the box score and the
-// totals still add up. In the draft league a registrar opens a person's record and finds
+// one it was before but their own jersey number, which goes with the name (S-398, step
+// 2.346): the line stays, nameless, so the roster, the box score and the totals still add up. In the draft league a registrar opens a person's record and finds
 // no erase button, where an admin of that league does.
 import {
   accessibilityProblems,
@@ -55,6 +55,19 @@ const standIn = `http://localhost:${await freePort()}`;
 const who = 'Morgan Example';
 /** Every number a page's main part shows, sorted. */
 const numbersOf = (text) => [...(text.match(/\d+/g) ?? [])].sort();
+/**
+ * The numbers a page should show once `name` is erased (S-398): every number it showed
+ * before, but `jersey` taken once out of each line that named them, where it stood.
+ */
+const numbersWithout = (text, name, jersey) =>
+  numbersOf(
+    text
+      .split('\n')
+      .map((line) =>
+        line.includes(name) ? line.replace(new RegExp(`(^|\\D)${jersey}(?!\\d)`), '$1') : line,
+      )
+      .join('\n'),
+  );
 
 if (built) {
   servers.push(
@@ -113,6 +126,9 @@ if (browser) {
   };
   const pages = [];
   const before = new Map();
+  // Their jersey number, read from their own roster line on the team's page (the seed's
+  // made-up roster), not from a place in a list.
+  let jersey = '';
 
   await step('the owner erases them from their record', async () => {
     const owner = await signedInOnTheDatabase('owner@lakeside.example.test');
@@ -130,6 +146,9 @@ if (browser) {
     ).pathname;
     pages.push(team, '/lakeside/stats');
     await visitor.goto(`${database}${team}`);
+    const ownRow = visitor.locator('main tr').filter({ hasText: who });
+    jersey = ((await ownRow.first().locator('td').first().innerText()) ?? '').trim();
+    note('before: their roster line has a jersey number', /^\d{1,3}$/.test(jersey), jersey);
     const games = await visitor
       .locator('main a[href*="/lakeside/games/"]')
       .evaluateAll((links) => links.map((a) => new URL(a.href).pathname));
@@ -209,13 +228,26 @@ if (browser) {
     for (const address of pages) {
       const text = await seen(address);
       note(`after: ${address} holds no "Morgan"`, !text.includes('Morgan'));
-      const was = numbersOf(before.get(address) ?? '');
+      const kept = before.get(address) ?? '';
+      const was = numbersWithout(kept, who, jersey);
       const now = numbersOf(text);
       note(
-        `after: ${address} shows every number it did, their line kept nameless`,
+        `after: ${address} shows every number it did but their jersey, their line kept nameless`,
         was.length > 0 && JSON.stringify(now) === JSON.stringify(was),
-        `before ${was.join(',')} after ${now.join(',')}`,
+        `before ${numbersOf(kept).join(',')} expected ${was.join(',')} after ${now.join(',')}`,
       );
+      // Their own number is gone from each line that named them with it (S-398): a box
+      // score row, a play; the count of that number falls by exactly as many.
+      const token = new RegExp(`(^|\\D)${jersey}(?!\\d)`);
+      const stood = kept.split('\n').filter((line) => line.includes(who) && token.test(line));
+      if (stood.length > 0) {
+        const times = (words) => numbersOf(words).filter((n) => n === jersey).length;
+        note(
+          `after: ${address} shows their jersey ${jersey} ${stood.length} time(s) fewer`,
+          times(text) === times(kept) - stood.length,
+          `before ${times(kept)} after ${times(text)}`,
+        );
+      }
     }
   });
 

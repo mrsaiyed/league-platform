@@ -6,5 +6,6 @@ export {
   scoreCountsOf,
   scoreCountsText,
   scoreLines,
+  scoresLeftLine,
   type SeasonScoresOutcome,
 } from './imported-scores.ts';

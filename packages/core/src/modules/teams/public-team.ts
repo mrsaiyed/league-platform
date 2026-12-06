@@ -48,6 +48,7 @@ export type PublicTeam = {
 export type PublicRosterLine = {
   /** The roster entry's id, for a list key; not the person's. */
   readonly entryId: string;
+  /** Null for no number, and for someone taken off public pages or in the bin (S-398). */
   readonly jerseyNumber: string | null;
   /** 'player', 'captain' or 'coach'. */
   readonly role: string;
@@ -174,7 +175,11 @@ export function publicRosterLine(
       );
   return {
     entryId: source.entryId,
-    jerseyNumber: source.jerseyNumber,
+    // S-134: a name the league hides ("Hidden", R-24) or never recorded keeps its number in
+    // the roster's number column. S-398: someone taken off public pages (R-17, R-23, R-25: a
+    // guardian's request for a child among them) or in the bin is a nameless line with no
+    // number, as on the statistics (numberInPlace), so the roster cannot point to them.
+    jerseyNumber: !name.shown && name.why === 'removed' ? null : source.jerseyNumber,
     role: source.role,
     name,
     former: source.leftOn !== null,
