@@ -4,6 +4,8 @@ Moved out of `STATUS.md` on 2026-11-22 so that the status stays short (USAGE.md,
 
 ## Entries
 
+- 2026-12-06 06:19 UTC — Step 2.344 landed (lane/2.344-second-keeper, 5208023): the game-night test hands the game to a second made-up account that holds only the scorekeeper role; the scoring screen's 5-second Reopen retry runs on the controller's clock with a test of its own (T-1075, T-1076). Not tested: the use-end-game hook rendered; the database seed has no second scorekeeper.
+
 - 2026-12-06 06:10 UTC — Step 2.341 part 1 landed (lane/2.341-play-period, 4e45f3c): a corrected play keeps its own period; the admin may choose the period of a save's new plays (each play's own by default); the game page orders plays by period then running time; period names Q1, Half 2, OT1. Reviewed, the Medium mended. Left: a browser step showing an earlier period.
 
 - 2026-12-06 05:27 UTC — Step 2.342 landed (the scorer's rosters read lists a transferred game's stand-ins as Player n tiles; the made-up world keeps the side-as-team mark; reviewed: nothing High or Medium; S-393, T-1069).
