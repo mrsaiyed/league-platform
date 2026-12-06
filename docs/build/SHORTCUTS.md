@@ -124,7 +124,6 @@ with a note.
 
 | Shortcut                                                                                                                                                             | Where                 | Ends it     |
 | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- | ----------- |
-| GitHub does not run `npm run test:real-postgres`; a broken restore rehearsal went unseen once (2.257 added a plain test for new schemas only).                       | CI                    | No step yet |
 | Browser tests that use the real clock and a game dated from now were not run between 00:00 and 03:00 league time; one uses yesterday in UTC (2.249).                 | `tests/browser`       | No step yet |
 | The game-night test's "Final, 10 to 7" only checks that both numbers appear, and the takeover is by the owner, not a second scorekeeper (2.62).                      | `game-night-test.mjs` | No step yet |
 | No test runs the transfer command as a child process and searches its whole output for planted secrets; its stop on a closed window is built and not tested (2.206). | transfer script       | No step yet |
