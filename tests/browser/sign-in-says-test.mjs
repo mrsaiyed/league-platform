@@ -43,6 +43,7 @@ import {
   freePort,
   launch,
   openStaffMenu,
+  phoneOptions,
   startNext,
   waitFor,
   whatWentWrong,
@@ -108,13 +109,15 @@ if (browser === null) {
 
 /** A phone: 390 wide, its clock in Chicago, scripts on or off. */
 async function phone({ scripts = true } = {}) {
-  const context = await browser.newContext({
-    viewport: { width: 390, height: 844 },
-    hasTouch: true,
-    isMobile: true,
-    timezoneId: 'America/Chicago',
-    javaScriptEnabled: scripts,
-  });
+  const context = await browser.newContext(
+    phoneOptions({
+      viewport: { width: 390, height: 844 },
+      hasTouch: true,
+      isMobile: true,
+      timezoneId: 'America/Chicago',
+      javaScriptEnabled: scripts,
+    }),
+  );
   const page = await context.newPage();
   page.setDefaultTimeout(60_000);
   page.on('framenavigated', (frame) => {

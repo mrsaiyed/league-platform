@@ -7,14 +7,13 @@
 // by keyboard; every field has a name. `--dev` runs `next dev`
 // instead of building. `--now=2026-11-15T20:01:00Z` starts the made-up world's clock at
 // that moment (LOCAL_NOW, step 2.179), to run the test as if at any hour.
-import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { withLoopback } from '../../scripts/web-listen.mjs';
-import { answered, sayOnFailure, whatWentWrong } from './web-browser-kit.mjs';
+import { answered, launch, sayOnFailure, whatWentWrong } from './web-browser-kit.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const app = path.join(root, 'apps/web');
@@ -25,9 +24,6 @@ const madeUp = {
 };
 const member = { email: 'member@example.test', password: 'made-up member password' };
 const noAccess = /you do not have access/i;
-
-/** On GitHub the Chromium ci.yml installs; here the Edge Windows already has. */
-const launch = () => (process.env.CI ? chromium.launch() : chromium.launch({ channel: 'msedge' }));
 
 function start(args, env) {
   let output = '';

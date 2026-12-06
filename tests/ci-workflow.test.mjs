@@ -43,6 +43,7 @@ const jobIds = [
   'web-shell',
   'tracker-browser',
   'web-browser',
+  'web-browser-engines',
   'real-postgres',
   'hosted-build',
   'image',
@@ -71,6 +72,17 @@ const parts = {
     arg: '--group=${{ matrix.group }}/${{ strategy.job-total }}',
   },
 };
+/**
+ * The job of the other engines (step 2.338, T-1057): its one dimension is the engine, WebKit
+ * and Firefox exactly; it installs that engine before it runs the browser tests' runner,
+ * with BROWSER_ENGINE set to it and at least six names, each a browser test.
+ */
+const enginesJob = 'web-browser-engines';
+const engines = ['webkit', 'firefox'];
+const engineInstall = 'npx playwright install --with-deps ${{ matrix.engine }}';
+const engineRun =
+  /^BROWSER_ENGINE=\$\{\{ matrix\.engine \}\} node scripts\/run-web-browser-tests\.mjs((?: [\w-]+)+) 2>&1$/;
+const browserTests = new Set(fs.readdirSync(path.join(root, 'tests/browser')));
 /** A "say what failed" step: it only reads a run's kept output. */
 const notesStep =
   /^node scripts\/(?:verify|browser)-failure-notes\.mjs "\$RUNNER_TEMP\/[\w-]+\.txt"$/;
@@ -200,10 +212,13 @@ function gateProblems(text, old = before) {
       if (/(?<!\|)\|(?!\|)/.test(body) && lines[0] !== 'set -o pipefail') {
         say(`${label} pipes without set -o pipefail first, so the pipe hides a failure`);
       }
-      if (commands.includes('npx playwright install --with-deps chromium') && install < 0) {
+      const installs = ['npx playwright install --with-deps chromium'];
+      if (id === enginesJob) installs.splice(0, 1, engineInstall);
+      if (commands.some((command) => installs.includes(command)) && install < 0) {
         install = place;
       }
-      if (commands.some((command) => /^npm run test:[\w:]*browser\b/.test(command))) {
+      const opens = /^npm run test:[\w:]*browser\b|\bnode scripts\/run-web-browser-tests\.mjs\b/;
+      if (commands.some((command) => opens.test(command))) {
         if (browser < 0) browser = place;
       }
       if (!('working-directory' in step)) {
@@ -220,6 +235,28 @@ function gateProblems(text, old = before) {
     // A matrix: one dimension, 1 to n, so GitHub's strategy.job-total is n. A second
     // dimension, an include or an exclude would make job-total differ from the number of
     // groups, and the runner, given that number, would leave some groups unrun.
+    if (id === enginesJob) {
+      const strategy = job.strategy ?? {};
+      if (!isDeepStrictEqual(strategy, { 'fail-fast': false, matrix: { engine: engines } })) {
+        say(`${id}'s strategy is not fail-fast: false and the engines ${engines.join(', ')}`);
+      }
+      const runs = steps
+        .filter((s) => typeof s?.run === 'string' && /run-web-browser-tests/.test(s.run))
+        .flatMap((s) => s.run.split('\n').filter((line) => /run-web-browser-tests/.test(line)));
+      const names = runs.flatMap((line) => {
+        const found = engineRun.exec(line.split(' | tee ')[0].trim());
+        if (!found) say(`${id} runs the browser tests without BROWSER_ENGINE set to its engine`);
+        return found ? found[1].trim().split(' ') : [];
+      });
+      if (runs.length !== 1) say(`${id} runs the browser tests' runner ${runs.length} times`);
+      if (names.length < 6) say(`${id} names ${names.length} browser tests, fewer than six`);
+      for (const name of names) {
+        if (!name.endsWith('-test') || !browserTests.has(`${name}.mjs`)) {
+          say(`${id} names ${name}, which is not a browser test`);
+        }
+      }
+      continue;
+    }
     const split = Object.values(parts).find((part) => part.job === id);
     if (!split) {
       if ('strategy' in job) say(`${id} has a matrix`);
@@ -610,6 +647,34 @@ const faults = {
       '      - run: npm run test:browser\n      - run: npx playwright install --with-deps chromium\n',
     ),
     /tracker-browser opens a browser before it installs one/,
+  ],
+  'the other engines without Firefox': [
+    put(real, 'engine: [webkit, firefox]', 'engine: [webkit]'),
+    /web-browser-engines's strategy is not fail-fast: false and the engines webkit, firefox/,
+  ],
+  'the other engines with fail-fast': [
+    put(
+      real,
+      '      fail-fast: false\n      matrix:\n        engine:',
+      '      fail-fast: true\n      matrix:\n        engine:',
+    ),
+    /web-browser-engines's strategy is not/,
+  ],
+  'the other engines given Chromium to install': [
+    put(real, engineInstall, 'npx playwright install --with-deps chromium'),
+    /web-browser-engines opens a browser before it installs one/,
+  ],
+  'the other engines run on Chromium, BROWSER_ENGINE left out': [
+    put(real, 'BROWSER_ENGINE=${{ matrix.engine }} node', 'node'),
+    /web-browser-engines runs the browser tests without BROWSER_ENGINE set to its engine/,
+  ],
+  'the other engines name a test that is not there': [
+    put(real, ' edit-site-test 2>&1', ' edit-site-test no-such-test 2>&1'),
+    /web-browser-engines names no-such-test, which is not a browser test/,
+  ],
+  'the other engines name five tests only': [
+    put(real, ' scoring-screen-test edit-site-test 2>&1', ' 2>&1'),
+    /web-browser-engines names 5 browser tests, fewer than six/,
   ],
   'a new action': [
     put(
