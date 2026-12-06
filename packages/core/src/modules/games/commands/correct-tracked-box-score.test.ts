@@ -1,6 +1,7 @@
 import { correctionPlaySource, playSourceKey } from '@srleagues/contracts';
 import { basketball } from '@srleagues/sports';
 import { describe, expect, it } from 'vitest';
+import { playTimeKey } from '../corrected-play-times.ts';
 import { linesOf, readState, rosterOf } from '../live-game.ts';
 import { awayTeamId, homeTeamId, ownerId, scorekeeperId } from '../memory-games.test-helper.ts';
 import {
@@ -118,7 +119,17 @@ describe('games.correct_tracked_box_score (step 2.65, T-122)', () => {
     const mark = { [playSourceKey]: correctionPlaySource };
     expect(added.map((e) => [e.type, e.payload, e.accountId])).toEqual([
       ['unfoul', { side: 'home', playerId: h0, ...mark }, ownerId],
-      ['foul', { side: 'home', playerId: h1, ...mark }, ownerId],
+      // The moved foul's event keeps the time of the foul it corrects (T-1066).
+      [
+        'foul',
+        {
+          side: 'home',
+          playerId: h1,
+          ...mark,
+          [playTimeKey]: { period: 1, clockMs: expect.any(Number), elapsedMs: expect.any(Number) },
+        },
+        ownerId,
+      ],
     ]);
     const replayed = replayedLines(t);
     expect([foulsOf(replayed, h0), foulsOf(replayed, h1)]).toEqual([0, 1]);

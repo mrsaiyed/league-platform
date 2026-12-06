@@ -84,9 +84,15 @@ export async function runTrackedGridAction(
     const teams = { homeTeamId: game.homeTeamId, awayTeamId: game.awayTeamId };
     return { ok: false, code: 'winner-changes', change: { ...change, ...teams } };
   }
+  // The period the new plays land in (T-1066): empty is each play's own.
+  const periodText = (fields['period'] ?? '').trim();
+  const period = /^\d{1,2}$/.test(periodText) ? Number(periodText) : undefined;
+  if (periodText !== '' && (period === undefined || period < 1)) {
+    return { ok: false, code: 'period-not-played' };
+  }
   const saved = await correctTrackedBoxScore(
     context,
-    { gameId, sequence, lines: typed.lines },
+    { gameId, sequence, lines: typed.lines, ...(period === undefined ? {} : { period }) },
     deps,
   );
   if (saved.ok) return { ok: true, plays: saved.value.written };
@@ -94,6 +100,7 @@ export async function runTrackedGridAction(
   if (
     error.code === 'changed-since-read' ||
     error.code === 'too-many-plays' ||
+    error.code === 'period-not-played' ||
     error.code === 'side-kept-as-team'
   ) {
     return { ok: false, code: error.code };

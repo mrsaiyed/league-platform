@@ -25,6 +25,10 @@
 // game is told at its next tap that the game can no longer be scored (T-113), and keeps
 // what it typed. A level score the rules do not allow is refused first (`tie-not-allowed`).
 // One save writes at most `maxCorrectionPlays` plays (`too-many-plays`): more is a typo.
+//
+// `period` (step 2.341, T-1066, S-392): the period the save's new plays land in, one the
+// game has reached (`period-not-played` otherwise); left out, each corrected play keeps
+// its own period and an added one lands where the game stands (corrected-play-times.ts).
 import {
   correctionPlaySource,
   trackerProtocolVersion,
@@ -76,6 +80,7 @@ export type CorrectTrackedBoxScoreError =
         | 'player-listed-twice'
         | 'tie-not-allowed'
         | 'nothing-recorded'
+        | 'period-not-played'
         | 'side-kept-as-team';
     }
   | { readonly code: 'too-many-plays'; readonly limit: number }
@@ -121,6 +126,8 @@ export const correctTrackedBoxScore = defineCommand({
     lines: z.array(trackedGridLine).max(200),
     /** End the game again after the plays, with the scoring screen's own End game tap. */
     end: z.literal(true).optional(),
+    /** The period the new plays land in (T-1066); left out, each play's own. */
+    period: z.number().int().min(1).max(99).optional(),
   }),
   allowed: async (context, input, tx: TrackerTx) =>
     mayChangeGames(context, tx, 'games.correct', await gameScope(tx, input.gameId)),
@@ -164,6 +171,9 @@ export const correctTrackedBoxScore = defineCommand({
     if (input.sequence !== seq) return fail({ code: 'changed-since-read' });
 
     const state = readState(saved.state);
+    if (input.period !== undefined && input.period > basketball.derive(state).period) {
+      return fail({ code: 'period-not-played' });
+    }
     const roster = rosterOf(await tx.liveGames.players(gameId));
     // The side the transfer kept as a team has no lines (T-770): a line of one of its
     // stand-ins, who are no one's people, is never corrected here (T-771).
@@ -253,8 +263,9 @@ export const correctTrackedBoxScore = defineCommand({
       input,
     }));
     const ids = commands.map((c) => c.commandId.toLowerCase());
-    // A moved foul or turnover keeps the time of the play it corrects (T-993).
-    const times = correctedPlayTimes(state.plays, made.plays);
+    // A moved foul or turnover keeps the time of the play it corrects (T-993), unless the
+    // admin gave the save a period (T-1066).
+    const times = correctedPlayTimes(state.plays, made.plays, input.period);
     const playTimes = new Map(
       times.flatMap((time, i) => {
         const id = ids[i];
