@@ -61,6 +61,28 @@ describe('publicRosterLine', () => {
       false,
     );
   });
+
+  // S-134, S-398 (step 2.346): the number column follows why the name is missing.
+  it('keeps the number of a child the league hides by number, and of a name never recorded', () => {
+    const hidden = { ...display, policy: { ...defaultNamePolicy, names: 'hidden' as const } };
+    const child = publicRosterLine(source({ isMinor: true }), 'youth', hidden);
+    expect(child).toMatchObject({ name: { shown: false, why: 'hidden' }, jerseyNumber: '7' });
+    const nameless = publicRosterLine(source({ firstName: '', lastName: '' }), 'youth', display);
+    expect(nameless).toMatchObject({ name: { shown: false, why: 'no_name' }, jerseyNumber: '7' });
+  });
+
+  it('shows no number for a child a guardian had taken off, or anyone in the bin', () => {
+    const removed = publicRosterLine(
+      source({ isMinor: true, nameRequest: 'removed' }),
+      'youth',
+      display,
+    );
+    expect(removed).toMatchObject({ name: { shown: false, why: 'removed' }, jerseyNumber: null });
+    const binned = publicRosterLine(source({ personBinned: true }), 'adult', display);
+    expect(binned.jerseyNumber).toBeNull();
+    // A shown name keeps its number.
+    expect(publicRosterLine(source({ isMinor: true }), 'youth', display).jerseyNumber).toBe('7');
+  });
 });
 
 describe('publicTeam', () => {

@@ -384,7 +384,8 @@ describe('teams and rosters', () => {
       // An adult whose request for initials was recorded: it keeps taking effect though
       // this league does not let adults ask now (R-27).
       ['5', { shown: true, text: 'L. H.' }, false],
-      ['6', { shown: false, why: 'removed' }, false],
+      // Taken off public pages: a nameless line with no number either (S-398, step 2.346).
+      [null, { shown: false, why: 'removed' }, false],
       ['7', { shown: true, text: 'Nadia P.' }, true],
     ]);
     const shown = (line: number): ShownName =>
