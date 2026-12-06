@@ -210,6 +210,7 @@ async function recompute(
   seasonId: string,
   personIds: ReadonlySet<string>,
   hiddenTeamIds: ReadonlySet<string>,
+  shownTeamIds: ReadonlySet<string>,
   stage: SeasonStage,
 ): Promise<
   {
@@ -232,7 +233,11 @@ async function recompute(
             captureMode: game.captureMode as CaptureMode,
             homeTeamId: game.homeTeamId,
             awayTeamId: game.awayTeamId,
-            lines: game.lines.filter((line) => personIds.has(line.personId)),
+            // Only the lines of a team the reader is shown: a hidden team's, and a line
+            // naming a team the season's list lacks, never count (as on a player's page).
+            lines: game.lines.filter(
+              (line) => personIds.has(line.personId) && shownTeamIds.has(line.teamId),
+            ),
           },
         ]
       : [],
@@ -365,11 +370,26 @@ export async function statisticsSource(
   }
   const hiddenTeamIds = new Set(teams.filter((t) => !shownTeam(t.id)).map((t) => t.id));
   const recomputed =
-    mixed.size === 0 ? [] : await recompute(store, season.id, mixed, hiddenTeamIds, stage);
+    mixed.size === 0
+      ? []
+      : await recompute(
+          store,
+          season.id,
+          mixed,
+          hiddenTeamIds,
+          new Set(teams.filter((t) => shownTeam(t.id)).map((t) => t.id)),
+          stage,
+        );
+  // The team whose setting names a row: the first team in id order that this reader is shown
+  // (step 2.330), as the player's own page names them (read-player-page.ts). Never a team
+  // the reader is not shown: its setting would read "Name not shown" on a row whose
+  // numbers are shown.
+  const namingTeam = (linked: readonly string[]): string =>
+    [...new Set(linked)].sort().find(shownTeam) ?? '';
   const rows: Array<{
     personId: string;
     teamIds: string[];
-    /** The team whose setting the name function reads: the first the player is linked to. */
+    /** The team whose setting the name function reads: the first this reader is shown. */
     nameTeamId: string;
     gamesPlayed: number;
     seconds: StatEntry;
@@ -380,13 +400,16 @@ export async function statisticsSource(
       return {
         personId: row.personId,
         teamIds: teamsPlayedFor(row.stats, linked),
-        nameTeamId: linked[0] ?? '',
+        nameTeamId: namingTeam(linked),
         gamesPlayed: row.gamesPlayed,
         seconds: entryOf(row.secondsPlayed, row.secondsGames),
         stats: statsOf(row.stats),
       };
     }),
-    ...recomputed.map((row) => ({ ...row, nameTeamId: row.teamIds[0] ?? '' })),
+    ...recomputed.map((row) => ({
+      ...row,
+      nameTeamId: namingTeam(teamsOf.get(row.personId) ?? []),
+    })),
   ].sort((x, y) => (x.personId < y.personId ? -1 : x.personId > y.personId ? 1 : 0));
   // Minutes are a column only where some line carries them (step 2.197), as on a box score:
   // a season of typed box scores has none to show. Counted over the players listed here,

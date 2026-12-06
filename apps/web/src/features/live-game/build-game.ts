@@ -462,11 +462,19 @@ export type PlayPeriodView = {
  * The play-by-play, newest first, a period at a time: each play's clock, its sentence, its
  * team's color, and the score after a basket (away team first, as on the scoreboard).
  */
-export function buildPlays(page: GamePage, words: GameWords): readonly PlayPeriodView[] {
+export function buildPlays(
+  page: GamePage,
+  words: GameWords,
+  /**
+   * A team's color as the page wears it: the public game page fits it to the league's design
+   * (teamFill, step 2.330) as its scoreboard's and a live game's play rows are.
+   */
+  fit: (color: string | null) => string | null = (color) => color,
+): readonly PlayPeriodView[] {
   const periods = page.scoreboard.periods ?? 4;
   const teamName = (side: PlayLine['side']) => (side === null ? null : page.scoreboard[side].name);
   const colorOf = (side: 'home' | 'away') =>
-    page.boxScores.find((box) => box.side === side)?.color ?? null;
+    fit(page.boxScores.find((box) => box.side === side)?.color ?? null);
   const groups: { key: string; title: string; rows: PlayRow[] }[] = [];
   for (const line of [...page.plays].reverse()) {
     const title =

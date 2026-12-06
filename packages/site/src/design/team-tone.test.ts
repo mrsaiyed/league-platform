@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { contrastRatio } from './contrast.ts';
 import { mixColors, textSurfaces } from './derived-colors.ts';
 import { startingDesign, startingDesignKeys } from './starting-designs.ts';
-import { teamFill, teamTone } from './team-tone.ts';
+import { colorHsl, teamFill, teamTone } from './team-tone.ts';
 
 // Colors a team may well choose: pale ones vanish on a light page, deep ones on a dark one.
 const teamColors = ['#ffff00', '#ffffff', '#000000', '#0b1f4d', '#7a1020', '#2e8b57', '#ff8800'];
@@ -65,4 +65,26 @@ describe('a team color fitted to the league design (step 2.272)', () => {
     expect(teamTone('red; background: url(x)', colors)).toBeUndefined();
     expect(teamFill(null, colors)).toBeNull();
   });
+
+  // Step 2.330 (S-369): a pale team's bar is a shade of its own hue at its own strength, so
+  // it never turns gray; a team with no hue wears a gray of its own, no tint of the page's.
+  for (const key of startingDesignKeys) {
+    const { colors, base } = startingDesign(key);
+    for (const color of ['#ffd1dc', '#fff59d', '#cfe8ff', '#d8f5d0']) {
+      it(`a pale ${color} team keeps its own color family on the ${key} design (${base})`, () => {
+        const fill = teamFill(color, colors) ?? '';
+        const [hue, strength] = colorHsl(color);
+        const [fillHue, fillStrength] = colorHsl(fill);
+        expect(contrastRatio(fill, colors.background)).toBeGreaterThanOrEqual(3);
+        expect(contrastRatio(fill, colors.panel)).toBeGreaterThanOrEqual(3);
+        expect(Math.abs(fillHue - hue)).toBeLessThan(0.02);
+        expect(fillStrength).toBeGreaterThan(strength - 0.06);
+      });
+    }
+    it(`a white team wears a gray of its own on the ${key} design (${base})`, () => {
+      const fill = teamFill('#ffffff', colors) ?? '';
+      expect(contrastRatio(fill, colors.background)).toBeGreaterThanOrEqual(3);
+      if (base === 'light') expect(colorHsl(fill)[1]).toBe(0);
+    });
+  }
 });

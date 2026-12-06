@@ -10,6 +10,7 @@ import {
   readStatisticsTable,
   type GamePage,
 } from '@srleagues/core';
+import { contrastRatio, startingDesign, startingDesignKeys, teamFill } from '@srleagues/site';
 import { readFileSync } from 'node:fs';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -548,6 +549,34 @@ describe('a game page', () => {
       expect(served).not.toContain(id);
       expect(served).not.toContain(id.toUpperCase());
     }
+  });
+
+  it("gives a finished game's play rows each team's color fitted to the league's design (step 2.330)", async () => {
+    const world = trackerWorld();
+    await scoreHawksBears(world);
+    const { page } = await viewOf(world, games.hawksBears);
+    const light = startingDesignKeys.find((key) => startingDesign(key).base === 'light');
+    const colors = startingDesign(light ?? startingDesignKeys[0]).colors;
+    const pale: GamePage = {
+      ...page,
+      boxScores: [
+        { ...page.boxScores[0], color: page.boxScores[0].side === 'home' ? '#ffffff' : '#fff59d' },
+        { ...page.boxScores[1], color: page.boxScores[1].side === 'home' ? '#ffffff' : '#fff59d' },
+      ],
+    };
+    const fit = (color: string | null) => teamFill(color, colors);
+    const rows = buildPlays(pale, gameWords(), fit).flatMap((period) => period.rows);
+    const marks = new Set(rows.map((row) => row.team?.color));
+    // The same fill the scoreboard's sides wear, never the white or the pale yellow itself.
+    expect([...marks].sort()).toEqual([fit('#ffffff'), fit('#fff59d')].sort());
+    for (const mark of marks) {
+      expect(contrastRatio(mark ?? '', colors.background)).toBeGreaterThanOrEqual(3);
+    }
+    // The public game page passes that fit; the scoreboard is fitted the same way.
+    const source = readFileSync(new URL('./game-page.tsx', import.meta.url), 'utf8');
+    expect(source).toMatch(
+      /buildPlays\(page, words, \(color\) => teamFill\(color, design\.colors\)\)/,
+    );
   });
 
   it('draws the play-by-play as a table a period: clock, team mark, and the score after a basket', async () => {
