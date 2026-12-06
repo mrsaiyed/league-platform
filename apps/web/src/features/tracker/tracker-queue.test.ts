@@ -648,4 +648,56 @@ describe('tracker queue: the done test, each case left in a known state', () => 
     expect(server.saved).toEqual([commandId(1)]);
     expect(queue.status()).toMatchObject({ waiting: 0, halted: null });
   });
+
+  it('an End sent with no answer stays unsure after a whole-request refusal: Take back does not drop it (step 2.343)', async () => {
+    const { queue, server, storage, clock } = setup();
+    const end = { commandId: commandId(9), at: 1_009, input: { type: 'end' as const } };
+    server.mode = 'save-and-vanish';
+    await queue.start();
+    await queue.enqueue(end);
+    // The End reached the server and was saved; its answer never came back.
+    await clock.advance(15_000);
+    expect(server.saved).toEqual([end.commandId]);
+    expect(queue.status().unansweredSince).not.toBeNull();
+
+    // The resend is turned away whole: the device was signed out meanwhile.
+    server.answerWith = { kind: 'rejected', httpStatus: 401, error: 'signed-out' };
+    await clock.advance(minute);
+    await queue.idle();
+    expect(server.received).toHaveLength(2);
+    expect(queue.status().halted).toEqual({
+      kind: 'rejected',
+      httpStatus: 401,
+      error: 'signed-out',
+    });
+
+    // That refusal said nothing about the End itself: it may be on the server, so it stays.
+    expect(await queue.withdraw([end.commandId])).toEqual({ dropped: [], unsure: [end.commandId] });
+    expect(await held(storage)).toEqual([[end.commandId, 'waiting']]);
+
+    // Signed in again: the End goes once more, the server says it has it, and it counts once.
+    server.answerWith = null;
+    server.mode = 'up';
+    queue.resume();
+    await queue.idle();
+    expect(server.saved).toEqual([end.commandId]);
+    expect(await held(storage)).toEqual([]);
+    expect(queue.status()).toMatchObject({ waiting: 0, halted: null });
+  });
+
+  it('a version refusal on the resend does not clear the mark either (step 2.343)', async () => {
+    const { queue, server, clock } = setup();
+    server.mode = 'save-and-vanish';
+    await queue.start();
+    await queue.enqueue(tap(1));
+    await clock.advance(15_000);
+    server.answerWith = {
+      kind: 'version-refused',
+      refusal: { error: 'unsupported-protocol-version', accepted: [9] },
+    };
+    await clock.advance(minute);
+    await queue.idle();
+    expect(queue.status().halted).toMatchObject({ kind: 'version-refused' });
+    expect(await queue.withdraw([commandId(1)])).toEqual({ dropped: [], unsure: [commandId(1)] });
+  });
 });

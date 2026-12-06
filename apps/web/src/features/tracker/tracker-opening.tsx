@@ -14,6 +14,7 @@ import { createFetchGameDoors } from './fetch-game-doors.ts';
 import { createFetchSignedIn } from './fetch-signed-in.ts';
 import { createFetchTrackerServer } from './fetch-tracker-server.ts';
 import { formatLines } from './format-text.ts';
+import { holdGameTab } from './game-tab-guard.ts';
 import type { StartConfirm } from '../game-format/index.ts';
 import { playsFormat, TrackerFormatPanel } from './tracker-format-panel.tsx';
 import { openIndexedDbOpenedGameStorage } from './indexeddb-opened-game-storage.ts';
@@ -91,6 +92,8 @@ export type TrackerOpeningProps = {
 
 type Phase =
   | { readonly kind: 'preparing' }
+  /** Open in another tab of this browser (step 2.343): this one waits, recording nothing. */
+  | { readonly kind: 'other-tab' }
   | { readonly kind: 'no-storage' }
   | {
       readonly kind: 'open';
@@ -188,8 +191,10 @@ export function TrackerOpening({
     window.addEventListener('pageshow', shown);
     document.addEventListener('visibilitychange', visible);
     let settle = () => {};
-    opening.current = new Promise<void>((resolve) => {
-      settle = resolve;
+    // One tab of this browser scores the game (step 2.343, T-1072): another tab that has
+    // it open keeps it, and this one opens the game by itself once that tab lets it go.
+    const tab = holdGameTab(gameId, globalThis.navigator?.locks, () => {
+      if (!gone) setPhase({ kind: 'other-tab' });
     });
     const open = async (): Promise<OpenedTrackerGame | null> => {
       const result = await openTrackerGame({
@@ -237,6 +242,11 @@ export function TrackerOpening({
       return game;
     };
     void (async () => {
+      if (!(await tab.ready) || gone || leaving.current) return;
+      setPhase((now) => (now.kind === 'other-tab' ? { kind: 'preparing' } : now));
+      opening.current = new Promise<void>((resolve) => {
+        settle = resolve;
+      });
       const game = await open().finally(settle);
       if (game !== null && !leaving.current) await game.controller.start();
     })();
@@ -248,7 +258,8 @@ export function TrackerOpening({
       window.removeEventListener('pagehide', hidden);
       window.removeEventListener('pageshow', shown);
       document.removeEventListener('visibilitychange', visible);
-      void opened.current?.controller.leave();
+      // The game is let go of by this tab once its session is released.
+      void Promise.resolve(opened.current?.controller.leave()).finally(tab.release);
       opened.current = null;
     };
   }, [gameId, leagueId, accountId]);
@@ -510,6 +521,11 @@ export function TrackerOpening({
             </p>
           ) : null}
           {phase.kind === 'preparing' ? openingText : null}
+          {phase.kind === 'other-tab' ? (
+            <div role="alert" className="court-stack" data-tracker-notices="" data-other-tab="">
+              <p className="court-notice">{t('tracker.readOnly.other-tab')}</p>
+            </div>
+          ) : null}
           {phase.kind === 'no-storage' ? (
             <p className="court-notice" data-kind="error" role="alert">
               {t('tracker.noStorage')}
