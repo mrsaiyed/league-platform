@@ -42,6 +42,8 @@ AT 07:20 UTC: LANDED 2.338 WHOLE (041dd37; seven journeys pass on WebKit and Fir
 
 AT 08:00 UTC: THE METER 10% at 07:56 UTC. LANDED 2.346 (S-398; R-23's row reworded: statistics stay nameless, no jersey number) and 2.341 WHOLE (part 2, corrected-period-test). NOTHING IN FLIGHT. STOPPED opening shortcut and polish rows (the window's order): of SHORTCUTS.md's 35 rows left, 15 need the founder's hosted session, a real device or their computer; the rest are rare edges or tests of tests (the races on one connection, a person on both rosters, the 300-command fallback, the 00:00-03:00 clock, the admin home's 100 rows); polish.md holds about 300 one-liners of wording and layout. The window was told.
 
+AT 22:05 UTC: THE METER 11% at 22:02 UTC. No request from the window since 08:00. `main` moved to 9618692 (tracker untouched on 0259e87). The day's note was sent to the window. Nothing in flight; the build waits for the founder's own steps ("Needs the founder") or a new order.
+
 ## Handover of 2026-12-06, about 01:35 UTC: the twenty-ninth Opus lead (depth 5) hands over (delete this part when everything in it is done)
 
 The twenty-ninth Opus lead (`session_01GUxQEj46mvku6wnEArcmU3`) worked from 22:23 UTC on 2026-12-05. LANDED: 2.100, 2.81 WHOLE (parts 3 and 4), 2.328, 2.326, 2.176 WHOLE (part 3, fixed after GitHub), 2.327, 2.329 (reviewed), 2.330 part 1, 2.82; 2.300 ticked. `main` moved to 4e05ef7 at 01:20 (tracker untouched on 0259e87). THE METER: 1% at 22:24 UTC, 4% at 01:29 UTC on 2026-12-06 (next reset 22:00 UTC on 2026-12-12). Nothing was sent to the window but the hand-over line.
