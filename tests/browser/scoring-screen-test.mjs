@@ -1701,13 +1701,29 @@ if (browser) {
   await step(
     'the court changed by a sync: a drag is cancelled, a quick tap is not taken (2.279, M1)',
     async () => {
-      const { context, page, errors } = await scorekeeperAt(phone);
+      // Playwright routes a request the page sends past a service worker on Chromium only:
+      // on WebKit the tracker's worker, once it controls the page, puts the commands out of
+      // the route's reach, the substitution is never held nor changed, and the court never
+      // changes by itself (GitHub's third run: a wait of 30 s). Playwright's own advice for
+      // a test that routes is to block service workers; this step is about the court, not
+      // the worker (which never answers a command), so it blocks them on every engine.
+      const { context, page, errors } = await scorekeeperAt(phone, { serviceWorkers: 'block' });
       // A substitution this device sends is held, then sent with the incoming player made
       // the one going off, so the server refuses it: the device takes it back, and the court
       // changes under the scorer's finger by nothing this scorer did now.
       let open = () => {};
       let gate = Promise.resolve();
       const hold = () => (gate = new Promise((resolve) => (open = resolve)));
+      // How many substitutions the route has held: a hold that never reaches the route
+      // fails by name here, not as a wait that runs out further on.
+      let held = 0;
+      // Ten seconds at most.
+      const routeHeld = async (count) => {
+        for (let tries = 0; tries < 100 && held < count; tries += 1) {
+          await page.waitForTimeout(100);
+        }
+        return held >= count;
+      };
       const unsub = (value) => {
         if (Array.isArray(value)) return value.map(unsub);
         if (value === null || typeof value !== 'object') return value;
@@ -1720,6 +1736,7 @@ if (browser) {
         const request = route.request();
         const body = request.method() === 'POST' ? request.postDataJSON() : null;
         if (body === null || !JSON.stringify(body).includes('"sub"')) return route.continue();
+        held += 1;
         await gate;
         return route.continue({ postData: JSON.stringify(unsub(body)) });
       });
@@ -1738,6 +1755,11 @@ if (browser) {
         const coming = await bench.first().getAttribute('data-player');
         await c.recorded(() =>
           c.drag(bench.first(), c.root.locator('[data-floor="home"] > [data-player]').first()),
+        );
+        note(
+          'the route holds the substitution this device sent (no service worker between)',
+          await routeHeld(1),
+          `held ${held}`,
         );
         const plays = await c.root.getAttribute('data-plays');
         const dragged = bench.nth(1);
@@ -1766,9 +1788,15 @@ if (browser) {
         // The refusal is listed as not saved (no "All saved"); its answer has come.
         await page.waitForTimeout(1000);
         // 2. A quick tap. Where each court tile is while the held substitution stands.
+        const heldBefore = held;
         hold();
         await c.recorded(() =>
           c.drag(bench.first(), c.root.locator('[data-floor="home"] > [data-player]').first()),
+        );
+        note(
+          'the route holds the second substitution too',
+          await routeHeld(heldBefore + 1),
+          `held ${held}`,
         );
         const during = await floorIds();
         const boxes = await Promise.all(
@@ -2143,13 +2171,24 @@ if (browser) {
           JSON.stringify(storedMotion),
         );
         // Nothing is selected by a long press, and a double tap does not zoom (S1).
-        const calm = await c.root.evaluate((el) => ({
-          select: getComputedStyle(el).userSelect,
-          touch: getComputedStyle(el).touchAction,
-        }));
+        // Safari's engine knows the selection rule only by its prefixed name
+        // (-webkit-user-select; court.css writes both): every name the engine knows is
+        // read, at least one must be known, and each it knows must say none.
+        const calm = await c.root.evaluate((el) => {
+          const style = getComputedStyle(el);
+          return {
+            select: ['user-select', '-webkit-user-select']
+              .map((name) => style.getPropertyValue(name))
+              .filter((value) => value !== ''),
+            touch: style.touchAction,
+          };
+        });
         note(
           `${label}: calm under the hand (S1)`,
-          calm.select === 'none' && calm.touch === 'manipulation',
+          calm.select.length > 0 &&
+            calm.select.every((value) => value === 'none') &&
+            calm.touch === 'manipulation',
+          JSON.stringify(calm),
         );
         await page.waitForFunction(
           (before) => document.querySelector('[data-scoring]').dataset.plays !== before,

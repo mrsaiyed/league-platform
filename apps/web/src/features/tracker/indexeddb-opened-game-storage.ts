@@ -216,32 +216,7 @@ export async function forgetOpenedGamesOnDevice(
   }
 }
 
-/**
- * Opens the database with every store this build needs. One opened at this version with
- * no store at all (an engine that kept a database whose first upgrade was aborted, step
- * 2.338, T-1059) holds nothing, so it is deleted and made again, once.
- */
-async function opened(factory: IDBFactory, name: string): Promise<IDBDatabase> {
-  const db = await openedAsIs(factory, name);
-  if (db.objectStoreNames.length > 0) return db;
-  db.close();
-  await new Promise<void>((resolve, reject) => {
-    let deleting: IDBOpenDBRequest;
-    try {
-      deleting = factory.deleteDatabase(name);
-    } catch (error) {
-      reject(new QueueError('storage-unavailable', { cause: error }));
-      return;
-    }
-    deleting.onsuccess = () => resolve();
-    deleting.onerror = () =>
-      reject(new QueueError('storage-unavailable', { cause: deleting.error }));
-    deleting.onblocked = () => reject(new QueueError('storage-blocked'));
-  });
-  return openedAsIs(factory, name);
-}
-
-function openedAsIs(factory: IDBFactory, name: string): Promise<IDBDatabase> {
+function opened(factory: IDBFactory, name: string): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     let settled = false;
     const fail = (code: QueueErrorCode, cause?: unknown) => {
