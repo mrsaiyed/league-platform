@@ -140,13 +140,14 @@ describe('with nothing planted', () => {
   });
 
   it('every policy on a league table reads as the migrations’ own on this server', async () => {
-    // migration-catalog.ts is generated on PGlite (PostgreSQL 17); this server is 16. Each
+    // migration-catalog.ts is generated on PGlite (PostgreSQL 17); this server is another
+    // major version (16 on a developer's machine, 18 on GitHub's image in 2026-12). Each
     // rule is read as the guard reads it, with an empty search path, so every function in it
     // carries its schema (T-485), and compared as the guard compares it (spacing not counted).
     const { rows: version } = await owner.query<{ v: string }>(
       `select current_setting('server_version_num') as v`,
     );
-    expect(Number(version[0]?.v)).toBeLessThan(170000);
+    expect(Math.floor(Number(version[0]?.v) / 10000)).not.toBe(17);
     await owner.exec('begin');
     await owner.query(`select pg_catalog.set_config('search_path', '', true)`);
     const { rows } = await owner.query<{
