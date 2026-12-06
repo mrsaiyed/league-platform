@@ -4,6 +4,8 @@ Moved out of `STATUS.md` on 2026-11-22 so that the status stays short (USAGE.md,
 
 ## Entries
 
+- 2026-12-06 07:18 UTC — Step 2.343 landed (lane/2.343-second-tab, 0428274): a second tab of the same browser that opens a game already being scored says so in plain words and records nothing; it can 'Score here instead' (Web Locks steal), and the tab it takes from stops and leaves its waiting taps for the new tab to send once; a whole-request refusal no longer clears a tap's 'may be on the server' mark, so Take back End game cannot drop a delivered End (S-394, T-1072, T-1073). Reviewed: the Medium (a living first tab locked the game for ever) mended. Not tried: Safari, Firefox, a phone's frozen tab.
+
 - 2026-12-06 07:15 UTC — Step 2.348 landed (lane/2.348-transfer-compare, 708bfb1): after each tracked game loads, the transfer reads both sides' Totals with the game page's own read and compares every count with the tracker's; a difference stops the run naming the game, the side and each count (T-1085; T-1086, T-1087 unused). The games read store takes { seasonShown: false } for the transfer only (a season still being set up, T-884); the lead checked no page passes it. A failed compare leaves the game as loaded (no command clears a finished game). Not run: the hosted-database test.
 
 - 2026-12-06 07:01 UTC — Step 2.347 landed (lane/2.347-home-live, 42c6b6a): a league home draws its live games exactly once whatever its blocks (with the first banner, else at the top of the first column, else alone); only the first upcoming block draws the awaiting list (S-400; T-1083, T-1084 unused). Not looked at: live games at 390 on a home with no banner.

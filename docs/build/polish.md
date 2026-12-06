@@ -447,3 +447,5 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 - 2.307 (left by 2.345): the team page reads the team twice (title and page); a document with an unknown top-level key or another version still falls back whole; the 2.190 pictures (right-to-left box score, pencil) were never taken.
 
 - 2.347: on a home with no banner the live games use the banner's home-live style inside a plain column, never looked at on a phone; a banner after other blocks draws the live games below them.
+
+- 2.343: the final panel still holds the tab lock; review Lows 3, 4, 7 (a same-tab re-run's brief wait, leaving during the opening, a single unsure tap refused by a batch is told 'refused'); no browser test of a refusing lock manager, a sign-out from a waiting tab, or the release on a read-only screen.
