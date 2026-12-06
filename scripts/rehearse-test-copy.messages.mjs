@@ -35,12 +35,15 @@ export const doing = {
     'Part 9.1: live updates on the real service ("Allow public access", the public key).',
   emailCallback:
     'Part 9.2: the delivery callback address, with EMAIL_CALLBACK_SECRET set, refuses an unsigned message.',
-  worker: 'Part 9.3: the worker’s login with the sign-in store, and its two sign-in settings.',
+  worker:
+    'Part 9.3: the worker’s own login with the sign-in store, then the worker started with the page’s settings.',
   safetyCheck: 'Part 9.4: the start-up safety check’s first start.',
-  signInLimits: 'Part 9.5: a sign-in, a reset and five wrong codes.',
+  signInLimits:
+    'Part 9.5: a reset with the code from the kept emails, a sign-in with the new password, and five wrong codes.',
   restore: 'Part 9.6: the restore into a scratch project.',
   figures: 'Part 9.7: the online figures.',
-  uptime: 'Part 9.8: the two addresses an uptime checker is pointed at.',
+  uptime:
+    'Part 9.8: the two addresses an uptime checker is pointed at, with the worker running; then the worker is stopped.',
 };
 
 export const walked = (checks) =>
@@ -53,6 +56,15 @@ export const refusedPassed = (setting, sentence) =>
     `  “${sentence}”`,
     'That is the expected result; nothing after the start was rehearsed.',
   ].join('\n');
+
+export const workerTookJob = (pid, seconds) =>
+  `worker_login made, given app_user and queue_owner, its password typed at the terminal, then the sign-in store; the worker (process ${pid}), started with the page’s settings only, took the queue’s work: /api/v1/health/everything turned from 503 ("worker":"late") to 200 ("worker":"ok") ${seconds} s after its start, and its log showed neither worker.sessions_tidy_failed nor worker.sign_in_removals_off`;
+
+export const limitsHeld = (said, words) =>
+  `the owner reset their password with the code read by the kept-emails script and signed in with the new one on another device; a code asked for again took five wrong codes (${said}), and the sixth try, with the right code, was refused in the product’s own words: “${words}”`;
+
+export const uptimeWithWorker = (body, pid) =>
+  `/api/v1/health 200; /api/v1/health/everything 200 with the worker running, ${body}; the worker (process ${pid}) stopped by its own process id with SIGTERM, and ended by itself`;
 
 export const done = (detail) => `  done: ${detail}`;
 
@@ -75,9 +87,10 @@ export const passed = [
   'PASSED: the procedure was followed on this computer through its steps 8.1 to 8.3 and the',
   'parts of section 9 a rehearsal can do: the owner signed up, the first test’s walk reached the',
   'final table with a visitor watching signed out, the test copy check passed every line, the',
-  'callback address refused an unsigned message and the two health addresses answered. Left for',
-  'the supervised session: step 6’s checks, steps 8.4 and 8.5, parts 9.1, 9.3, 9.5 (the reset',
-  'and the wrong codes), 9.6 and 9.7, and what a rehearsal cannot show (the page’s list at its top).',
+  'callback address refused an unsigned message, the worker started on its own login and took',
+  'the queue’s work, the owner reset their password, the sixth code try was refused, and the two',
+  'health addresses answered. Left for the supervised session: step 6’s checks, steps 8.4 and',
+  '8.5, parts 9.1, 9.6 and 9.7, and what a rehearsal cannot show (the page’s list at its top).',
 ].join('\n');
 
 export const reasons = {
@@ -102,6 +115,14 @@ export const reasons = {
     `the callback address answered ${status} to an unsigned message; 401 (refused, not signed) was expected.`,
   uptime: (address, status, body) =>
     `${address} answered ${status}: ${body}; the page says what it should answer.`,
+  workerStopped: (code) => `the worker ended with exit code ${code}.`,
+  workerLate: (status, body) =>
+    `the worker started, but /api/v1/health/everything still answered ${status} after 90 seconds: ${body}`,
+  workerSaid: (line) => `the page says the worker’s log shows no ${line}, and it did.`,
+  wrongCodeAnswer: (n, text, expected) =>
+    `wrong code ${n} was answered “${text}”; the product’s words “${expected}” were expected.`,
+  sixthNotRefused: (text) =>
+    `the sixth try, with the right code, was answered “${text}”; it should have been refused.`,
   walkChecks: (count, total) =>
     `${count} of the walk’s ${total} checks did not answer as first-test.md says (listed below).`,
 };

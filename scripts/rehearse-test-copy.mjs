@@ -40,6 +40,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { serveFakeSupabaseAuth } from '../packages/providers/index.ts';
 import { leagueUrl } from '@srleagues/core';
+import { en } from '@srleagues/site';
 import { signInWithPassword, walkFirstTest } from '../tests/browser/first-test-walk.mjs';
 import { answerNameScreen, freePort, launch } from '../tests/browser/web-browser-kit.mjs';
 import * as words from './rehearse-test-copy.messages.mjs';
@@ -72,7 +73,14 @@ const madeUp = (n = 18) =>
     .toString('base64')
     .replace(/[^A-Za-z0-9]/g, 'x');
 const secrets = [];
-const started = { db: false, fake: null, web: null, browser: null, visitor: null };
+const started = {
+  db: false,
+  fake: null,
+  web: null,
+  worker: null,
+  browser: null,
+  visitor: null,
+};
 
 class StepFailed extends Error {
   constructor(reason, output = '') {
@@ -191,10 +199,11 @@ async function stopEverything() {
   console.log(words.stopping);
   await started.browser?.close().catch(() => {});
   await started.visitor?.close().catch(() => {});
-  if (started.web !== null && started.web.exitCode === null) {
-    started.web.kill('SIGTERM');
+  for (const program of [started.worker, started.web]) {
+    if (program === null || program.exitCode !== null) continue;
+    program.kill('SIGTERM');
     await new Promise((r) => setTimeout(r, 1500));
-    if (started.web.exitCode === null) started.web.kill('SIGKILL');
+    if (program.exitCode === null) program.kill('SIGKILL');
   }
   await started.fake?.close().catch(() => {});
   if (started.db) {
@@ -328,22 +337,26 @@ async function rehearse() {
     see(out, /CREATE ROLE[\s\S]*GRANT ROLE/, '"Success"');
     return 'app_login made, a member of app_user, no password yet';
   });
-  await step('password', async () => {
+  // psql's \password at a terminal, as the page's step 4 does it; nothing typed is shown.
+  const givePassword = async (role, password) => {
     const out = await atTerminal(
       'psql',
       `psql '${psqlAddress}'`,
       baseEnv(),
       [
         { after: /Password for user postgres: $/, send: owner.password },
-        { after: /=> $/, send: '\\password app_login' },
-        { after: /Enter new password for user "app_login": $/, send: appPassword },
-        { after: /Enter it again: $/, send: appPassword },
+        { after: /=> $/, send: `\\password ${role}` },
+        { after: new RegExp(`Enter new password for user "${role}": $`), send: password },
+        { after: /Enter it again: $/, send: password },
         { after: /=> $/, send: '\\q' },
       ],
       60,
     );
-    if (out.includes(appPassword) || out.includes(owner.password))
+    if (out.includes(password) || out.includes(owner.password))
       throw new StepFailed(words.reasons.notSeen('nothing shown while the passwords were typed'));
+  };
+  await step('password', async () => {
+    await givePassword('app_login', appPassword);
     return 'app_login has its password; nothing showed while it was typed';
   });
   await step('signInStore', async () => {
@@ -586,16 +599,164 @@ async function rehearse() {
     if (answer.status !== 401) throw new StepFailed(words.reasons.callback(answer.status));
     return '401 to an unsigned message: the address exists and checks signatures';
   });
-  await step('worker', async () => 'left for the session: the rehearsal starts no worker');
+  // Part 9.3 (step 2.340, T-1063): "Later: the worker's own login" as the page says it, then
+  // the worker started with the worker's settings the page lists and nothing else. It runs
+  // on through part 9.8, which reads it well, and is stopped there by its own process id.
+  let worker = null;
+  const everything = async () => {
+    const answer = await fetch(`${origin}/api/v1/health/everything`);
+    return { status: answer.status, body: await answer.text() };
+  };
+  await step('worker', async () => {
+    const before = await everything();
+    if (before.status !== 503 || !/"worker":"late"/.test(before.body))
+      throw new StepFailed(
+        words.reasons.uptime('/api/v1/health/everything', before.status, before.body),
+      );
+    const made = sqlEditor('the SQL editor (psql as the owner)', [
+      'create role worker_login login;',
+      'grant app_user, queue_owner to worker_login;',
+    ]);
+    see(made, /CREATE ROLE[\s\S]*GRANT ROLE/, '"Success"');
+    const workerPassword = madeUp();
+    secrets.push(workerPassword);
+    await givePassword('worker_login', workerPassword);
+    const granted = sqlEditor('the SQL editor (psql as the owner)', [
+      'grant sign_in_store to worker_login;',
+    ]);
+    see(granted, /GRANT ROLE/, '"Success"');
+    const healthPort = await freePort();
+    // The worker's settings in render-test-copy.md, pointed at this computer.
+    const settings = {
+      APP_ENV: 'staging',
+      PUBLIC_BASE_URL: origin,
+      EMAIL_FROM: 'test-copy@example.test',
+      PLATFORM_DATABASE_URL: addressAs(owner.address, 'worker_login', workerPassword),
+      PLATFORM_DATABASE_CA: caText,
+      SUPABASE_URL: auth.url,
+      SUPABASE_SECRET_KEY: secretKey,
+      LOG_LEVEL: 'info',
+      // Not one of the page's: on Render the worker's container has port 3001 to itself,
+      // and on this computer that port may be taken.
+      WORKER_HEALTH_PORT: String(healthPort),
+    };
+    // The host's command for the worker, as platform.Dockerfile names it.
+    const child = spawn(
+      process.execPath,
+      ['--disable-warning=ExperimentalWarning', 'apps/worker/src/main.ts'],
+      {
+        cwd: root,
+        env: baseEnv({ NODE_ENV: 'production', ...settings }),
+        stdio: ['ignore', 'pipe', 'pipe'],
+      },
+    );
+    worker = { child, output: '' };
+    started.worker = child;
+    child.stdout.on('data', (c) => (worker.output += c));
+    child.stderr.on('data', (c) => (worker.output += c));
+    const since = Date.now();
+    let last = before;
+    for (;;) {
+      if (child.exitCode !== null)
+        throw new StepFailed(words.reasons.workerStopped(child.exitCode), worker.output);
+      if (Date.now() - since > 90_000)
+        throw new StepFailed(words.reasons.workerLate(last.status, last.body), worker.output);
+      last = await everything();
+      if (last.status === 200 && /"status":"ok"/.test(last.body) && /"worker":"ok"/.test(last.body))
+        break;
+      await new Promise((r) => setTimeout(r, 1000));
+    }
+    see(worker.output, /worker\.started/, 'the worker’s log saying it started');
+    for (const line of ['worker.sessions_tidy_failed', 'worker.sign_in_removals_off'])
+      if (worker.output.includes(line))
+        throw new StepFailed(words.reasons.workerSaid(line), worker.output);
+    return words.workerTookJob(child.pid, Math.round((Date.now() - since) / 1000));
+  });
   await step(
     'safetyCheck',
     async () => 'the website started at step 7 past its own fence check, on a bare database',
   );
-  await step(
-    'signInLimits',
-    async () =>
-      'the owner signed in during the walk; the reset and the wrong codes are left for the session',
-  );
+  // Part 9.5 (step 2.340, T-1064): the owner's sign-in was in the walk; here the reset and
+  // the five wrong codes, signed out, each in a browser context of its own.
+  await step('signInLimits', async () => {
+    const renewed = `a made-up new password ${run}`;
+    secrets.push(renewed);
+    // A phone, as the page says: 390 wide, with touch.
+    const fresh = async () =>
+      (
+        await started.browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true })
+      ).newPage();
+    const askForCode = async (page) => {
+      await page.goto(`${origin}/signin/forgot`);
+      await page.getByLabel('Email').fill(ownerEmail);
+      await Promise.all([
+        page.waitForURL((url) => url.pathname === '/signup/code'),
+        page.getByRole('button', { name: 'Email me a code' }).click(),
+      ]);
+    };
+    const keptCode = async () => {
+      const read = await atTerminal(
+        'node scripts/read-kept-emails.mjs --hosted',
+        `node scripts/read-kept-emails.mjs --hosted --to ${ownerEmail}`,
+        toolEnv,
+        [],
+        60,
+      );
+      const code = codeIn(read);
+      if (code === null) throw new StepFailed(words.reasons.noCode, read);
+      secrets.push(code);
+      return code;
+    };
+    // 3. A reset, then a sign-in with the new password on another device.
+    const reset = await fresh();
+    await askForCode(reset);
+    await reset.getByLabel('Code').fill(await keptCode());
+    await Promise.all([
+      reset.waitForURL((url) => url.pathname === '/signup/password'),
+      reset.getByRole('button', { name: 'Continue' }).click(),
+    ]);
+    await reset.getByLabel('Password').fill(renewed);
+    await Promise.all([
+      reset.waitForURL((url) => url.pathname !== '/signup/password'),
+      reset.getByRole('button', { name: 'Save and sign in' }).click(),
+    ]);
+    const again = await fresh();
+    await signInWithPassword({ email: ownerEmail, password: renewed })(again, origin);
+    const admin = await again.goto(`${origin}${leagueUrl({ slug: shortName }, 'admin')}`);
+    if (admin?.status() !== 200) throw new StepFailed(words.reasons.notOwner(admin?.status()));
+    // 4. A code asked for again, five wrong codes, then the right one: refused.
+    const tries = await fresh();
+    await askForCode(tries);
+    const right = await keptCode();
+    const wrong = right === '000000' ? '111111' : '000000';
+    const tryCode = async (code) => {
+      // Each try from a fresh code screen, so the answer read is this try's own.
+      await tries.goto(`${origin}/signup/code`);
+      await tries.getByLabel('Code').fill(code);
+      await tries.getByRole('button', { name: 'Continue' }).click();
+      const alert = tries.locator('main [role=alert][data-sign-in-problem]');
+      await alert.waitFor({ timeout: 15_000 });
+      return {
+        problem: await alert.getAttribute('data-sign-in-problem'),
+        text: (await alert.innerText()).trim(),
+      };
+    };
+    const answers = [];
+    for (let n = 1; n <= 5; n += 1) answers.push(await tryCode(wrong));
+    const sixth = await tryCode(right);
+    const said = [...answers, sixth].map((a, i) => `try ${i + 1}: ${a.problem}`).join(', ');
+    const wrongWords = en['problem.codeWrong'];
+    const usedUpWords = en['problem.codeUsedUp'];
+    // A code takes five tries: four wrong codes are told so, the fifth uses the code up.
+    for (const [i, a] of answers.entries()) {
+      const expected = i < 4 ? ['codeWrong', wrongWords] : ['codeUsedUp', usedUpWords];
+      if (a.problem !== expected[0] || a.text !== expected[1])
+        throw new StepFailed(words.reasons.wrongCodeAnswer(i + 1, a.text, expected[1]), said);
+    }
+    if (sixth.problem !== 'codeUsedUp' || sixth.text !== usedUpWords)
+      throw new StepFailed(words.reasons.sixthNotRefused(sixth.text), said);
+    return words.limitsHeld(said, usedUpWords);
+  });
   await step('restore', async () => 'rehearsed on its own: npm run rehearse:restore');
   await step('figures', async () => 'left: step 2.215 is not built yet');
   await step('uptime', async () => {
@@ -603,18 +764,26 @@ async function rehearse() {
     const healthBody = await health.text();
     if (health.status !== 200 || !/"status":"ok"/.test(healthBody))
       throw new StepFailed(words.reasons.uptime('/api/v1/health', health.status, healthBody));
-    const everything = await fetch(`${origin}/api/v1/health/everything`);
-    const body = await everything.text();
+    // The 503 with the worker "late" was read at part 9.3, before the worker started.
+    const now = await everything();
     if (
-      everything.status !== 503 ||
-      !/"website":"ok"/.test(body) ||
-      !/"database":"ok"/.test(body) ||
-      !/"worker":"late"/.test(body)
+      now.status !== 200 ||
+      !/"website":"ok"/.test(now.body) ||
+      !/"database":"ok"/.test(now.body) ||
+      !/"worker":"ok"/.test(now.body)
     )
-      throw new StepFailed(
-        words.reasons.uptime('/api/v1/health/everything', everything.status, body),
-      );
-    return `/api/v1/health 200; /api/v1/health/everything 503, ${body.slice(0, 120)} (no worker)`;
+      throw new StepFailed(words.reasons.uptime('/api/v1/health/everything', now.status, now.body));
+    // Stopped as Render stops it: a SIGTERM to its own process id, and it ends by itself.
+    const { child } = worker;
+    const ended = new Promise((r) => child.once('exit', (code) => r(code)));
+    process.kill(child.pid, 'SIGTERM');
+    const code = await Promise.race([
+      ended,
+      new Promise((r) => setTimeout(() => r('none in 30 seconds'), 30_000)),
+    ]);
+    if (code !== 0) throw new StepFailed(words.reasons.workerStopped(code), worker.output);
+    see(worker.output, /worker\.stopped/, 'the worker’s log saying it stopped');
+    return words.uptimeWithWorker(now.body.slice(0, 120), child.pid);
   });
 }
 
