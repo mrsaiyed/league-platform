@@ -4,6 +4,8 @@ Moved out of `STATUS.md` on 2026-11-22 so that the status stays short (USAGE.md,
 
 ## Entries
 
+- 2026-12-06 03:12 UTC — Step 2.332 landed (association-demo.md step 3 loads every league game from one file, other schools' with final scores; drill on Larkvale with hand-made sums; found that no screen records an import's scores: step 2.336).
+
 - 2026-12-06 02:46 UTC — Step 2.334 landed (T-1032: a command is tested beside it or by a database test that imports it; tests/command-tests.test.mjs checks every command and read file is imported by a test; eleven untested files given tests).
 
 - 2026-12-06 02:43 UTC — Step 2.333 landed (SHORTCUTS.md: 21 mended rows removed, the scripts-off row re-pointed to No step yet).
