@@ -242,9 +242,11 @@ export async function runImportAction(
     }
     case 'record-scores': {
       const done = await recordImportedScores(context, { importId }, deps);
+      // Refused: the command needs both import and score (step 2.346), so it says that.
+      const code = done.ok || done.error.code !== 'not-allowed' ? undefined : 'scores-not-allowed';
       return done.ok
         ? { ok: true, importId: importId ?? '', scores: done.value }
-        : { ok: false, code: done.error.code, ...(importId ? { importId } : {}) };
+        : { ok: false, code: code ?? done.error.code, ...(importId ? { importId } : {}) };
     }
     case 'discard':
     case 'discard-people': {

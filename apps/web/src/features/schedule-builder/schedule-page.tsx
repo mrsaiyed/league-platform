@@ -83,7 +83,7 @@ import {
   savedDetailOfNotice,
 } from './grid-answer.ts';
 import type { GameTyped, RefusedAt, SavedDetail } from './run-schedule-action.ts';
-import { scoreCountsOf, scoreLines } from '../fixture-import/index.ts';
+import { scoreCountsOf, scoreLines, scoresLeftLine } from '../fixture-import/index.ts';
 import { importLinkOf } from './import-link.ts';
 import {
   addRoundProblemOf,
@@ -262,9 +262,12 @@ export async function ScheduleBuilderPage({
   const removedCount = Number(firstValue(search['removed']) ?? '0');
   const publishedToBin =
     Number.isInteger(removedCount) && removedCount > 0 && removedCount < 10000 ? removedCount : 0;
-  // The imports' final scores recorded with the publish, or that they failed (step 2.336).
+  // The imports' final scores recorded with the publish, or why not (steps 2.336, 2.346).
   const scoresWord = firstValue(search['scores']);
-  const publishedScores = scoresWord === 'failed' ? 'failed' : scoreCountsOf(scoresWord);
+  const publishedScores =
+    scoresWord === 'failed' || scoresWord === 'not-allowed'
+      ? scoresWord
+      : scoreCountsOf(scoresWord);
   const plainNotice =
     published !== undefined ? (
       <div
@@ -292,6 +295,12 @@ export async function ScheduleBuilderPage({
         {publishedScores === undefined ? null : publishedScores === 'failed' ? (
           <p data-published-scores="failed">
             {t('schedule.admin.publishedScoresFailed')}{' '}
+            <a href={importLinkOf(addressee)}>{t('schedule.admin.publishedScoresLink')}</a>
+          </p>
+        ) : publishedScores === 'not-allowed' ? (
+          // May import, may not score (step 2.346): why, and the schedule is published.
+          <p data-published-scores="not-allowed">
+            {scoresLeftLine('not-allowed')}{' '}
             <a href={importLinkOf(addressee)}>{t('schedule.admin.publishedScoresLink')}</a>
           </p>
         ) : (

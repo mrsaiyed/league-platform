@@ -99,6 +99,9 @@ export const enAdminImport = {
     'Rows with the same name that you said are one person need the same choice of who they are. Choose the same for each of them, or say they are different people. Nothing was added.',
   'admin.import.error.same-name-unconfirmed':
     'Some rows have the same name. Say for each group whether they are one person or different people. Nothing was added.',
+  // Recording an import's scores needs both permissions (step 2.346): say which it takes.
+  'admin.import.error.scores-not-allowed':
+    'Recording an import’s final scores needs permission to import games and to score them, and you do not have both in this season. Ask someone who has both to record them.',
   'admin.import.error.season-archived':
     'That season is archived, so it is read-only: nothing can be imported into it, and nothing was changed.',
   'admin.import.error.season-not-found': 'That season is not there any more.',
@@ -240,11 +243,15 @@ export const enAdminImport = {
   // An import's final scores, recorded on publishing or from its button (step 2.336, S-385):
   // the command's own counts, in words.
   'admin.import.recordScores': 'Record the final scores',
+  'admin.import.recorded.failed':
+    'Some imports’ final scores could not be recorded just now. Record them from the import page.',
   'admin.import.recorded.leftAlone_one':
     '{count} was left as it was: its game already has a result, was cancelled, or is scored in the live tracker.',
   'admin.import.recorded.leftAlone_other':
     '{count} were left as they were: their games already have a result, were cancelled, or are scored in the live tracker.',
   'admin.import.recorded.none': 'There were no final scores left to record.',
+  'admin.import.recorded.notAllowed':
+    'Final scores were not recorded: that needs permission to score games as well as to import them, which you do not have in this season. Someone who has both can record them from the import page.',
   'admin.import.recorded.postponed_one': '{count} is waiting: its game was postponed.',
   'admin.import.recorded.postponed_other': '{count} are waiting: their games were postponed.',
   'admin.import.recorded.recorded_one': '{count} final score was recorded.',

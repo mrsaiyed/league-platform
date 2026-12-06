@@ -2,6 +2,7 @@
 // commands for it and says how it went. The league and the person come in as the
 // command context the server built from the session; the form never names them (T-23).
 // Every edit goes to the draft; only `publish` reaches the public schedule.
+import type { SeasonScoresOutcome } from '../fixture-import/index.ts';
 import {
   addDraftGame,
   addDraftRound,
@@ -21,7 +22,6 @@ import {
   swapDraftGames,
   type CommandContext,
   type CommandDeps,
-  type ImportedScoresRecorded,
   type Result,
   type SchedulingTx,
 } from '@srleagues/core';
@@ -149,9 +149,11 @@ export type ScheduleActionOutcome =
       readonly already?: true;
       /**
        * The final scores of the season's imports, recorded after the publish (step 2.336,
-       * S-385): their counts, or `failed`, said beside "published"; absent when none waited.
+       * S-385): their counts, or why none was recorded (`failed`, or `not-allowed` for one
+       * who may import but not score, step 2.346), said beside "published"; absent when none
+       * waited.
        */
-      readonly scores?: ImportedScoresRecorded | 'failed';
+      readonly scores?: Exclude<SeasonScoresOutcome, undefined>;
     }
   | { readonly kind: 'discarded' }
   | {

@@ -15,6 +15,7 @@ import {
   scoreCountsOf,
   scoreCountsText,
   scoreLines,
+  scoresLeftLine,
 } from './imported-scores.ts';
 import { runImportAction } from './run-import-action.ts';
 
@@ -171,5 +172,159 @@ describe("an import's final scores from the website (step 2.336)", () => {
       key: 'admin.import.done.record-scores',
       problem: false,
     });
+  });
+});
+
+// Step 2.346 (from 2.336's note): one refused or failed import neither stops the rest nor
+// leaves the person without the reason.
+describe("a season's import scores, when one is refused or fails (step 2.346)", () => {
+  const scheduler = '01900000-0000-7000-8000-0000000000b2';
+  const later = {
+    name: 'later-weeks.csv',
+    text: [
+      'Date,Time,Home,Away,Venue,Court,Home score,Away score',
+      '2027-01-23,18:00,Lions,Hawks,Central Gym,Court 1,58,49',
+    ].join('\n'),
+  };
+
+  /**
+   * Two applied imports carrying three scores, published, recorded by a scheduler whose
+   * record of import `n` (in the order tried) the test refuses or breaks: `refuse` takes
+   * the scheduler's grant away inside that transaction only, so the command itself says
+   * `not-allowed`, as for one who may import but not score; `fail` throws in it.
+   */
+  async function twoImports(refuse: readonly number[], fail: readonly number[] = []) {
+    let granted = true;
+    const grant = {
+      id: '01900000-0000-7000-8000-0000000000c1',
+      accountId: scheduler,
+      role: 'scheduler' as const,
+      scope: { type: 'league' as const },
+      grantedByAccountId: owner,
+      revokedAt: null,
+    };
+    const reader: AccessReader = {
+      ...access,
+      activeGrantsOf: async (account) => (granted && account === scheduler ? [grant] : []),
+    };
+    const world = testWorld(() => reader);
+    const ports = standInFixtureImport(world);
+    const as: CommandContext = { leagueId, accountId: scheduler, requestId: 'r5' };
+    const seasonId = (await ports.currentSeasonOf(leagueId))?.id ?? '';
+    for (const one of [file, later]) {
+      const up = await runImportAction('upload', { text: {}, file: one }, as, ports.deps, seasonId);
+      if (!up.ok) throw new Error(up.code);
+      const read = await getFixtureImport(as, { importId: up.importId }, ports.deps);
+      if (!read.ok) throw new Error(read.error.code);
+      const apply = await runImportAction(
+        'apply',
+        { text: { importId: up.importId, version: String(read.value.version) } },
+        as,
+        ports.deps,
+        seasonId,
+      );
+      if (!apply.ok) throw new Error(apply.code);
+    }
+    const draft = await getScheduleDraft(as, { seasonId }, world.deps);
+    if (!draft.ok || draft.value.draft === null) throw new Error('no draft');
+    const published = await publishSchedule(
+      as,
+      {
+        seasonId,
+        basedOnRevision: draft.value.latestRevision,
+        draftId: draft.value.draft.id,
+        version: draft.value.draft.version,
+      },
+      world.deps,
+    );
+    if (!published.ok) throw new Error(published.error.code);
+    // Transaction 1 lists the imports; 2 and 3 record them, one each.
+    let count = 0;
+    const deps: typeof ports.deps = {
+      ...ports.deps,
+      transaction: async (context, work) => {
+        count += 1;
+        const n = count - 1;
+        if (fail.includes(n)) throw new Error('the database went away');
+        granted = !refuse.includes(n);
+        try {
+          return await ports.deps.transaction(context, work);
+        } finally {
+          granted = true;
+        }
+      },
+    };
+    const waiting = async () => {
+      const listed = await listFixtureImports(as, { seasonId }, ports.deps);
+      return listed.ok ? listed.value.map((p) => p.scoresWaiting).sort() : [];
+    };
+    return { ports, as, seasonId, deps, waiting, tried: () => count - 1 };
+  }
+
+  it('says why when every import is refused, and records none', async () => {
+    const { seasonId, deps, as, waiting, tried } = await twoImports([1, 2]);
+    expect(await recordSeasonScores(as, seasonId, deps)).toBe('not-allowed');
+    expect(tried()).toBe(2);
+    expect(await waiting()).toEqual([1, 2]);
+  });
+
+  it('records the rest after a refused import, and says why one was left', async () => {
+    const { seasonId, deps, as, waiting, tried } = await twoImports([1]);
+    const outcome = await recordSeasonScores(as, seasonId, deps);
+    expect(tried()).toBe(2);
+    expect(outcome).toMatchObject({ left: 'not-allowed' });
+    const recorded = typeof outcome === 'object' ? outcome.recorded : -1;
+    expect(recorded === 1 || recorded === 2).toBe(true);
+    expect((await waiting()).filter((n) => n > 0)).toHaveLength(1);
+  });
+
+  it('records the rest after an import that failed, and says some were left', async () => {
+    const { seasonId, deps, as, waiting, tried } = await twoImports([], [1]);
+    const outcome = await recordSeasonScores(as, seasonId, deps);
+    expect(tried()).toBe(2);
+    expect(outcome).toMatchObject({ left: 'failed' });
+    expect((await waiting()).filter((n) => n > 0)).toHaveLength(1);
+  });
+
+  it("the import page's button says the scores need both permissions", async () => {
+    // Transaction 0 here reads the import (refused there, "not allowed to import" is true);
+    // 1 is the record itself, refused as for one who may import but not score.
+    const button = async (refuse: readonly number[]) => {
+      const { ports, as, seasonId, deps } = await twoImports(refuse);
+      const listed = await listFixtureImports(as, { seasonId }, ports.deps);
+      const importId = listed.ok ? (listed.value[0]?.id ?? '') : '';
+      const result = await runImportAction(
+        'record-scores',
+        { text: { importId } },
+        as,
+        deps,
+        seasonId,
+      );
+      return { importId, result };
+    };
+    expect((await button([])).result).toMatchObject({ ok: true });
+    const { importId, result: refused } = await button([1]);
+    expect(refused).toMatchObject({ ok: false, code: 'scores-not-allowed' });
+    const notice = importNotice(
+      { screen: 'import', thing: importId, said: importSaid(refused, 'record-scores') },
+      importId,
+    );
+    expect(notice).toMatchObject({ key: 'admin.import.error.scores-not-allowed', problem: true });
+  });
+
+  it('carries why some were left in the fixed words, and says it', () => {
+    const counts = { recorded: 2, waiting: 0, refused: 0, leftAlone: 0, postponed: 0 };
+    expect(scoreCountsText({ ...counts, left: 'not-allowed' })).toBe('2-0-0-0-0-not-allowed');
+    expect(scoreCountsOf('2-0-0-0-0-not-allowed')).toEqual({ ...counts, left: 'not-allowed' });
+    expect(scoreCountsOf('2-0-0-0-0-failed')).toEqual({ ...counts, left: 'failed' });
+    expect(scoreCountsOf('2-0-0-0-0-other')).toBeUndefined();
+    expect(scoreLines({ ...counts, left: 'not-allowed' })).toEqual([
+      '2 final scores were recorded.',
+      scoresLeftLine('not-allowed'),
+    ]);
+    expect(scoresLeftLine('not-allowed')).toMatch(/permission to score games/);
+    expect(scoreLines({ ...counts, recorded: 0, left: 'failed' })).toEqual([
+      scoresLeftLine('failed'),
+    ]);
   });
 });
