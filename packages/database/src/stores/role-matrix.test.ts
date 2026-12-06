@@ -2307,7 +2307,7 @@ const gameCommandRows: readonly Row[] = [
     'read the rosters for the tracker',
     'games.score',
     async (league, program) => ({ gameId: (await gameIn(league, program)).gameId }),
-    (c, i) => readTrackerRosters(c, i, gamesDeps),
+    (c, i) => readTrackerRosters(c, i, trackerDeps),
   ),
   // Ending a tracked game (T6 §7): whoever may score it. The game is live with one
   // basket recorded by its tracker, so it can be ended.
