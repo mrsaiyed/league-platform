@@ -2,6 +2,10 @@
 
 This is the sitting where you build the demo league for the association (step 2.271): a league of the school kind, its districts and member schools, and Al-Hadi's games from the tracker, so the association sees what every school would have if it was offered through us. You do it yourself, at your own computer. Nothing here publishes anything: the league stays unpublished until you publish it.
 
+This is the procedure “load the demo league”. Its step 4 is the Al-Hadi transfer, which [Running the Al-Hadi transfer](run-the-al-hadi-transfer.md) explains on its own.
+
+> **Drilled on 2026-12-06 on made-up data** (step 2.82, T-165): what was done and found is under [The drill](#the-drill). Runs 2 and 3 need the founder.
+
 ## The hard limits (read these first)
 
 - **Real data never goes into the test copy.** The test copy (the practice Supabase project) holds only made-up data, and AI sessions may use it. So the real school and district names and Al-Hadi's real backup go only into the real database, in the third run below, never into the test copy.
@@ -140,6 +144,17 @@ In League settings:
 - "Hide from search engines": on. A league with children in it is never shown by search engines anyway.
 - "Names on public pages": leave children as first name and last initial, and never switch on "Children's full names".
 
+### 7. Before you publish: confirm the privacy choices
+
+The league has under-18s, so it cannot be published until its privacy choices are confirmed (P3 section 3): publishing is held back (P3 calls it a “must fix”) until "Names on public pages" has been saved by the league itself. Confirm all four, then publish (S-366, decided for you):
+
+- **Names on public pages** (League settings, "Privacy and public site"): "First name and last initial for everyone, adults and children", and press save even though it already shows that choice. "Children's full names" stays off.
+- **Player pages** (League settings, "Features"): off, as a youth league starts.
+- **Statistics**: "Who sees a new team's statistics" (League settings) on "Only the team's staff and the league's admins". Then, in each team's page, "Who sees this team's statistics": "Everyone" only for the school that keeps statistics (Al-Hadi's), and staff only for every other school.
+- **The league finder** (League settings, "Profile"): "List the league in the league finder" off. The demo is shown by its link.
+
+Then look at a public page signed out (a private window): no full surname anywhere, no player page, and statistics only for Al-Hadi's school.
+
 ## The practice run
 
 The whole chain is practised on the made-up association, Larkvale, and a made-up backup, by one test. In this project's folder:
@@ -156,3 +171,14 @@ It makes a league, chooses the school kind, loads the districts and schools from
 - **Not yet run on the test copy itself.** The `--hosted` way is tested on made-up databases on this computer only; run 2 is its first run on the test copy, and it goes before run 3 for that reason. The whole tracker transfer with a backup has been run on a database in memory, not yet on a hosted one.
 - **The “keeps statistics” switch** (S-237) is designed in [League types and presets](../design/league-types-and-presets.md), section 3, but not built.
 - **The school kind cannot be chosen at the terminal**: only the set-up screens choose it.
+
+## The drill
+
+**Drilled on 2026-12-06 on made-up data** (step 2.82), on this computer, by a builder session, on PGlite databases only. Nothing real was opened.
+
+1. `npx vitest run packages/database/src/transfers/association-demo.test.ts`: 2 passed. It makes the league, chooses the school kind, loads the districts and schools, puts one school's games in the schedule, brings them from a made-up backup, and checks the names rule for under-18s.
+2. `npm run seed`: the made-up league of the demo's shape, Larkvale, loaded in 17 seconds with its tracked school's games transferred, its tracked school's statistics for everyone and every other school's for staff only, as step 7 asks.
+3. The Al-Hadi transfer's own command on the seed's made-up backup: see [Running the Al-Hadi transfer](run-the-al-hadi-transfer.md#the-drill).
+4. Step 7's switches were checked against the words League settings shows (`packages/site/src/messages/en/admin-settings.ts`, `packages/site/src/messages/en/admin-teams.ts`); the publish check's privacy item and the switches are opened in a real browser on every run by the kept browser tests `privacy-names-test` and `league-profile-test`, which this drill did not rerun.
+
+Not drilled: needs the founder. Run 2 on the test copy and run 3 on the real database (their logins, the certificate files, Al-Hadi's real backup and the school's written yes), the terminal's `--hosted` commands of steps 1, 2 and 4, and publishing itself.

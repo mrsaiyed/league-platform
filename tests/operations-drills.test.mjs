@@ -8,7 +8,14 @@ import path from 'node:path';
 import test from 'node:test';
 
 const root = path.join(import.meta.dirname, '..');
-const pages = ['respond-to-an-incident.md', 'game-night-checklist.md'];
+// Step 2.82 (T-1022): the four procedures of stage 2's records are drilled the same way.
+const pages = [
+  'respond-to-an-incident.md',
+  'game-night-checklist.md',
+  'run-the-al-hadi-transfer.md',
+  'transfer-faraj-history.md',
+  'association-demo.md',
+];
 const read = (name) => fs.readFileSync(path.join(root, 'docs/operations', name), 'utf8');
 const scripts = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).scripts;
 

@@ -2,6 +2,8 @@
 
 This is the sitting where Faraj's past seasons, teams, players and games come into the platform (step 2.258). You do it yourself, at your own computer. It takes about half an hour the first time. The transfer never publishes the league: it stays unpublished until you publish it.
 
+> **Drilled on 2026-12-06 on made-up data** (step 2.82, T-165): what was done and found is under [The drill](#the-drill). The test copy and the real database need the founder.
+
 You do it three times, in this order, and only go on when the one before went well:
 
 1. **Practice** on your own computer (a database folder on it, nothing on the internet).
@@ -21,7 +23,7 @@ In **PowerShell**, in this project's folder. Use your own export's file in place
 
 ```powershell
 npm run seed
-npm run league:make -- --name "Faraj Practice" --short-name faraj-practice --who-plays adults --city Springfield --time-zone America/Chicago --contact-email hello@example.test --owner-email owner@example.test --season "Practice season" --season-starts none --season-ends none --clock running --mercy-lead none --team-fouls-reset period --as you@example.test
+npm run league:make -- --name "Faraj Practice" --short-name faraj-practice --sport basketball --who-plays adults --city Springfield --time-zone America/Chicago --contact-email hello@example.test --owner-email owner@example.test --season "Practice season" --season-starts none --season-ends none --clock running --mercy-lead none --team-fouls-reset period --as you@example.test
 npm run transfer:source -- --from $HOME\faraj-export\faraj_data.json --league faraj-practice --as owner@example.test
 npm run transfer:source -- --from $HOME\faraj-export\faraj_data.json --league faraj-practice --as owner@example.test --apply
 npm run check:source-totals -- --from $HOME\faraj-export\faraj_data.json --league faraj-practice
@@ -226,3 +228,14 @@ A dry run says the record "would be kept"; only a run with `--apply` keeps it. E
 ## If it stops halfway
 
 Nothing is lost and nothing is published. If you closed the window, open a new one and type the two addresses again first. Run the same `--apply` command again: it finds everything the first run made ("Already there") and carries on from where it stopped. When that `--apply` has finished without stopping, run the totals check (the `check:source-totals` line) again, so the totals are checked on what is there now. If it says the league was published while it ran, it stopped on purpose (the transfer only goes into an unpublished league): ask for help before going on. If it stops again with "Something unexpected went wrong", stop and ask for help; do not delete anything.
+
+## The drill
+
+**Drilled on 2026-12-06 on made-up data** (step 2.82), on this computer, by a builder session, on a PGlite database in the lane's folder, with a made-up export in the hand-over's single-file shape (`{ "tables": {...} }`, two seasons, four teams; the one the `awards-page-test` browser test writes). Nothing real was opened.
+
+1. `npm run seed`, then the `npm run league:make` line of "1. Practice on your own computer", answered `yes`. **Found:** the line did not give the sport, so it asked "Sport" before "Make it?"; `--sport basketball` is now in the line, and with it the only question was "Make it?".
+2. The transfer's dry run, then `--apply`: the export was read in full, and the report listed what it could not place (one thing, kept in the export) and what it left behind.
+3. `npm run check:source-totals`: "Checked 4 teams' records and points and 1 players' season totals against the export … Everything matches: no difference."
+4. `--apply` a second time: "Made: 0 seasons, 0 divisions, 0 teams, 0 people …" and "Already there from an earlier run, left as they are: 2 seasons, 2 divisions, 4 teams, 4 people, 4 roster places, 3 games, 3 results, 7 awards …": nothing changed.
+
+Not drilled: needs the founder. The practice site's look (`npm run dev:web` with `LOCAL_SOURCE_EXPORT`) was not opened in this drill (the browser tests that start it with a made-up export, such as `awards-page-test`, open it on every run), and neither run 2 on the test copy nor run 3 on the real database was tried: both need the founder's logins and certificate files, and run 3 Faraj's real export. The founder's run on real data is the proof, and is a line of the stage report's checklist.

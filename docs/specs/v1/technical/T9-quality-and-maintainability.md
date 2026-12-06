@@ -66,7 +66,7 @@ A change cannot be merged unless all of these pass. They run automatically.
 
 ## 5. Decision records
 
-Technical choices that are not obvious are written as a page each in `docs/architecture/decisions/`: what was decided, what else was considered, and what would make us revisit it. The repository already has five. The choices in T1 become records when stage 1 starts.
+Technical choices that are not obvious are written as a page each in `docs/architecture/decisions/`: what was decided, what else was considered, and what would make us revisit it. The choices in T1 became records in stage 1 (041 to 048). Stage 2's main choices each have one (step 2.82): where setting values are stored (019), the live updates stand-in and its browser half (021, 051), page cache labels (106), what the tracker keeps on the device (024, 054) and the two transfer formats (111).
 
 ## 6. Accessibility
 
