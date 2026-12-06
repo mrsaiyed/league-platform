@@ -4,6 +4,8 @@ Moved out of `STATUS.md` on 2026-11-22 so that the status stays short (USAGE.md,
 
 ## Entries
 
+- 2026-12-06 07:01 UTC — Step 2.347 landed (lane/2.347-home-live, 42c6b6a): a league home draws its live games exactly once whatever its blocks (with the first banner, else at the top of the first column, else alone); only the first upcoming block draws the awaiting list (S-400; T-1083, T-1084 unused). Not looked at: live games at 390 on a home with no banner.
+
 - 2026-12-06 06:54 UTC — Step 2.338 landed (lane/2.338-other-engines, 3b2a004): GitHub's new job web-browser-engines runs seven browser tests (public home, standings, team and game pages, sign-in with a code, the scoring screen, Edit site) on WebKit and Firefox at phone size, and all pass on both; the tests found by engine differences were made engine-neutral, nothing dropped; on the scoring screen the two-finger step and the slowed-processor timing run on Chromium only (T-1057 to T-1059). A real iPhone in a hand is still the founder's.
 
 - 2026-12-06 06:22 UTC — Step 2.345 landed (lane/2.345-site-polish, 61cd085): one site page that does not parse falls back alone and the league's good pages stay; two empty recent-results blocks draw one 'no games' panel; the upcoming block's title follows its count; a team page's tab reads the team's name and the league's (T-1077, T-1079, S-396, S-397; T-1078 unused).
