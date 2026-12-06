@@ -12,6 +12,7 @@
 // 2.185): the game's id, what was done and the round it was in.
 import { gameAnchor, type ScheduleDraftView } from '@srleagues/core';
 import type { SavedNotice } from '../../server/saved-notice.ts';
+import { scoreCountsText } from '../fixture-import/index.ts';
 import { generateAnchor } from './generate-anchor.ts';
 import { keptTyped } from './generate-request.ts';
 import type {
@@ -53,6 +54,7 @@ const answerWords = [
   'saved',
   'already',
   'removed',
+  'scores',
   'after',
   'problem',
   'reason',
@@ -252,6 +254,10 @@ export function answerParams(outcome: ScheduleActionOutcome): {
   const query: Record<string, string> = {
     done: outcome.kind,
     ...(outcome.kind === 'published' && outcome.already === true ? { already: '1' } : {}),
+    // The imports' final scores recorded with it (step 2.336): fixed words, counts or failed.
+    ...(outcome.kind === 'published' && outcome.scores !== undefined
+      ? { scores: outcome.scores === 'failed' ? 'failed' : scoreCountsText(outcome.scores) }
+      : {}),
   };
   // How many games the publish moved to the bin, for "Moved to the bin" with the way back.
   if (outcome.kind === 'published' && (outcome.removed ?? 0) > 0) {

@@ -11,6 +11,7 @@ import {
   applyPeopleImport,
   getFixtureImport,
   getPeopleImport,
+  recordImportedScores,
   startPeopleImport,
   undoPeopleImport,
   maxReportBytes,
@@ -18,6 +19,8 @@ import {
   undoFixtureImport,
   type CommandContext,
   type CommandDeps,
+  type ImportedScoresRecorded,
+  type ImportScoresTx,
   type PeopleImportTx,
 } from '@srleagues/core';
 
@@ -32,6 +35,8 @@ export const importActions = [
   'apply-people',
   'undo-people',
   'discard-people',
+  // "Record the final scores" on a past fixtures import (step 2.336, S-385).
+  'record-scores',
 ] as const;
 export type ImportAction = (typeof importActions)[number];
 
@@ -53,6 +58,8 @@ export type ImportActionResult =
       readonly clashCount?: number;
       /** After a people undo: the apply had set "children in full" back to no (S-109). */
       readonly childrenInFullWasCleared?: boolean;
+      /** After "Record the final scores": the command's own counts (step 2.336). */
+      readonly scores?: ImportedScoresRecorded;
     }
   | {
       readonly ok: false;
@@ -135,7 +142,7 @@ export async function runImportAction(
   action: ImportAction,
   fields: ImportFields,
   context: CommandContext,
-  deps: CommandDeps<PeopleImportTx>,
+  deps: CommandDeps<PeopleImportTx & ImportScoresTx>,
   seasonId: string | undefined,
 ): Promise<ImportActionResult> {
   const importId = fields.text['importId'];
@@ -232,6 +239,12 @@ export async function runImportAction(
             childrenInFullWasCleared: undone.value.childrenInFullWasCleared,
           }
         : { ok: false, code: undone.error.code, ...(importId ? { importId } : {}) };
+    }
+    case 'record-scores': {
+      const done = await recordImportedScores(context, { importId }, deps);
+      return done.ok
+        ? { ok: true, importId: importId ?? '', scores: done.value }
+        : { ok: false, code: done.error.code, ...(importId ? { importId } : {}) };
     }
     case 'discard':
     case 'discard-people': {

@@ -443,3 +443,5 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 - Edit site: a link followed in the middle of a run of quick presses may get the next press refused (2.339's note).
 
 - The made-up Still Waters season's rules do not parse ({ version: 1 }) and so draw every standings column: a test of a new league's default columns does not see the default (2.331's note).
+
+- Imported scores: a scheduler who may import but not score is told the scores could not be recorded (not why); recordSeasonScores stops at the first refused import (2.336's note).
