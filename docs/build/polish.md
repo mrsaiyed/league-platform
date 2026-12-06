@@ -443,3 +443,5 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 - 2.347: on a home with no banner the live games use the banner's home-live style inside a plain column, never looked at on a phone; a banner after other blocks draws the live games below them.
 
 - 2.343: the final panel still holds the tab lock; review Lows 3, 4, 7 (a same-tab re-run's brief wait, leaving during the opening, a single unsure tap refused by a batch is told 'refused'); no browser test of a refusing lock manager, a sign-out from a waiting tab, or the release on a read-only screen.
+
+- 2.346: a binned person's jersey can still show on a game page (the game store has no bin mark); recordSeasonScores maps import-not-found to nothing said; the refusal case is tested by removing a grant inside one import's own save (no built-in role imports without scoring).
