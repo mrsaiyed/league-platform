@@ -32,6 +32,7 @@ import {
 import type { EndHandlers, FinalState } from './end-parts.tsx';
 import type { ClockReading } from './game-clock.ts';
 import { endState, refusedEnd } from './play-log.ts';
+import { keepAskingReopen } from './reopen-retry.ts';
 import { padAtRest, type PadMode } from './scoring-moves.ts';
 import { tapTaken, type Tap, type TapRest } from './tap-rest.ts';
 import type {
@@ -48,8 +49,6 @@ import type {
 export const sendingForMs = 1500;
 /** How often the league is asked again about reopening while it has not answered. */
 const offerAgainMs = 15_000;
-/** How often a Reopen that met no connection is asked again by itself (point 7). */
-const reopenAgainMs = 5_000;
 /** How often the minutes left to reopen are counted again. */
 const minutesEveryMs = 20_000;
 
@@ -277,11 +276,13 @@ export function useEndGame(args: EndGameArgs): EndGame {
   useEffect(() => {
     if (reopenRetry === null) return;
     if (!retryStands) return setReopenRetry(null);
-    const timer = window.setInterval(() => {
-      if (wanted.current.kind !== 'reopen') return setReopenRetry(null);
-      void during(() => askReopen(reopenRetry));
-    }, reopenAgainMs);
-    return () => window.clearInterval(timer);
+    // On the controller's clock (point 7, T-1075), every 5 seconds while asked.
+    return keepAskingReopen({
+      after: controller.after,
+      stands: () => wanted.current.kind === 'reopen',
+      ask: () => void during(() => askReopen(reopenRetry)),
+      stopped: () => setReopenRetry(null),
+    });
     // `wanted` and `during` are the screen's own for its whole life.
   }, [reopenRetry, retryStands, controller]);
 

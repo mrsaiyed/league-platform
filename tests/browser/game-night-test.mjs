@@ -7,8 +7,9 @@
 // by taps (tracker-driver.mjs, as scoring-screen-test.mjs taps), while a visitor's phone shows
 // the game's public page: each play, one by one, is on that second screen within 2 seconds,
 // measured from the tap until the page shows the play's words and the score it makes. Then
-// the made-up owner takes the game over on a second tablet's scoring screen: the first one
-// says it can score no more, the owner taps on, each play still on the second screen within
+// a second made-up scorekeeper, an account holding only the scorekeeper role (step 2.344),
+// takes the game over on a second tablet's scoring screen: the first one says it can score
+// no more, the second scorekeeper taps on, each play still on the second screen within
 // 2 seconds, and ends the game. The standings and the statistics move by the numbers counted
 // from the plays tapped, and the Bears, whose players' numbers are for their staff only, are
 // named on none of these pages. Accessibility checks (T-186) on every page the visitor opens.
@@ -20,7 +21,7 @@
 // database has no live service (database-ports.ts, `liveFeed: null`; steps 2.124 and 2.116),
 // so a watcher there asks for the snapshot every 5 seconds; this walk is on the stand-in.
 import { leagueUrl } from '@srleagues/core';
-import { court, owner, scorekeeper, starters, trackerPath } from './tracker-driver.mjs';
+import { court, scorekeeper, secondScorekeeper, starters, trackerPath } from './tracker-driver.mjs';
 import {
   accessibilityProblems,
   buildNext,
@@ -70,9 +71,9 @@ const plays = [
   ['keeper', 'home', 5, 'p2'],
   ['keeper', 'home', 7, 'p2'],
   ['keeper', 'away', 7, 'p2'],
-  ['owner', 'home', 9, 'p2'],
-  ['owner', 'away', 9, 'p3'],
-  ['owner', 'home', 11, 'p1'],
+  ['second', 'home', 9, 'p2'],
+  ['second', 'away', 9, 'p3'],
+  ['second', 'home', 11, 'p1'],
 ];
 const pointsOf = (act) => ({ p1: 1, p2: 2, p3: 3 })[act] ?? 0;
 /** Counted from the plays: each team's points, and Max's (the Hawks' #3). */
@@ -284,8 +285,8 @@ if (browser) {
   );
 
   await step('a second scorekeeper takes the game over on another tablet', async () => {
-    tablets.owner = await scoringTablet(owner);
-    note('the second tablet was asked to take the game over', tablets.owner.tookOver);
+    tablets.second = await scoringTablet(secondScorekeeper);
+    note('the second tablet was asked to take the game over', tablets.second.tookOver);
     // The first tablet learns it by its next renewal of the hold (T-295) and says so.
     const keeper = tablets.keeper.page;
     await keeper
@@ -302,7 +303,7 @@ if (browser) {
   await step(
     'each of the second scorekeeper’s taps is on the second screen within 2 seconds',
     async () => {
-      for (const p of plays.filter((p) => p[0] === 'owner')) await play(p);
+      for (const p of plays.filter((p) => p[0] === 'second')) await play(p);
     },
   );
   console.log(`game night: each play reached the second screen in ${took.join(', ')} ms`);
@@ -314,7 +315,7 @@ if (browser) {
   );
 
   await step('the second scorekeeper ends the game', async () => {
-    const { c } = tablets.owner;
+    const { c } = tablets.second;
     await c.endGame();
     await c.root.locator('[data-final="saved"]').waitFor({ timeout: 20_000 });
     note('the game is ended and saved', true);

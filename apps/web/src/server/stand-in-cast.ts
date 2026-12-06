@@ -60,6 +60,11 @@ export const standInPeople = {
    * names were asked does. Every other made-up person has answered it already.
    */
   unnamed: { accountId: id(0xb0), token: 'local-unnamed-token' },
+  /**
+   * A second scorekeeper of the live league, holding that role alone and nothing else
+   * (step 2.344): the game-night test's takeover is by them, not by the owner.
+   */
+  secondScorekeeper: { accountId: id(0xb1), token: 'local-second-scorekeeper-token' },
 } as const satisfies Record<string, MadeUpPerson>;
 
 function league(

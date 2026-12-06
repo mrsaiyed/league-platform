@@ -4,6 +4,7 @@ export type { DrawPage, FittedLeaders, HomeBlockData } from './home-block-data.t
 export { HomeLeaders } from './home-leaders.tsx';
 export { SchedulePage } from './schedule-page.tsx';
 export { GameList, scoringAddressOf } from './schedule-views.tsx';
+export { homeNextTitle } from './home-lists.ts';
 // "Score this game" for the signed-in person who may, read after the page (step 2.153).
 export { GameCorrection, GameOffer } from './score-game-button.tsx';
 export { offersAskedAtOnce, type ScoringOfferReply } from './scoring-offers.ts';

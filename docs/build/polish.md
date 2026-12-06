@@ -400,12 +400,6 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 
 - 2.307: no case sets a draft unlike the release and shows `findPublishedPages` returns the release; add one before 2.308 writes drafts.
 
-- 2.307: two `recent-results` blocks with no games draw the "no games" panel twice; a home with no banner hides live games, two banners draw them (and the page title) twice.
-
-- 2.307: with `count`, the upcoming block's title still comes from the default `next`, and every upcoming block draws `awaiting`.
-
-- 2.307: one page that does not parse drops the league's good pages too (`database-league-sites.ts`); parse page by page, or record the whole-document fallback in T-937.
-
 - 2.307: `no-import-cycle.test.ts` misses `import('...')`, `import '...'` and imports through `server/` and `app/`.
 
 - 2.309: placeStartingPages compares pages with plain JSON.stringify; the database reorders keys, so a transfer re-run reports kept-yours instead of already (sort keys, as 2.311 does)
@@ -415,8 +409,6 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 - 2.314: the contrast refusal is only in the web action (T-961); a design saved another way is not checked; no preview sizes, drag, history; no boxes for spacing, backdrop, logo — the contrast refusal is core's now: done in 2.322 (T-970); the rest stays
 
 - 2.317: where an undated award-only week sorts on the schedule page is not checked; two non-current undated seasons still sort by name (2.316) — done in 2.322
-
-- 2.190: a team's page tab reads 'Team · League', not the team's own name (needs generateMetadata on the team page); the right-to-left box score and the pencil were not pictured
 
 - 2.88: other browser tests still use only the hand-written accessibility checks; moderate and minor axe findings not looked at
 
@@ -447,3 +439,9 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 - Imported scores: a scheduler who may import but not score is told the scores could not be recorded (not why); recordSeasonScores stops at the first refused import (2.336's note).
 
 - Reopened tracked game: a kept team's real roster member who later goes to the bin returns on the scoring screen as a Player n tile (no name; same league and team); each rosters refresh reads the whole saved game even with no kept side (2.342 review).
+
+- 2.341 review Lows: endOfPeriod after back-and-forth periods; a clock set after a correction restamps; playTimeKey lives in core, not contracts; a clock set back mid-period now lists plays by game time; a live game's pushed recent plays are put on top by the browser, not reordered.
+
+- 2.344: the use-end-game hook is not rendered in any test (its wiring to keepAskingReopen read only); the database seed has no second scorekeeper, so game night is proved on the stand-in only.
+
+- 2.307 (left by 2.345): a home with no banner hides live games and two banners draw them twice; every upcoming block draws the awaiting list; the team page reads the team twice (title and page); a document with an unknown top-level key or another version still falls back whole; the 2.190 pictures (right-to-left box score, pencil) were never taken.

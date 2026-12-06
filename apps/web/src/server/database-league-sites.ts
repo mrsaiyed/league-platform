@@ -13,7 +13,7 @@
 // league the gate has already let the person see (U-9).
 import type * as DatabaseModule from '@srleagues/database';
 import type { DatabaseHandle } from '@srleagues/database';
-import { parsePagesDocument } from '@srleagues/contracts';
+import { pageKeys, parsePagesDocument, type PagesDocument } from '@srleagues/contracts';
 import { parseDesignDocument } from '@srleagues/site';
 import { isDatabaseId as isId } from './database-id.ts';
 import type { LeagueSiteLookup } from './league-site.ts';
@@ -44,7 +44,43 @@ export const designNotDrawn =
   "A league's published design does not pass the design's schema, so its pages are drawn in the neutral design until a design is published again (record 073).";
 
 export const pagesNotDrawn =
-  "A league's published pages do not pass the pages' schema, so they are drawn in their default documents until pages are published again (step 2.307).";
+  "A league's published pages do not pass the pages' schema, so those that do not pass are drawn in their default documents until pages are published again (step 2.307, T-1077).";
+
+/**
+ * A stored pages document checked page by page (T-1077): the whole document when it
+ * passes; otherwise, when its frame is sound (version 1, an object of pages), each page
+ * that passes alone is kept and each that does not falls back to its default alone. A
+ * document whose frame is not sound is drawn wholly in the defaults. `dropped` says
+ * something was not drawn, to be reported.
+ */
+export function pagesPageByPage(stored: unknown): {
+  readonly pages: PagesDocument | undefined;
+  readonly dropped: boolean;
+} {
+  const whole = parsePagesDocument(stored);
+  if (whole.ok) return { pages: whole.pages, dropped: false };
+  if (typeof stored !== 'object' || stored === null || Array.isArray(stored)) {
+    return { pages: undefined, dropped: true };
+  }
+  const frame = stored as { readonly [key: string]: unknown };
+  const framed =
+    frame.version === 1 &&
+    Object.keys(frame).every((key) => key === 'version' || key === 'pages') &&
+    typeof frame.pages === 'object' &&
+    frame.pages !== null &&
+    !Array.isArray(frame.pages);
+  if (!framed) return { pages: undefined, dropped: true };
+  const given = frame.pages as { readonly [key: string]: unknown };
+  const kept: { [key: string]: unknown } = {};
+  for (const key of pageKeys) {
+    if (!Object.hasOwn(given, key)) continue;
+    const one = parsePagesDocument({ version: 1, pages: { [key]: given[key] } });
+    if (one.ok) kept[key] = one.pages.pages?.[key];
+  }
+  if (Object.keys(kept).length === 0) return { pages: undefined, dropped: true };
+  const rebuilt = parsePagesDocument({ version: 1, pages: kept });
+  return { pages: rebuilt.ok ? rebuilt.pages : undefined, dropped: true };
+}
 
 /** How often one release that cannot be drawn is reported again: once an hour. */
 const reportEveryMs = 60 * 60 * 1000;
@@ -96,16 +132,15 @@ export function databaseLeagueSites(
         [kept.description, kept.about, kept.rules, kept.contactLink].some((text) => text !== null));
     const texts = written ? { texts: kept } : {};
     // The league's pages (step 2.307, T-937), only when its release holds a document for
-    // some page: checked again here, and drawn in their defaults when they do not pass.
+    // some page: checked again here, page by page, each drawn in its default when it does
+    // not pass.
+    // A page that does not pass falls back alone; the good ones are kept (T-1077).
     const stored = found.publishedPages;
-    const pagesChecked = stored === undefined ? undefined : parsePagesDocument(stored.pages);
-    if (stored !== undefined && pagesChecked?.ok === false) {
+    const pagesChecked = stored === undefined ? undefined : pagesPageByPage(stored.pages);
+    if (stored !== undefined && pagesChecked?.dropped === true) {
       reportOnce(id, stored.number, pagesNotDrawn);
     }
-    const pages =
-      pagesChecked?.ok === true && pagesChecked.pages.pages !== undefined
-        ? { pages: pagesChecked.pages }
-        : {};
+    const pages = pagesChecked?.pages?.pages !== undefined ? { pages: pagesChecked.pages } : {};
     if (found.published === undefined) return { name: found.name, ...words, ...texts, ...pages };
     const checked = parseDesignDocument(found.published.design);
     if (checked.ok) {

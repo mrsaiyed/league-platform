@@ -162,6 +162,8 @@ const grants = [
   }),
   // The made-up person with no name yet (step 2.128), an admin of the empty league only.
   grantOf(17, standInPeople.unnamed.accountId, 'admin', standInLeagues.empty.id),
+  // A second scorekeeper of the live league only (step 2.344): takes a game over.
+  grantOf(18, standInPeople.secondScorekeeper.accountId, 'scorekeeper', standInLeagues.live.id),
 ];
 
 const leagues: readonly (typeof standInLeagues)[keyof typeof standInLeagues][] =
