@@ -15,6 +15,7 @@ import {
 } from '../../people/index.ts';
 import { isFinalScoreOnly } from '@srleagues/contracts';
 import { recordingOf } from '../game-fields.ts';
+import { inPlayOrder } from '../play-order.ts';
 import type { MarkResult } from '../corrected-mark.ts';
 import { rulesOfGame } from '../season-rules-of.ts';
 import { statisticsShown } from '../statistics-kept.ts';
@@ -445,7 +446,9 @@ export async function readGamePage(
     };
   };
 
-  // Play-by-play from the engine's saved plays, with a running score.
+  // Play-by-play from the engine's saved plays, with a running score, in the order the
+  // plays count: a play a correction put in an earlier period stands there (T-1067).
+  const ordered = inPlayOrder(listed);
   const runningScore = { home: 0, away: 0 };
   const periodOfPlay = new Map<string, number>();
   for (const raw of listed) {
@@ -455,7 +458,7 @@ export async function readGamePage(
   }
   const playLines: PlayLine[] = [];
   let period: number | null = null;
-  for (const raw of listed) {
+  for (const raw of ordered) {
     if (!isRecord(raw)) continue;
     const type = playTypes.find((t) => t === raw['type']);
     if (type === undefined) continue;

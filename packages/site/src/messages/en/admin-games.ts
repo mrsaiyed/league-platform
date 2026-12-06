@@ -166,6 +166,11 @@ export const enAdminGames = {
     'This league is archived or suspended, so this box score can be viewed but not changed.',
   'admin.boxScore.tracked.notCorrectable.reason-needed':
     'This game is still being scored live. To edit its box score here, end it on the scoring screen, then reopen it with a reason.',
+  // Step 2.341 (T-1066, S-392): the period a save's new plays land in.
+  'admin.boxScore.tracked.period': 'Period of the new plays',
+  'admin.boxScore.tracked.periodHelp':
+    'A foul or turnover moved to another player keeps the period it was called in. Added plays go where the game ended. Choose a period to put this save’s new plays there instead, at the end of that period.',
+  'admin.boxScore.tracked.periodOwn': 'Each play’s own period',
   'admin.boxScore.tracked.refused.basket-not-in-plays':
     '{cell}: the list of plays does not hold that many of these baskets to take back. Load the grid again to see the plays’ numbers. Nothing was saved.',
   'admin.boxScore.tracked.refused.cell': '{cell}: enter a whole number from 0 to 999.',
@@ -175,6 +180,8 @@ export const enAdminGames = {
     '{cell}: the game’s scoring rules would not take this change. Nothing was saved.',
   'admin.boxScore.tracked.refused.gone':
     'This game can no longer be edited here, so nothing was saved. Load the page again.',
+  'admin.boxScore.tracked.refused.period-not-played':
+    'The game never reached that period. Choose one it was played in. Nothing was saved.',
   'admin.boxScore.tracked.refused.player-not-on-team':
     '{cell}: this player is not on the team’s roster for this game. Nothing was saved.',
   'admin.boxScore.tracked.refused.side-kept-as-team':

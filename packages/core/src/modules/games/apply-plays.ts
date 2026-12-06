@@ -6,7 +6,7 @@
 // (games.correct_tracked_box_score, step 2.65), so there is never a second way of writing
 // plays and the event log always explains the final numbers. The body was moved here
 // from apply-tracker-commands.ts unchanged; what it does is said there.
-import type { PlayTime } from './corrected-play-times.ts';
+import { playTimeKey, type PlayTime } from './corrected-play-times.ts';
 import {
   isTablePlayerCommand,
   playSourceKey,
@@ -358,8 +358,12 @@ export async function applyPlays(p: PlaysToApply): Promise<PlaysApplied> {
     state = next;
     played = true;
     const { type, ...engineFields } = input;
-    const payload =
+    const sourced =
       p.source === undefined ? engineFields : { ...engineFields, [playSourceKey]: p.source };
+    // A correction's play put at another time keeps that time in its event too (T-1066),
+    // so the log says where it counts, not only the saved state.
+    const putAt = p.playTimes?.get(commandId);
+    const payload = putAt === undefined ? sourced : { ...sourced, [playTimeKey]: putAt };
     seq += 1;
     events.push({ gameId, seq, commandId, type, payload, tappedAt: at, accountId, ...through });
     taken.add(commandId);
