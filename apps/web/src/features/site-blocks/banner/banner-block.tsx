@@ -5,20 +5,24 @@
 import type { BlockOptions } from '@srleagues/contracts';
 import { Hero } from '@srleagues/ui';
 import { t } from '../../../server/messages.ts';
-import { GameList } from '../../schedule-pages/index.ts';
 import type { HomeBlockData } from '../block-data.ts';
+import { LiveGames } from './live-games.tsx';
 
 export function BannerBlock({
   options,
   data,
   titleLevel,
+  withLive,
 }: {
   readonly options: BlockOptions<'banner'>;
   readonly data: HomeBlockData;
   /** 2 in Edit site's mirror, under the editor's own title (step 2.308). */
   readonly titleLevel: 1 | 2;
+  /** Whether this banner draws the live games: only a home's first banner does (2.347). */
+  readonly withLive: boolean;
 }) {
-  const { hrefs, live } = data;
+  const { hrefs } = data;
+  const live = withLive ? data.live : [];
   // The newest champion's plate, when the admin turned it on (step 2.316).
   const reigning = options.champion === true ? data.champions[0] : undefined;
   return (
@@ -52,19 +56,7 @@ export function BannerBlock({
               </span>
             </p>
           )}
-          {live.length > 0 ? (
-            <section className="home-live">
-              <h2 className="ui-kicker home-live-title">{t('home.liveNow')}</h2>
-              <GameList
-                colors={data.colors}
-                leagueId={data.leagueId}
-                games={live}
-                layout="board"
-                across="one"
-                featured
-              />
-            </section>
-          ) : null}
+          {live.length > 0 ? <LiveGames data={data} /> : null}
         </>
       )}
     </Hero>

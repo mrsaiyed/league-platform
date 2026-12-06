@@ -74,6 +74,8 @@ As built (step 2.307, T-937): a league's pages are one document, `{ "version": 1
 
 As built (step 2.316, T-963): the cards of the awards, champion, bracket and trophy blocks are styled in the league site's one stylesheet with the design's variables, never inline per block; the award marks are inline SVG drawn in the design's highlight. The banner's `champion` option (a boolean, off unless set) shows the newest champion's plate; a page whose banner has it reads the champions as the champion card and trophy do.
 
+As built (step 2.347, S-400): a home draws its live games exactly once whatever its blocks: with its first banner, or at the top of the page's first column when it has no banner (alone in a column on a home with no blocks); a second banner draws none. The games waiting for a score are drawn once, by the first upcoming block; a later one draws only its games to come. Edit site's preview draws each block alone, so each banner there shows the live games.
+
 - **T-91:** the document is validated when saved and again when published: known section types only, each section's options against that section's own schema, and size limits (sections per page, text lengths, images per gallery).
 - **T-92:** a section's options hold arrangement and wording, never league data. `standings` says "compact, all divisions"; the teams and records come from the database at display time. This is why restoring an old page never rolls back results (C-3).
 

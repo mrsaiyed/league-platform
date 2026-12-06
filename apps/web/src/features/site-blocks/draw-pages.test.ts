@@ -172,6 +172,82 @@ describe('HomeBlocks', () => {
     expect(at(drawn, 'your-team-mark')).toBeLessThan(at(drawn, 'ui-hero'));
     expect(drawn.split('your-team-mark').length - 1).toBe(1);
   });
+
+  describe('live games and the awaiting list, drawn once whatever the blocks (step 2.347)', () => {
+    const game = (id: string, status: GameView['status']): GameView => ({
+      id,
+      home: { name: `Home ${id}`, score: 3, color: null },
+      away: { name: `Away ${id}`, score: 1, color: null },
+      status,
+      periods: 2,
+      whenText: 'Sat',
+      detailsHref: `/harbor-city/games/${id}`,
+      teamSlugs: [],
+    });
+    const withGames: HomeBlockData = {
+      ...data,
+      empty: false,
+      live: [game('now1', 'live')],
+      awaiting: [game('late1', 'scheduled')],
+      next: [game('next1', 'scheduled')],
+      coming: [game('next1', 'scheduled')],
+    };
+    const drawWith = (sections: PageDocument['sections']) =>
+      renderToStaticMarkup(createElement(HomeBlocks, { page: { sections }, data: withGames }));
+    const count = (drawn: string, mark: string) => drawn.split(mark).length - 1;
+    const banner = (id: string) => ({ id, type: 'banner' as const, options: {} });
+    const text = { id: 'words', type: 'text' as const, options: { title: 'Welcome', body: 'Hi' } };
+
+    it('a home with no banner draws the live games once, at the top of its first column', () => {
+      const drawn = drawWith([text, { id: 'upcoming', type: 'upcoming', options: {} }]);
+      expect(count(drawn, '<section class="home-live"')).toBe(1);
+      expect(count(drawn, '/harbor-city/games/now1')).toBe(1);
+      // At the top of the first column: before "your team" and the first block.
+      expect(drawn.indexOf('<div class="site-column"><section class="home-live"')).toBe(
+        drawn.indexOf('<div class="site-column">'),
+      );
+      expect(at(drawn, '<section class="home-live"')).toBeLessThan(at(drawn, 'your-team-mark'));
+      expect(at(drawn, 'your-team-mark')).toBeLessThan(at(drawn, 'Welcome'));
+    });
+
+    it('a home with one banner draws the live games once, in the banner', () => {
+      const drawn = drawWith([
+        text,
+        banner('top'),
+        { id: 'upcoming', type: 'upcoming', options: {} },
+      ]);
+      expect(count(drawn, '<section class="home-live"')).toBe(1);
+      expect(count(drawn, '/harbor-city/games/now1')).toBe(1);
+      const hero = drawn.indexOf('<header class="ui-hero"');
+      expect(hero).toBeGreaterThan(at(drawn, 'Welcome'));
+      expect(at(drawn, '<section class="home-live"')).toBeGreaterThan(hero);
+    });
+
+    it('a home with two banners draws the live games once, with the first banner', () => {
+      const drawn = drawWith([banner('first'), text, banner('second')]);
+      expect(count(drawn, '<header class="ui-hero"')).toBe(2);
+      expect(count(drawn, '<section class="home-live"')).toBe(1);
+      expect(count(drawn, '/harbor-city/games/now1')).toBe(1);
+      expect(at(drawn, '<section class="home-live"')).toBeLessThan(at(drawn, 'Welcome'));
+    });
+
+    it('a home of nothing but its live games still draws them once', () => {
+      expect(count(drawWith([]), '<section class="home-live"')).toBe(1);
+    });
+
+    it('two upcoming blocks draw the awaiting list once, with the first of them', () => {
+      const drawn = drawWith([
+        { id: 'upcoming', type: 'upcoming', options: {} },
+        text,
+        { id: 'upcoming-2', type: 'upcoming', options: { count: 1 } },
+      ]);
+      expect(count(drawn, 'data-awaiting-list=""')).toBe(1);
+      expect(count(drawn, '/harbor-city/games/late1')).toBe(1);
+      // Both still draw their games to come.
+      expect(count(drawn, '/harbor-city/games/next1')).toBe(2);
+      expect(at(drawn, 'data-awaiting-list')).toBeLessThan(at(drawn, 'Welcome'));
+    });
+  });
 });
 
 describe('AwardsBlocks and the awards block', () => {
