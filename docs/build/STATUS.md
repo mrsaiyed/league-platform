@@ -32,6 +32,10 @@ Learned by the thirtieth lead: (iy) a lane whose plan line is written only in an
 
 Numbers given out by this lead: steps 2.336 to 2.342; T-1032, T-1042 to T-1071 (not all used: T-1033 to T-1035 untouched; T-1050, T-1052, T-1053, T-1056, T-1064, T-1065, T-1067, T-1068, T-1070, T-1071 unused); S-379 to S-393 (not all used). Next free: STEP 2.343, T-1072, S-394, migration 0070, record 112. LINEAGE: the next lead is started by this lead at depth 7.
 
+## The thirty-first Opus lead (`session_01GUxQEgKZsWY68kHF7E1ZYE`, depth 7, started 05:32 UTC on 2026-12-06 by the thirtieth)
+
+THE METER 9% at 05:33 UTC. Machine set up (START-HERE 2a). SHORTCUTS.md CORRECTED: three rows the handover named were already done in code (with scripts off the other not-found pages, T-992 in 2.217 part 3; a half-typed name, kept per person T-327 and forgotten at sign-out 2.325; the reopened game's stand-ins, 2.342) and are removed; the game-night "Final" check already reads state and both scores. OPENED: 2.343 the same scorer's second tab and a delivered End kept (`lane/2.343-second-tab`; T-1072 to T-1074, S-394, S-395; one review), 2.344 game night with a real second scorekeeper and the Reopen retry tested (`lane/2.344-second-keeper`; T-1075, T-1076), 2.345 public-page polish an owner sees (`lane/2.345-site-polish`; T-1077 to T-1079, S-396, S-397). Waiting for the thirtieth lead's pushes of 2.338 and 2.341. Next free: STEP 2.346, T-1080, S-398, migration 0070, record 112.
+
 ## Handover of 2026-12-06, about 01:35 UTC: the twenty-ninth Opus lead (depth 5) hands over (delete this part when everything in it is done)
 
 The twenty-ninth Opus lead (`session_01GUxQEj46mvku6wnEArcmU3`) worked from 22:23 UTC on 2026-12-05. LANDED: 2.100, 2.81 WHOLE (parts 3 and 4), 2.328, 2.326, 2.176 WHOLE (part 3, fixed after GitHub), 2.327, 2.329 (reviewed), 2.330 part 1, 2.82; 2.300 ticked. `main` moved to 4e05ef7 at 01:20 (tracker untouched on 0259e87). THE METER: 1% at 22:24 UTC, 4% at 01:29 UTC on 2026-12-06 (next reset 22:00 UTC on 2026-12-12). Nothing was sent to the window but the hand-over line.
