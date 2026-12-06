@@ -731,6 +731,33 @@ html {
     .ui-card-grid
     > li:has(> .ui-game-card[data-status='scheduled'])
     ~ li:has(> .ui-game-card[data-status='scheduled'])
+    ~ li:has(> .ui-game-card[data-status='scheduled']):where(:not(.ui-frame *)) {
+    display: none;
+  }
+  /* While a game is being played its board already heads the page: the phone then shows
+     the next game that will be played (and a postponed one besides) and the latest one,
+     so the standings are still a few boards down. */
+  .home-next[data-live='true']
+    .ui-card-grid
+    > li:has(> .ui-game-card[data-status='scheduled'])
+    ~ li:has(> .ui-game-card[data-status='scheduled']):where(:not(.ui-frame *)) {
+    display: none;
+  }
+  .home-pair[data-live='true']
+    > .ui-section:first-child
+    .ui-card-grid
+    > li:nth-child(n + 2):where(:not(.ui-frame *)) {
+    display: none;
+  }
+}
+@container ui-frame (max-width: 47.99rem) {
+  /* Counted by what a card is, not by where it stands: a game still to start is put away
+     only when two such games stand before it, whatever else (a postponed game, one that
+     has just gone live) is in the list. */
+  .home-next
+    .ui-card-grid
+    > li:has(> .ui-game-card[data-status='scheduled'])
+    ~ li:has(> .ui-game-card[data-status='scheduled'])
     ~ li:has(> .ui-game-card[data-status='scheduled']) {
     display: none;
   }
@@ -805,6 +832,31 @@ html {
    the column's height, so the two columns end level. Only one of the two titles is ever
    drawn, or read out. */
 @media (min-width: 64rem) {
+  .home-leaders-beside:where(:not(.ui-frame *)) {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    margin-block-start: var(--step-5);
+  }
+  .home-leaders-head:where(:not(.ui-frame *)) {
+    align-items: center;
+    margin-block-end: 0;
+  }
+  .home-leaders-title:where(:not(.ui-frame *)) {
+    display: none;
+  }
+  .league-site .home-leaders-label:where(:not(.ui-frame *)) {
+    display: flex;
+  }
+  .home-leaders-beside > .ui-spot-row:where(:not(.ui-frame *)) {
+    flex: 1 1 auto;
+    grid-auto-rows: 1fr;
+  }
+  .home-leaders-beside .ui-spot:where(:not(.ui-frame *)) {
+    align-content: center;
+  }
+}
+@container ui-frame (min-width: 64rem) {
   .home-leaders-beside {
     display: flex;
     flex: 1 1 auto;
@@ -888,6 +940,28 @@ html {
   font-weight: 600;
 }
 @media (min-width: 64rem) {
+  /* The two columns are one height, and each is a column of its own parts, so what
+     stands last in the shorter one (the leaders under the standings) can take up the
+     difference. */
+  .home-pair[data-tables='few']:where(:not(.ui-frame *)) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: stretch;
+  }
+  .home-pair[data-tables='few'] > .ui-section:where(:not(.ui-frame *)) {
+    display: flex;
+    flex-direction: column;
+  }
+  .home-pair[data-tables='many'] .home-tables:where(:not(.ui-frame *)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+  .home-pair[data-tables='many']
+    .home-tables
+    > :last-child:nth-child(odd):where(:not(.ui-frame *)) {
+    grid-column: 1 / -1;
+  }
+}
+@container ui-frame (min-width: 64rem) {
   /* The two columns are one height, and each is a column of its own parts, so what
      stands last in the shorter one (the leaders under the standings) can take up the
      difference. */
@@ -1099,6 +1173,21 @@ html {
    the top corner of an upright card, so the foot lines of a row of cards stay level. */
 @media (min-width: 48rem) {
   /* The shield keeps the first row, which the mark shares at its end. */
+  .league-site
+    .ui-card-grid[data-layout='teams']
+    .ui-team-card
+    > .ui-emblem:where(:not(.ui-frame *)) {
+    grid-row: 1;
+  }
+  .league-site .ui-card-grid[data-layout='teams'] [data-your-team]:where(:not(.ui-frame *)) {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: start;
+    justify-self: end;
+  }
+}
+@container ui-frame (min-width: 48rem) {
+  /* The shield keeps the first row, which the mark shares at its end. */
   .league-site .ui-card-grid[data-layout='teams'] .ui-team-card > .ui-emblem {
     grid-row: 1;
   }
@@ -1169,6 +1258,11 @@ html {
   margin: 0;
 }
 @media (min-width: 48rem) {
+  .award-cards:where(:not(.ui-frame *)) {
+    grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  }
+}
+@container ui-frame (min-width: 48rem) {
   .award-cards {
     grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
   }
@@ -1312,6 +1406,15 @@ html {
   margin-block-start: calc(-1 * var(--step-5));
 }
 @media (min-width: 48rem) {
+  .public-bracket:where(:not(.ui-frame *)) {
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+  }
+  .bracket-round + .bracket-round:where(:not(.ui-frame *))::before {
+    display: none;
+  }
+}
+@container ui-frame (min-width: 48rem) {
   .public-bracket {
     grid-auto-flow: column;
     grid-auto-columns: 1fr;

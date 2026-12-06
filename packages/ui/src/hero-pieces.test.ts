@@ -18,13 +18,17 @@ import {
   StandingsTable,
   StatStrip,
   TeamCard,
-  displayCss,
+  displayCss as servedCss,
   initialOf,
   lettersWide,
   listRoom,
   nameMeasure,
   titleLines,
 } from '../index.ts';
+
+// The rules as written: the guard that keeps each width rule out of Edit site's frame
+// (T-1029, frame-css.test.ts) taken off; the frame's twins stay and match the same words.
+const displayCss = servedCss.replaceAll(':where(:not(.ui-frame *))', '');
 
 const arabicName = 'نسور الصحراء';
 const render = (el: Parameters<typeof renderToStaticMarkup>[0]) => renderToStaticMarkup(el);

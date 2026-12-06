@@ -19,6 +19,7 @@ import {
   type PageKey,
 } from '@srleagues/contracts';
 import { designToCssText } from '@srleagues/site';
+import { frameClass } from '@srleagues/ui';
 import { notFound } from 'next/navigation';
 import { Fragment, type ReactNode } from 'react';
 import { listSiteReleases, readSiteDraft } from '@srleagues/core';
@@ -510,8 +511,10 @@ export async function EditSitePage({
           dangerouslySetInnerHTML={{ __html: designToCssText(design, '.edit-site-drawn-design') }}
         />
         <div className="edit-site-frame" data-size={size}>
+          {/* With a size chosen the mirror is a frame its blocks answer, as a screen that wide
+              (step 2.330, T-1029): the shared rules' twins ask the frame, not the window. */}
           <div
-            className="edit-site-page edit-site-drawn-design"
+            className={`edit-site-page edit-site-drawn-design${size === undefined ? '' : ` ${frameClass}`}`}
             data-page={page}
             data-design-background={design.colors.background}
           >

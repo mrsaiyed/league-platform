@@ -509,6 +509,10 @@ describe('header, menu and footer', () => {
       // away only when two such games stand before it. A postponed game, or one that has
       // just gone live in its place, takes no coming game's place (the code review found
       // the rule by position could leave no coming game on the phone).
+      // Each rule is written twice (step 2.330 part 2, T-1029): once for the screen's width,
+      // kept out of Edit site's phone preview, and once for the preview's own width.
+      ".home-next .ui-card-grid > li:has(> .ui-game-card[data-status='scheduled']) ~ li:has(> .ui-game-card[data-status='scheduled']) ~ li:has(> .ui-game-card[data-status='scheduled']):where(:not(.ui-frame *))",
+      ".home-next[data-live='true'] .ui-card-grid > li:has(> .ui-game-card[data-status='scheduled']) ~ li:has(> .ui-game-card[data-status='scheduled']):where(:not(.ui-frame *))",
       ".home-next .ui-card-grid > li:has(> .ui-game-card[data-status='scheduled']) ~ li:has(> .ui-game-card[data-status='scheduled']) ~ li:has(> .ui-game-card[data-status='scheduled'])",
       // (The open menu's button and line are checked in the test of the phone header below.)
       // And one fewer while a game is being played (its board already heads the page):
