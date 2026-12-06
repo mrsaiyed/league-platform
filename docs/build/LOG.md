@@ -4,6 +4,8 @@ Moved out of `STATUS.md` on 2026-11-22 so that the status stays short (USAGE.md,
 
 ## Entries
 
+- 2026-12-06 02:33 UTC — Step 2.83 landed (docs/build/STAGE-2-REPORT.md: findings F1 High to F5 Low, each a step 2.331 to 2.335; F3 and part of F4 fixed in the lane).
+
 - 2026-12-06 02:04 UTC — Step 2.330 landed WHOLE (part 2: Edit site's phone, tablet and laptop previews draw the page at their own width by container queries, T-1029, T-1030; one frame test's pinned list mended after GitHub).
 
 - 2026-12-06 01:10 UTC — Step 2.82 landed: record 111 the two transfer formats (T-1021); T9 §5 lists stage 2's records; the four procedures: run-the-al-hadi-transfer.md (new), transfer-faraj-history.md, association-demo.md (step 7: the under-18s privacy confirmation; S-366 decided for you), game-night-checklist.md; each drilled on made-up data (T-1022); league:make says where a draft is published.
