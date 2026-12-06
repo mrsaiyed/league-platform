@@ -515,6 +515,150 @@ if (browser && ownerState !== undefined) {
       }
     },
   );
+
+  // Step 2.339: presses made before the previous one has saved are kept, in order, each
+  // carrying the version the owner's own save before it made; a second window's stale press is
+  // still refused. On a slowed network (each request 400 ms more), scripts on, 390 wide.
+  await step(
+    'scripts on: five quick presses on a slowed network are all kept, in order',
+    async () => {
+      const { context, page } = await owner(true);
+      try {
+        await context.addInitScript(() => {
+          window.__saids = [];
+          new MutationObserver(() => {
+            const said = document.querySelector('[data-said]')?.getAttribute('data-said');
+            if (said && window.__saids.at(-1) !== said) window.__saids.push(said);
+            if (!said && window.__saids.at(-1) !== '-') window.__saids.push('-');
+          }).observe(document, { subtree: true, childList: true, attributes: true });
+        });
+        const sent = [];
+        page.on('request', (request) => {
+          const body = request.method() === 'POST' ? (request.postData() ?? '') : '';
+          const op = /\r\n\r\n(show|hide|up|down|start|options)\r\n/.exec(body)?.[1];
+          const draft = /name="[^"]*draft"\r\n\r\n(\d+)\r\n/.exec(body)?.[1];
+          if (op !== undefined) sent.push({ op, draft: Number(draft) });
+        });
+        const cdp = await context.newCDPSession(page);
+        await cdp.send('Network.enable');
+        await cdp.send('Network.emulateNetworkConditions', {
+          offline: false,
+          latency: 400,
+          downloadThroughput: -1,
+          uploadThroughput: -1,
+        });
+        await page.goto(editor('home', '&design=open'));
+        const order = () =>
+          page
+            .locator('section[data-block]')
+            .evaluateAll((all) => all.map((s) => s.getAttribute('data-block')));
+        const before = await order();
+        const textAt = before.indexOf('text-1');
+        // A shown block other than the banner and the text, to be hidden (and shown again by a stale window).
+        const hideId = await page.locator('section[data-block]').evaluateAll((all) =>
+          all
+            .filter((s) => !s.hasAttribute('data-hidden'))
+            .map((s) => s.getAttribute('data-block'))
+            .find((id) => id !== 'banner' && id !== 'text-1'),
+        );
+        const starting = await page
+          .locator('aside.edit-site-design button[data-starting][aria-pressed="false"]')
+          .first()
+          .getAttribute('data-starting');
+        // Five presses, none waiting for the one before: show, hide, move, move, a design choice.
+        await bar(page, 'banner').getByRole('button', { name: 'Show' }).click();
+        await bar(page, hideId).getByRole('button', { name: 'Hide' }).click();
+        await bar(page, 'text-1').getByRole('button', { name: 'Move up' }).click();
+        await bar(page, 'text-1').getByRole('button', { name: 'Move up' }).click();
+        await page.locator(`aside.edit-site-design button[data-starting="${starting}"]`).click();
+        const kept = await shows(
+          page,
+          ([at, key, hide]) => {
+            const ids = [...document.querySelectorAll('section[data-block]')].map(
+              (s) => s.dataset.block,
+            );
+            return (
+              ids.indexOf('text-1') === at - 2 &&
+              document.querySelector('section[data-block="banner"]:not([data-hidden])') !== null &&
+              document.querySelector(`section[data-block="${hide}"][data-hidden="true"]`) !==
+                null &&
+              document.querySelector(`button[data-starting="${key}"][aria-pressed="true"]`) !== null
+            );
+          },
+          [textAt, starting, hideId],
+        );
+        const saids = await page.evaluate(() => window.__saids);
+        note(
+          'quick presses: shown, hidden, moved twice and the design chosen',
+          kept,
+          `${(await order()).join()} ${saids.join()}`,
+        );
+        note(
+          'quick presses: sent one after another, in the order pressed, each a version on',
+          sent.map((s) => s.op).join() === 'show,hide,up,up,start' &&
+            sent.every((s, i) => i === 0 || s.draft === sent[i - 1].draft + 1),
+          JSON.stringify(sent),
+        );
+        note(
+          'quick presses: no "Someone else changed this page"',
+          saids.length > 0 && !saids.includes('changed-since-read'),
+          saids.join(),
+        );
+        // A text typed, then two quick presses: a move and the text's Save; both kept.
+        await page.goto(editor('home', '&edit=text-1'));
+        await page.locator('form.edit-site-options [name="option-body"]').fill(words);
+        sent.length = 0;
+        await bar(page, 'banner').getByRole('button', { name: 'Move down' }).click();
+        await page.locator('form.edit-site-options button').last().click();
+        note(
+          'quick presses: the typed text kept behind a move',
+          await shows(
+            page,
+            (text) =>
+              document
+                .querySelector('section[data-block="text-1"]')
+                ?.textContent?.includes(text) === true && window.__saids.at(-1) === 'saved',
+            words,
+          ),
+          JSON.stringify(sent),
+        );
+        note(
+          'quick presses: the move went first, then the text',
+          sent.map((s) => s.op).join() === 'down,options',
+          JSON.stringify(sent),
+        );
+        // A second window drawn before this one's save still gets the message.
+        const other = await owner(true);
+        try {
+          await other.page.goto(editor('home'));
+          await page.goto(editor('home'));
+          note(
+            'a save in the first window',
+            (await press(page, bar(page, 'banner').getByRole('button', { name: 'Hide' }))) ===
+              'saved',
+          );
+          note(
+            'the second window: "Someone else changed this page"',
+            (await press(
+              other.page,
+              bar(other.page, hideId).getByRole('button', { name: 'Show' }),
+            )) === 'changed-since-read',
+          );
+          await other.page.goto(editor('home'));
+          note(
+            'the second window: its stale press was not saved',
+            (await other.page
+              .locator(`section[data-block="${hideId}"][data-hidden="true"]`)
+              .count()) === 1,
+          );
+        } finally {
+          await other.context.close();
+        }
+      } finally {
+        await context.close();
+      }
+    },
+  );
 }
 
 await browser?.close();
