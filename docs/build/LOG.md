@@ -4,6 +4,8 @@ Moved out of `STATUS.md` on 2026-11-22 so that the status stays short (USAGE.md,
 
 ## Entries
 
+- 2026-12-06 00:48 UTC — Step 2.330 part 1 landed: pale teams keep a shade of their own color (S-369); play rows use the fitted color; statistics rows named by the first team the reader is shown (S-370). Left: the phone preview.
+
 - 2026-12-06 00:29 UTC — Step 2.329 landed: old-site award notes show their words only to those who may read people (S-363 decided for you); youth awards pages and the player-link case tested, no fault found; reviewed (no High or Medium).
 
 - 2026-12-06 00:02 UTC — Step 2.81 landed whole (part 4): the scoring screen's last six button kinds are named by their shown words (T-1015 to T-1017) and axe runs in scoring-screen-test; every journey's browser test now runs axe and passed on GitHub.
