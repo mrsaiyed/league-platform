@@ -4,6 +4,8 @@ Moved out of `STATUS.md` on 2026-11-22 so that the status stays short (USAGE.md,
 
 ## Entries
 
+- 2026-12-06 04:16 UTC — Step 2.336 landed (Publish this schedule records the season's imported final scores and says the counts; a past import's Record the final scores button; a failure does not undo the publish; S-385, T-1051; association-demo.md step 3 updated).
+
 - 2026-12-06 04:05 UTC — Step 2.331 landed WHOLE (fix 1: a new season starts with the eight standings columns S-79 names, S-384; the account page's Admin and Leave are placed by their order among the row's buttons, T-1049; the rehearsal passes whole).
 
 - 2026-12-06 03:59 UTC — Step 2.339 landed (Edit site's presses are sent one at a time in order, each carrying the version its predecessor's save returned; another window's change is still refused; T-1060).
