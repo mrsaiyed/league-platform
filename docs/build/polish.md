@@ -441,3 +441,5 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 - 2.82: no command writes a made-up tracker backup to a folder, so the founder cannot practise transfer:tracker itself; bad-wifi-visitors-test ran over its 119 s once on GitHub (passed on the next commit).
 
 - Edit site: a link followed in the middle of a run of quick presses may get the next press refused (2.339's note).
+
+- The made-up Still Waters season's rules do not parse ({ version: 1 }) and so draw every standings column: a test of a new league's default columns does not see the default (2.331's note).
