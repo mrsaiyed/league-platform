@@ -437,3 +437,5 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 - 2.176: a person with no name already on a league page who follows an in-app link with scripts on, or gets a copy from a shared cache, is not sent to the name screen (the proxy is skipped); the account read after the page could cover both.
 
 - 2.329 review Low: League settings → Awards' intro still says the names are kept 'for you only' while each name is withheld from an editor without people.read.
+
+- 2.82: no command writes a made-up tracker backup to a folder, so the founder cannot practise transfer:tracker itself; bad-wifi-visitors-test ran over its 119 s once on GitHub (passed on the next commit).
