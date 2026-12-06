@@ -144,6 +144,15 @@ const people = [
 ];
 /** Whether a page's text holds some words, whatever case the page's styles draw them in. */
 const has = (text, words) => text.toLowerCase().includes(words.toLowerCase());
+/**
+ * Whether a figure ("2-0") stands in a page's text as itself, not as part of a longer
+ * number ("12-0", "2-01"). Not `\b`: a card says "Record 2-0" with the word for screen
+ * readers only, and WebKit reads that page's text as "Record2-0" (the space after a hidden
+ * word that is taken out of the line is dropped), so a word boundary is not there (step
+ * 2.338, T-1059).
+ */
+const showsFigure = (text, figure) =>
+  new RegExp(`(?<![0-9])${figure.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![0-9])`).test(text);
 /** What only the stand-in's made-up leagues hold, which must never show on the database. */
 const standInOnly = /Falcons|Badgers|Lions|Tigers|Meteors|Fall 2026|North Valley|Harbor City/i;
 
@@ -368,7 +377,7 @@ if (browser) {
       );
       note(
         `${slug}: the teams page shows a winner's record`,
-        new RegExp(`\\b${league.team.record}\\b`).test(teams.text),
+        showsFigure(teams.text, league.team.record),
         teams.text.slice(0, 300),
       );
       note(`${slug}: nothing of the stand-in on the teams page`, !standInOnly.test(teams.text));
@@ -409,7 +418,7 @@ if (browser) {
       );
       note(
         `${slug}: ${league.team.name}'s record is ${league.team.record}`,
-        new RegExp(`\\b${league.team.record}\\b`).test(team.text),
+        showsFigure(team.text, league.team.record),
       );
       const inStats = rowOf(league.team.player).find((row) => row.points !== undefined);
       note(

@@ -36,7 +36,6 @@
 // league people (they are given only by their cookie; only the made-up member signs in
 // with a password); (4) renewing an access token that has run out: the stand-in cannot
 // be made to expire one from outside, so only the renewal cookie's lasting is checked.
-import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import net from 'node:net';
@@ -47,6 +46,7 @@ import { followInvitationFromCapturedEmail } from './web-invitation-steps.mjs';
 import {
   accessibilityProblems,
   axeProblems,
+  launch,
   sayOnFailure,
   titleInHeadProblem,
   waitFor,
@@ -62,9 +62,6 @@ const madeUp = {
 };
 const member = { email: 'member@example.test', password: 'made-up member password' };
 const noAccess = /you do not have access/i;
-
-/** On GitHub the Chromium ci.yml installs; here the Edge Windows already has. */
-const launch = () => (process.env.CI ? chromium.launch() : chromium.launch({ channel: 'msedge' }));
 
 function start(args, env) {
   let output = '';

@@ -3,7 +3,7 @@
 // browser to use, and the hand-written accessibility checks (T-186), the exit test's among
 // them. Nothing leaves this computer. Its first steps are the same as those
 // tests/browser/web-exit-test.mjs starts with, kept here for the newer tests.
-import { chromium } from 'playwright';
+import { chromium, firefox, webkit } from 'playwright';
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import net from 'node:net';
@@ -22,9 +22,55 @@ const madeUp = {
   CONTACT_EMAIL: 'contact@example.test',
 };
 
-/** On GitHub the Chromium ci.yml installs; here the Edge Windows already has. */
-export const launch = () =>
-  process.env.CI ? chromium.launch() : chromium.launch({ channel: 'msedge' });
+/**
+ * The browser engine a test runs on, from the one setting BROWSER_ENGINE (step 2.338,
+ * T-1057): `chromium` (the default), `webkit` (Safari's engine, every iPhone browser's) or
+ * `firefox`. GitHub's job of the other engines (ci.yml, web-browser-engines) sets it; any
+ * other value stops the test before it opens anything.
+ */
+export const engine = (() => {
+  const asked = process.env.BROWSER_ENGINE ?? 'chromium';
+  if (!['chromium', 'webkit', 'firefox'].includes(asked)) {
+    throw new Error(`BROWSER_ENGINE is ${asked}: it must be chromium, webkit or firefox.`);
+  }
+  return asked;
+})();
+
+/**
+ * Whether a check that only Chromium can make runs on this engine. On another engine it
+ * prints, once for each check, which check is skipped and why, so the run's log names it
+ * (T-1057: one check is skipped, never the whole test).
+ */
+export function onlyOnChromium(check, why) {
+  if (engine === 'chromium') return true;
+  console.log(`Skipped on ${engine}: ${check} (${why}).`);
+  return false;
+}
+
+/**
+ * A phone's context options that the engine can take: Firefox refuses `isMobile` (a phone's
+ * own viewport rules), so there it is left out and the run's log says so once.
+ */
+let saidNoMobile = false;
+export function phoneOptions(options) {
+  if (engine !== 'firefox' || !('isMobile' in options)) return options;
+  if (!saidNoMobile) {
+    saidNoMobile = true;
+    console.log('Skipped on firefox: isMobile (Firefox has no mobile mode; the width is kept).');
+  }
+  const { isMobile: _left, ...rest } = options;
+  return rest;
+}
+
+/**
+ * On GitHub the engine ci.yml installs (Chromium unless BROWSER_ENGINE says otherwise);
+ * here the Edge Windows already has.
+ */
+export const launch = () => {
+  if (engine === 'webkit') return webkit.launch();
+  if (engine === 'firefox') return firefox.launch();
+  return process.env.CI ? chromium.launch() : chromium.launch({ channel: 'msedge' });
+};
 
 /** Runs Next.js in the web app with the made-up settings; its output is kept for errors. */
 export function startNext(args, env) {

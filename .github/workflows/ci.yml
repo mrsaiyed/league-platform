@@ -202,6 +202,41 @@ jobs:
         if: failure() && steps.web-browser.outcome == 'failure'
         shell: bash
         run: node scripts/browser-failure-notes.mjs "$RUNNER_TEMP/web-browser-output.txt"
+  # The main journeys on Safari's engine (WebKit, every iPhone browser's) and Firefox's
+  # (step 2.338, T-1057, T-1058): the chosen browser tests below, one job for each engine,
+  # each installing its own engine here on GitHub only. BROWSER_ENGINE tells the browser
+  # kit (tests/browser/web-browser-kit.mjs) which engine to open; a check only Chromium can
+  # make is skipped there by name in the output. The first test named builds the app. The
+  # tests: the public home and standings (public-pages-on-database), a team page and its
+  # links at 390 (team-links), a game page in every state at 390 (game-states), standings
+  # moved by a score at phone width (games-standings), sign-in with a code at 390
+  # (sign-in-says), the scoring screen (scoring-screen), Edit site at 390 (edit-site).
+  # tests/ci-workflow.test.mjs pins the engines and that every name is a browser test.
+  web-browser-engines:
+    name: web browser tests on ${{ matrix.engine }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [webkit, firefox]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps ${{ matrix.engine }}
+      - name: chosen browser tests on the other engine
+        id: web-browser-engines
+        shell: bash
+        run: |
+          set -o pipefail
+          BROWSER_ENGINE=${{ matrix.engine }} node scripts/run-web-browser-tests.mjs public-pages-on-database-test team-links-test game-states-test games-standings-test sign-in-says-test scoring-screen-test edit-site-test 2>&1 | tee "$RUNNER_TEMP/web-browser-output.txt"
+      - name: Say what failed in the browser tests
+        if: failure() && steps.web-browser-engines.outcome == 'failure'
+        shell: bash
+        run: node scripts/browser-failure-notes.mjs "$RUNNER_TEMP/web-browser-output.txt"
   # The database tests on a real PostgreSQL server (step 2.335, T-292, T-1039): the races
   # between two saves at the same moment, the restore rehearsal's role statements, the fence
   # guard. scripts/real-postgres.mjs starts a throw-away server on this machine from the

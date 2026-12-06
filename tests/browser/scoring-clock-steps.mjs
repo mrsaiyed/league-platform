@@ -1300,9 +1300,22 @@ export async function clockSteps(kit) {
           return [...banner.querySelectorAll('.court-banner-short .court-banner-line')].map(
             (line) => {
               const r = line.getBoundingClientRect();
+              // Where a line is a box of its own (lying down: a column), a cut is more
+              // to scroll than shows. Where it is a run of words in the text (upright),
+              // the engines disagree on that sum: an inline run has no inside to show,
+              // so its clientWidth is 0, and Firefox still gives it a scrollWidth, which
+              // read every line "cut" on GitHub's third run, "No connection ·" too,
+              // none outside the banner. Such a run is cut only by its edge (outside) or
+              // by being broken over two lines (a piece of it under another), read instead.
+              const run = getComputedStyle(line).display === 'inline';
               return {
                 says: line.textContent,
-                cut: line.scrollWidth > line.clientWidth + 0.5,
+                cut: run
+                  ? [...line.getClientRects()].some(
+                      (piece, _, [first]) =>
+                        piece.top >= first.bottom - 1 || piece.bottom <= first.top + 1,
+                    )
+                  : line.scrollWidth > line.clientWidth + 0.5,
                 outside:
                   r.top < edge.top - 2 || r.bottom > edge.bottom + 2 || r.right > edge.right + 0.5,
               };

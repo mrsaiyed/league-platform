@@ -65,6 +65,7 @@ import {
   buildNext,
   freePort,
   launch,
+  onlyOnChromium,
   startNext,
   waitFor,
   whatWentWrong,
@@ -72,6 +73,14 @@ import {
 
 const failures = [];
 const checked = [];
+// Only Chromium can slow the processor (CDP's Emulation.setCPUThrottlingRate, step 2.338,
+// T-1057): on WebKit and Firefox the same taps and ticks are timed at full speed, and the
+// checks' own words say so.
+const canSlow = onlyOnChromium(
+  'the processor slowed four times (the taps and the clock are timed at full speed)',
+  "slowing the processor is Chromium's own protocol, CDP",
+);
+const slowed = canSlow ? 'slowed four times' : 'at full speed';
 const note = (label, ok, detail = '') => {
   checked.push(label);
   if (!ok) failures.push(`${label}${detail ? `: ${detail}` : ''}`);
@@ -1171,7 +1180,14 @@ if (browser) {
       // The keyboard (S4): Enter on a tile opens its options and goes into them; Enter
       // on an option records it and returns to the tile; Escape closes and returns.
       const scoreBefore = (await c.score()).away;
+      // The tile is reached by the keyboard, as a keyboard user reaches it: a step back
+      // and a step on with Tab. Focus put there by script after the mouse's taps above is
+      // not keyboard focus to Firefox, which then draws no ring on it, nor on the option
+      // the screen moves the focus to next (step 2.338, T-1059).
       await c.tile('away', a1).focus();
+      await page.keyboard.press('Shift+Tab');
+      await page.keyboard.press('Tab');
+      note('Tab comes back to the tile (S4)', await keyboardOn(c.tile('away', a1)));
       await page.keyboard.press('Enter');
       await c.pad.locator('[data-options]').waitFor();
       note(
@@ -1377,136 +1393,141 @@ if (browser) {
     },
   );
 
-  await step('two fingers on two tiles record nothing; one finger drags', async () => {
-    // A screen that is touched, with real touch points (finding H1).
-    const { context, page, errors } = await scorekeeperAt(phone, { hasTouch: true });
-    try {
-      await page.goto(`${origin}${trackerPath()}`);
-      const c = await openCourt(page);
-      await c.saved();
-      const cdp = await context.newCDPSession(page);
-      // Each finger is `[x, y]` or `[x, y, id]`: a finger left out of a move has lifted.
-      const touch = (type, points) =>
-        cdp.send('Input.dispatchTouchEvent', {
-          type,
-          touchPoints: points.map(([x, y, id], place) => ({ x, y, id: id ?? place })),
+  // Real touch points, two fingers at once, are sent by Chromium's own protocol (CDP):
+  // Playwright gives the other engines one finger's taps only, so there this step is the
+  // one skipped, by name (step 2.338, T-1057).
+  const twoFingers = 'two fingers on two tiles record nothing; one finger drags';
+  if (onlyOnChromium(twoFingers, "two fingers at once are sent by Chromium's own protocol, CDP"))
+    await step(twoFingers, async () => {
+      // A screen that is touched, with real touch points (finding H1).
+      const { context, page, errors } = await scorekeeperAt(phone, { hasTouch: true });
+      try {
+        await page.goto(`${origin}${trackerPath()}`);
+        const c = await openCourt(page);
+        await c.saved();
+        const cdp = await context.newCDPSession(page);
+        // Each finger is `[x, y]` or `[x, y, id]`: a finger left out of a move has lifted.
+        const touch = (type, points) =>
+          cdp.send('Input.dispatchTouchEvent', {
+            type,
+            touchPoints: points.map(([x, y, id], place) => ({ x, y, id: id ?? place })),
+          });
+        const middle = async (locator) => {
+          const box = await locator.boundingBox();
+          return [Math.round(box.x + box.width / 2), Math.round(box.y + box.height / 2)];
+        };
+        const benchTile = c.root.locator('[data-bench="home"] > [data-player]').first();
+        const floorTile = c.root.locator('[data-floor="home"] > [data-player]').first();
+        const [benchId, floorId] = [
+          await benchTile.getAttribute('data-player'),
+          await floorTile.getAttribute('data-player'),
+        ];
+        const [a, b] = [await middle(benchTile), await middle(floorTile)];
+        // What the page is told of the fingers, so the check can say it saw two.
+        await page.evaluate(() => {
+          window.pressesSeen = [];
+          document.addEventListener(
+            'pointerdown',
+            (event) => window.pressesSeen.push({ type: event.pointerType, first: event.isPrimary }),
+            true,
+          );
         });
-      const middle = async (locator) => {
-        const box = await locator.boundingBox();
-        return [Math.round(box.x + box.width / 2), Math.round(box.y + box.height / 2)];
-      };
-      const benchTile = c.root.locator('[data-bench="home"] > [data-player]').first();
-      const floorTile = c.root.locator('[data-floor="home"] > [data-player]').first();
-      const [benchId, floorId] = [
-        await benchTile.getAttribute('data-player'),
-        await floorTile.getAttribute('data-player'),
-      ];
-      const [a, b] = [await middle(benchTile), await middle(floorTile)];
-      // What the page is told of the fingers, so the check can say it saw two.
-      await page.evaluate(() => {
-        window.pressesSeen = [];
-        document.addEventListener(
-          'pointerdown',
-          (event) => window.pressesSeen.push({ type: event.pointerType, first: event.isPrimary }),
-          true,
-        );
-      });
-      const plays = await c.root.getAttribute('data-plays');
-      // Two ways two fingers rest on two tiles of one team. Nobody dragged anyone in
-      // either, so neither may record anything.
-      const cases = [
-        {
-          // The fault itself (the second look, M1): finger A rests on a FLOOR player;
-          // finger B lands on a BENCH player of the same team; A moves a pixel and lifts,
-          // then B lifts. A screen that followed the newest finger and took any finger's
-          // moves as its own would see the bench player dragged onto the floor player.
-          name: 'a finger on a floor player, then one on a bench player; the first moves and lifts',
-          async fingers() {
-            await touch('touchStart', [[...b, 0]]);
-            await touch('touchStart', [
-              [...b, 0],
-              [...a, 1],
-            ]);
-            await touch('touchMove', [
-              [b[0] + 1, b[1], 0],
-              [...a, 1],
-            ]);
-            await touch('touchMove', [[...a, 1]]);
-            await touch('touchEnd', []);
+        const plays = await c.root.getAttribute('data-plays');
+        // Two ways two fingers rest on two tiles of one team. Nobody dragged anyone in
+        // either, so neither may record anything.
+        const cases = [
+          {
+            // The fault itself (the second look, M1): finger A rests on a FLOOR player;
+            // finger B lands on a BENCH player of the same team; A moves a pixel and lifts,
+            // then B lifts. A screen that followed the newest finger and took any finger's
+            // moves as its own would see the bench player dragged onto the floor player.
+            name: 'a finger on a floor player, then one on a bench player; the first moves and lifts',
+            async fingers() {
+              await touch('touchStart', [[...b, 0]]);
+              await touch('touchStart', [
+                [...b, 0],
+                [...a, 1],
+              ]);
+              await touch('touchMove', [
+                [b[0] + 1, b[1], 0],
+                [...a, 1],
+              ]);
+              await touch('touchMove', [[...a, 1]]);
+              await touch('touchEnd', []);
+            },
           },
-        },
-        {
-          // And the other way round: A rests on a bench player; B comes down on a floor
-          // player of the same team, slides a little and lifts; then A lifts.
-          name: 'a finger on a bench player, then one on a floor player; the second slides and lifts',
-          async fingers() {
-            await touch('touchStart', [a]);
-            await touch('touchStart', [a, b]);
-            for (let i = 1; i <= 4; i += 1) {
-              await touch('touchMove', [a, [b[0] + i * 4, b[1] + i * 3]]);
-            }
-            await touch('touchMove', [a]);
-            await touch('touchEnd', []);
+          {
+            // And the other way round: A rests on a bench player; B comes down on a floor
+            // player of the same team, slides a little and lifts; then A lifts.
+            name: 'a finger on a bench player, then one on a floor player; the second slides and lifts',
+            async fingers() {
+              await touch('touchStart', [a]);
+              await touch('touchStart', [a, b]);
+              for (let i = 1; i <= 4; i += 1) {
+                await touch('touchMove', [a, [b[0] + i * 4, b[1] + i * 3]]);
+              }
+              await touch('touchMove', [a]);
+              await touch('touchEnd', []);
+            },
           },
-        },
-      ];
-      for (const fingers of cases) {
-        await page.evaluate(() => (window.pressesSeen = []));
-        await fingers.fingers();
-        // A play made wrongly would be stored and shown a moment later: a moment is given
-        // here, and the count after the one drag below (exactly one play more) settles it
-        // however slow the machine.
-        await page.waitForTimeout(600);
-        const presses = await page.evaluate(() => window.pressesSeen);
-        note(
-          `the page was touched by two fingers at once (${fingers.name})`,
-          presses.length === 2 &&
-            presses.every((press) => press.type === 'touch') &&
-            presses.filter((press) => press.first).length === 1,
-          JSON.stringify(presses),
-        );
-        note(
-          `two fingers on two tiles record no substitution and no play (finding H1; ${fingers.name})`,
-          (await c.root.getAttribute('data-plays')) === plays &&
-            (await c.onCourtById(benchId)) === false &&
-            (await c.onCourtById(floorId)) === true &&
-            (await c.root.locator('[data-drop]').count()) === 0,
-          `plays ${plays} then ${await c.root.getAttribute('data-plays')}; bench player on: ${await c.onCourtById(benchId)}; floor player on: ${await c.onCourtById(floorId)}`,
-        );
-        // Whatever the fingers left open is closed.
-        await page.keyboard.press('Escape');
-        await c.pad.locator('[data-rest]').waitFor();
-      }
-      // Then one finger drags the bench player onto the floor player: a substitution.
-      await c.recorded(async () => {
-        await touch('touchStart', [a]);
-        for (let i = 1; i <= 8; i += 1) {
-          await touch('touchMove', [
-            [a[0] + ((b[0] - a[0]) * i) / 8, a[1] + ((b[1] - a[1]) * i) / 8].map(Math.round),
-          ]);
+        ];
+        for (const fingers of cases) {
+          await page.evaluate(() => (window.pressesSeen = []));
+          await fingers.fingers();
+          // A play made wrongly would be stored and shown a moment later: a moment is given
+          // here, and the count after the one drag below (exactly one play more) settles it
+          // however slow the machine.
+          await page.waitForTimeout(600);
+          const presses = await page.evaluate(() => window.pressesSeen);
+          note(
+            `the page was touched by two fingers at once (${fingers.name})`,
+            presses.length === 2 &&
+              presses.every((press) => press.type === 'touch') &&
+              presses.filter((press) => press.first).length === 1,
+            JSON.stringify(presses),
+          );
+          note(
+            `two fingers on two tiles record no substitution and no play (finding H1; ${fingers.name})`,
+            (await c.root.getAttribute('data-plays')) === plays &&
+              (await c.onCourtById(benchId)) === false &&
+              (await c.onCourtById(floorId)) === true &&
+              (await c.root.locator('[data-drop]').count()) === 0,
+            `plays ${plays} then ${await c.root.getAttribute('data-plays')}; bench player on: ${await c.onCourtById(benchId)}; floor player on: ${await c.onCourtById(floorId)}`,
+          );
+          // Whatever the fingers left open is closed.
+          await page.keyboard.press('Escape');
+          await c.pad.locator('[data-rest]').waitFor();
         }
-        await touch('touchEnd', []);
-      });
-      await c.saved();
-      note(
-        'one finger dragging a bench player onto a floor player substitutes them',
-        (await c.onCourtById(benchId)) === true && (await c.onCourtById(floorId)) === false,
-      );
-      note(
-        'the game holds exactly one play more: the drag’s, and nothing from the two fingers',
-        Number(await c.root.getAttribute('data-plays')) === Number(plays) + 1,
-      );
-      const moved = await scrollsSeen(page);
-      note(
-        'a finger’s drag scrolled nothing',
-        moved.moved.length === 0,
-        JSON.stringify(moved.moved),
-      );
-      note('nothing broke on the page', errors.length === 0, errors.join('; '));
-    } finally {
-      await letGo(page, context);
-    }
-  });
+        // Then one finger drags the bench player onto the floor player: a substitution.
+        await c.recorded(async () => {
+          await touch('touchStart', [a]);
+          for (let i = 1; i <= 8; i += 1) {
+            await touch('touchMove', [
+              [a[0] + ((b[0] - a[0]) * i) / 8, a[1] + ((b[1] - a[1]) * i) / 8].map(Math.round),
+            ]);
+          }
+          await touch('touchEnd', []);
+        });
+        await c.saved();
+        note(
+          'one finger dragging a bench player onto a floor player substitutes them',
+          (await c.onCourtById(benchId)) === true && (await c.onCourtById(floorId)) === false,
+        );
+        note(
+          'the game holds exactly one play more: the drag’s, and nothing from the two fingers',
+          Number(await c.root.getAttribute('data-plays')) === Number(plays) + 1,
+        );
+        const moved = await scrollsSeen(page);
+        note(
+          'a finger’s drag scrolled nothing',
+          moved.moved.length === 0,
+          JSON.stringify(moved.moved),
+        );
+        note('nothing broke on the page', errors.length === 0, errors.join('; '));
+      } finally {
+        await letGo(page, context);
+      }
+    });
 
   await step('a press whose lift never comes records nothing (the code look, L1)', async () => {
     const { context, page, errors } = await scorekeeperAt(phone);
@@ -1524,8 +1545,25 @@ if (browser) {
       // The mouse presses a bench player and drags it; the button is let go outside the
       // window, so the page never hears the lift. The press and the moves are sent as the
       // browser sends them, and no lift.
+      // The press is sent under the mouse's own pointer number, read from the mouse
+      // itself: engines number it differently (Chromium and WebKit 1, Firefox 0), and a
+      // press under another number is another pointer to the screen (step 2.338, T-1059).
+      await page.evaluate(() => {
+        window.mousePointerSeen = null;
+        window.addEventListener('pointermove', (event) => {
+          if (event.pointerType === 'mouse') window.mousePointerSeen = event.pointerId;
+        });
+      });
+      // Over the bench player with no button held: no press, so nothing follows it.
+      const near = await benchTile.boundingBox();
+      await page.mouse.move(near.x + near.width / 2, near.y + near.height / 2);
+      await page.mouse.move(near.x + near.width / 2 + 3, near.y + near.height / 2 + 3, {
+        steps: 2,
+      });
+      const mouseId = await page.evaluate(() => window.mousePointerSeen);
+      note('the mouse’s own pointer number is read from it', typeof mouseId === 'number', mouseId);
       const pressAndDrag = () =>
-        benchTile.evaluate((el) => {
+        benchTile.evaluate((el, pointerId) => {
           const r = el.getBoundingClientRect();
           const [x, y] = [r.x + r.width / 2, r.y + r.height / 2];
           const send = (type, dy) =>
@@ -1534,7 +1572,7 @@ if (browser) {
                 bubbles: true,
                 cancelable: true,
                 composed: true,
-                pointerId: 1,
+                pointerId,
                 pointerType: 'mouse',
                 isPrimary: true,
                 button: type === 'pointerdown' ? 0 : -1,
@@ -1545,7 +1583,7 @@ if (browser) {
             );
           send('pointerdown', 0);
           for (let i = 1; i <= 6; i += 1) send('pointermove', i * 6);
-        });
+        }, mouseId);
       await pressAndDrag();
       await c.root.locator('.court-ghost').waitFor();
       note('a mouse press on a bench player that moves is a drag', true);
@@ -1663,13 +1701,29 @@ if (browser) {
   await step(
     'the court changed by a sync: a drag is cancelled, a quick tap is not taken (2.279, M1)',
     async () => {
-      const { context, page, errors } = await scorekeeperAt(phone);
+      // Playwright routes a request the page sends past a service worker on Chromium only:
+      // on WebKit the tracker's worker, once it controls the page, puts the commands out of
+      // the route's reach, the substitution is never held nor changed, and the court never
+      // changes by itself (GitHub's third run: a wait of 30 s). Playwright's own advice for
+      // a test that routes is to block service workers; this step is about the court, not
+      // the worker (which never answers a command), so it blocks them on every engine.
+      const { context, page, errors } = await scorekeeperAt(phone, { serviceWorkers: 'block' });
       // A substitution this device sends is held, then sent with the incoming player made
       // the one going off, so the server refuses it: the device takes it back, and the court
       // changes under the scorer's finger by nothing this scorer did now.
       let open = () => {};
       let gate = Promise.resolve();
       const hold = () => (gate = new Promise((resolve) => (open = resolve)));
+      // How many substitutions the route has held: a hold that never reaches the route
+      // fails by name here, not as a wait that runs out further on.
+      let held = 0;
+      // Ten seconds at most.
+      const routeHeld = async (count) => {
+        for (let tries = 0; tries < 100 && held < count; tries += 1) {
+          await page.waitForTimeout(100);
+        }
+        return held >= count;
+      };
       const unsub = (value) => {
         if (Array.isArray(value)) return value.map(unsub);
         if (value === null || typeof value !== 'object') return value;
@@ -1682,6 +1736,7 @@ if (browser) {
         const request = route.request();
         const body = request.method() === 'POST' ? request.postDataJSON() : null;
         if (body === null || !JSON.stringify(body).includes('"sub"')) return route.continue();
+        held += 1;
         await gate;
         return route.continue({ postData: JSON.stringify(unsub(body)) });
       });
@@ -1700,6 +1755,11 @@ if (browser) {
         const coming = await bench.first().getAttribute('data-player');
         await c.recorded(() =>
           c.drag(bench.first(), c.root.locator('[data-floor="home"] > [data-player]').first()),
+        );
+        note(
+          'the route holds the substitution this device sent (no service worker between)',
+          await routeHeld(1),
+          `held ${held}`,
         );
         const plays = await c.root.getAttribute('data-plays');
         const dragged = bench.nth(1);
@@ -1728,9 +1788,15 @@ if (browser) {
         // The refusal is listed as not saved (no "All saved"); its answer has come.
         await page.waitForTimeout(1000);
         // 2. A quick tap. Where each court tile is while the held substitution stands.
+        const heldBefore = held;
         hold();
         await c.recorded(() =>
           c.drag(bench.first(), c.root.locator('[data-floor="home"] > [data-player]').first()),
+        );
+        note(
+          'the route holds the second substitution too',
+          await routeHeld(heldBefore + 1),
+          `held ${held}`,
         );
         const during = await floorIds();
         const boxes = await Promise.all(
@@ -2105,13 +2171,24 @@ if (browser) {
           JSON.stringify(storedMotion),
         );
         // Nothing is selected by a long press, and a double tap does not zoom (S1).
-        const calm = await c.root.evaluate((el) => ({
-          select: getComputedStyle(el).userSelect,
-          touch: getComputedStyle(el).touchAction,
-        }));
+        // Safari's engine knows the selection rule only by its prefixed name
+        // (-webkit-user-select; court.css writes both): every name the engine knows is
+        // read, at least one must be known, and each it knows must say none.
+        const calm = await c.root.evaluate((el) => {
+          const style = getComputedStyle(el);
+          return {
+            select: ['user-select', '-webkit-user-select']
+              .map((name) => style.getPropertyValue(name))
+              .filter((value) => value !== ''),
+            touch: style.touchAction,
+          };
+        });
         note(
           `${label}: calm under the hand (S1)`,
-          calm.select === 'none' && calm.touch === 'manipulation',
+          calm.select.length > 0 &&
+            calm.select.every((value) => value === 'none') &&
+            calm.touch === 'manipulation',
+          JSON.stringify(calm),
         );
         await page.waitForFunction(
           (before) => document.querySelector('[data-scoring]').dataset.plays !== before,
@@ -2125,7 +2202,7 @@ if (browser) {
   });
 
   await step(
-    'a tap is painted within 100 ms with 500 taps waiting and the processor slowed four times',
+    `a tap is painted within 100 ms with 500 taps waiting and the processor ${slowed}`,
     async () => {
       const { context, page } = await scorekeeperAt(phone);
       try {
@@ -2187,8 +2264,8 @@ if (browser) {
         await c.startClock();
 
         // The processor slowed four times, as on a five-year-old tablet.
-        const cdp = await context.newCDPSession(page);
-        await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+        const cdp = canSlow ? await context.newCDPSession(page) : null;
+        await cdp?.send('Emulation.setCPUThrottlingRate', { rate: 4 });
         // Times each tap from the moment it is made (the finger lifts: the browser's own
         // time on the click) to the frame that shows it.
         await page.evaluate(
@@ -2435,11 +2512,11 @@ if (browser) {
         // times in 100 as the taps are judged, so a tap made while the clock runs does
         // not wait on it.
         note(
-          'a tick of the clock holds the page for less than a frame (16 ms), 95 times in 100, slowed four times, through the hundred plays',
+          `a tick of the clock holds the page for less than a frame (16 ms), 95 times in 100, ${slowed}, through the hundred plays`,
           ticking.ticks >= 100 && ticking.usual < 16,
           `${ticking.ticks} ticks, 95 in 100 within ${ticking.usual.toFixed(1)} ms, the slowest ${ticking.long.toFixed(1)} ms`,
         );
-        await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+        await cdp?.send('Emulation.setCPUThrottlingRate', { rate: 1 });
         await c.pauseClock();
         note(
           'a player’s tap is painted within 100 ms, 95 times in 100',
