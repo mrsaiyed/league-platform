@@ -4,6 +4,8 @@ Moved out of `STATUS.md` on 2026-11-22 so that the status stays short (USAGE.md,
 
 ## Entries
 
+- 2026-12-06 02:41 UTC — Step 2.331 part 1 landed (the online session's page; T-1036 to T-1038).
+
 - 2026-12-06 02:38 UTC — Step 2.335 landed (a real-postgres job in ci.yml runs npm run test:real-postgres on GitHub's PostgreSQL 18; the fence guard's version check asks for another major than 17; T-1039).
 
 - 2026-12-06 02:33 UTC — Step 2.83 landed (docs/build/STAGE-2-REPORT.md: findings F1 High to F5 Low, each a step 2.331 to 2.335; F3 and part of F4 fixed in the lane).
