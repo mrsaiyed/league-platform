@@ -9,7 +9,7 @@
 // standings: a tiebreaker chosen twice is refused beside its box, with everything typed
 // kept; putting points scored first asks before saving, naming the teams it moves, while
 // a visitor's table is still as it was; "Yes" saves it, and the visitor's table follows.
-// The columns: the owner unticks DIFF and ticks PS and STRK, and the visitor's table
+// The columns: the owner unticks DIFF and PA (on by default since S-384) and ticks PS and STRK, and the visitor's table
 // draws exactly the columns chosen, in their order. Then with scripts on: a refused name
 // keeps what was typed, and the name and dates are saved with "Saved" beside them, where
 // the person is looking. A scheduler is refused Season settings and its forms' steps.
@@ -319,6 +319,7 @@ if (built) {
     at = 'the owner changes the columns';
     await change(page, 'standings', 'Change the standings rules');
     await page.getByLabel('Point difference (DIFF)').uncheck();
+    await page.getByLabel('Points allowed (PA)').uncheck();
     await page.getByLabel('Points scored (PS)').check();
     await page.getByLabel('Streak (STRK)').check();
     await tap(
