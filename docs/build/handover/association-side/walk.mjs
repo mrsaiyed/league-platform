@@ -1,8 +1,9 @@
 // Step 2.320: walk docs/operations/walk-an-association.md in a real browser at 390 wide, on
 // the practice association (made-up data only). Run from the repository after
-// `npm run build:web`:  node docs/build/handover/association-side/walk.mjs
+// `npm run build:web`:  node docs/build/handover/association-side/walk.mjs [folder]
 // Each numbered step of the walk page is one function below; it prints "as written" or
-// "differs: what was seen" and keeps a picture in .local/walk-2.320/ (git-ignored).
+// "differs: what was seen" and keeps a picture in the folder (default .local/walk-2.320/,
+// git-ignored; step 2.337 used .local/walk-2.337/).
 import fs from 'node:fs';
 import path from 'node:path';
 import {
@@ -12,7 +13,7 @@ import {
   openStaffMenu,
 } from '../../../../tests/browser/web-browser-kit.mjs';
 
-const out = path.resolve('.local/walk-2.320');
+const out = path.resolve(process.argv[2] ?? '.local/walk-2.320');
 fs.mkdirSync(out, { recursive: true });
 const origin = `http://127.0.0.1:${await freePort()}`;
 const server = startNext(['start', '--port', new URL(origin).port, '--hostname', '127.0.0.1'], {
@@ -348,6 +349,30 @@ try {
     await tap('Add the people and teams');
     await must('The people and teams were added.', 'Undo this import');
     await shot('step-08-added');
+  });
+  // Step 2.321's part of step 8: schools into districts from one file, in Lakeside Soccer.
+  await step('8b', 'schools into districts from one file', async () => {
+    await go('/lakeside-soccer/admin');
+    await area('Schedule');
+    await tap('Import games from a spreadsheet');
+    await must('Import people and teams');
+    const file = path.join(out, 'districts.csv');
+    fs.writeFileSync(
+      file,
+      'Team,District\nNorthgate School,Walk North\nEastfield School,Walk North\nSouthmoor School,Walk South\n',
+    );
+    await page.getByLabel('People and teams file (CSV)').setInputFiles(file);
+    await page.getByRole('button', { name: 'Upload people and teams' }).click();
+    // "Divisions to create" is in the league's own word: a youth league says "Age groups".
+    await must('to create: Walk North', 'Walk South');
+    await sideways('the districts import preview');
+    await shot('step-08b-preview');
+    await tap('Add the people and teams');
+    await must('The people and teams were added.', 'Undo this import');
+    await area('Teams');
+    await must('Northgate School', 'Walk North', 'Walk South');
+    await sideways('Lakeside Soccer teams');
+    await shot('step-08b-teams');
   });
   await step(9, 'association look and pages for a new league', async () => {
     await startLeague('Lakeside Schools', 'School league');
