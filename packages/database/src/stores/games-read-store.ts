@@ -20,14 +20,25 @@ import {
   listSeasonStatKeys,
 } from '../queries/index.ts';
 
-export function gamesReadStore(scope: LeagueScope): GameSnapshotStore {
+/**
+ * `seasonShown: false` (the tracker transfer only, step 2.348): a game of a season still
+ * being set up is read too, as the transfer may bring history in before the season is
+ * shown (T-884). Every page keeps the default.
+ */
+export function gamesReadStore(
+  scope: LeagueScope,
+  options: { readonly seasonShown?: false } = {},
+): GameSnapshotStore {
   return {
     findGame: async (gameId) => {
       const game = await findGame(scope, gameId);
       if (game === undefined) return undefined;
       // A game of a season still being set up (or retired) is not there at all.
       const season = await findSeason(scope, game.seasonId);
-      if (season === undefined || !publicSeasonStatuses.includes(season.status)) return undefined;
+      if (season === undefined) return undefined;
+      if (options.seasonShown !== false && !publicSeasonStatuses.includes(season.status)) {
+        return undefined;
+      }
       const asTeam = await findGameSideAsTeam(scope, game.id);
       const notes = await findGameTransferNotes(scope, game.id);
       return {

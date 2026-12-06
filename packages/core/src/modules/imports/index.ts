@@ -119,6 +119,7 @@ export {
 export {
   runTrackerTransfer,
   transferDeviceId,
+  type TotalDifference,
   type TrackerTransferTx,
   type TransferReport,
   type TransferStop,
@@ -129,6 +130,7 @@ export type {
   RosterPersonFact,
   SeasonGameFact,
   SeasonTeamFact,
+  SideTotalsFact,
   TrackerData,
   TrackerTransferReads,
 } from './tracker-transfer-data.ts';

@@ -22,6 +22,13 @@
 // before; the other side is checked by the final score here, its totals having been
 // compared with the tracker's by the plan, on the engine the door plays.
 //
+// Then each game's Total for both sides, read from the database as the game page reads it
+// (step 2.348), is compared with the tracker's: its players' lines added up, with the
+// turnovers charged to the team itself. So the side kept as a team is checked against
+// what was saved, not only by the plan on the same engine; a count that differs stops the
+// run, naming the game, the side and each count. Like a line that differs, it stops the
+// run with the game as it was loaded (a decided game is never cleared, S-40).
+//
 // Before it moves anything, the run looks for a play of a statistic the season does not
 // keep (a turnover in a season keeping the standard set, S-93): the door would refuse it,
 // so the run refuses whole, naming the statistic and the setting, and nothing is
@@ -34,6 +41,7 @@ import {
   releaseScoringSession,
   reopenGame,
   tapNotKept,
+  teamOwnCounts,
   type TrackerTx,
 } from '../games/index.ts';
 import { createPerson, type PeopleTx } from '../people/index.ts';
@@ -44,10 +52,17 @@ import {
   type SideAsTeam,
   type TransferPlan,
 } from './plan-tracker-transfer.ts';
-import { compareLines, type ComparableLine, type LineDifference } from './tracker-lines.ts';
+import {
+  compareLines,
+  trackerStatKeys,
+  type ComparableLine,
+  type LineDifference,
+  type TrackerStatKey,
+} from './tracker-lines.ts';
 import { withPeople, type Replay, type ReplayStep } from './tracker-replay.ts';
 import type {
   PlatformGameFact,
+  SideTotalsFact,
   TrackerGame,
   TrackerTransferReads,
 } from './tracker-transfer-data.ts';
@@ -77,7 +92,22 @@ export type TransferStop =
       readonly here: { readonly home: number | null; readonly away: number | null };
       readonly tracker: { readonly home: number; readonly away: number };
     }
-  | { readonly kind: 'lines-differ'; readonly differences: readonly LineDifference[] };
+  | { readonly kind: 'lines-differ'; readonly differences: readonly LineDifference[] }
+  /** A side's Total here, as the game page reads it, is not the tracker's (step 2.348). */
+  | {
+      readonly kind: 'totals-differ';
+      readonly side: 'home' | 'away';
+      /** The tracker team on that side. */
+      readonly trackerTeamId: string;
+      readonly differences: readonly TotalDifference[];
+    };
+
+/** One count of a side's Total that differs: the tracker's and the one here. */
+export type TotalDifference = {
+  readonly what: TrackerStatKey;
+  readonly tracker: number;
+  readonly here: number;
+};
 
 export type TransferReport = {
   /** People added, by tracker player id. */
@@ -140,6 +170,32 @@ export function resultProblem(
     here: { home: here.homeScore, away: here.awayScore },
     tracker: { home: tracker.homeScore, away: tracker.awayScore },
   };
+}
+
+/**
+ * The first side whose Total here differs from the tracker's, home first, with each count
+ * that differs; null when both agree. The tracker's Total is its players' lines of that
+ * team added up, with the turnovers its engine charged to the team itself, as the game
+ * page counts them here.
+ */
+export function totalsProblem(
+  game: Pick<TrackerGame, 'homeTeamId' | 'awayTeamId' | 'lines' | 'state'>,
+  here: SideTotalsFact,
+): Extract<TransferStop, { kind: 'totals-differ' }> | null {
+  const own = teamOwnCounts(game.state);
+  for (const side of ['home', 'away'] as const) {
+    const trackerTeamId = side === 'home' ? game.homeTeamId : game.awayTeamId;
+    const lines = game.lines.filter((line) => line.teamId === trackerTeamId);
+    const differences: TotalDifference[] = [];
+    for (const what of trackerStatKeys) {
+      const teamOwn = what === 'turnovers' ? own[side].turnovers : 0;
+      const tracker = lines.reduce((sum, line) => sum + line[what], teamOwn);
+      const total = here[side][what] ?? 0;
+      if (tracker !== total) differences.push({ what, tracker, here: total });
+    }
+    if (differences.length > 0) return { kind: 'totals-differ', side, trackerTeamId, differences };
+  }
+  return null;
 }
 
 /** The first statistic a game's actions record that the season does not keep, if any. */
@@ -383,6 +439,13 @@ export async function runTrackerTransfer<Tx extends TrackerTransferTx>(
     if (differences.length > 0) {
       return report({ trackerGameId: game.id, stop: { kind: 'lines-differ', differences } });
     }
+    // Both sides' Totals as the game page reads them, the side kept as a team included.
+    const totals = await reads.totals(outcome.gameId);
+    if (totals === undefined) {
+      return report({ trackerGameId: game.id, stop: { kind: 'not-sent', code: 'game-not-found' } });
+    }
+    const totalsStop = totalsProblem(game, totals);
+    if (totalsStop !== null) return report({ trackerGameId: game.id, stop: totalsStop });
     if (outcome.kind === 'already') checked.push(game.id);
   }
   return report(null);

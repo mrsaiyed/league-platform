@@ -13,16 +13,20 @@
 // or an address. Made-up data only until the founder's own run (T-201). The tracker's names are read to match people and to print, and are
 // stored only as the names of the people it adds; box score lines hold ids (T-220).
 import {
+  defaultNamePolicy,
   eventHandlers,
   keptForScoring,
   mayTransferTrackerGames,
   planTrackerTransfer,
+  publicViewer,
+  readGamePage,
   rulesOfGame,
   runTrackerTransfer,
   systemClock,
   type Clock,
   type CommandContext,
   type CommandDeps,
+  type GameViewing,
   type StandingsTx,
   type TrackerTransferReads,
   type TrackerTransferTx,
@@ -38,6 +42,7 @@ import { listPublicGames } from '../queries/list-public-games.ts';
 import {
   accessStore,
   activityLogStore,
+  gamesReadStore,
   gamesStore,
   importsStore,
   jobsStore,
@@ -150,6 +155,12 @@ async function readsOf(
     listPublicGames(scope, seasonId, undefined, { seasonShown: false }),
   );
   const season = await scoped((scope) => gamesStore(scope).findSeason(seasonId));
+  const viewing: GameViewing = {
+    leagueId: context.leagueId,
+    viewer: publicViewer(context.leagueId),
+    audience: 'adult',
+    policy: defaultNamePolicy,
+  };
   return {
     timeZone,
     uniqueJerseys: rulesOfGame(null, season?.rules).rosters.uniqueJerseys,
@@ -214,6 +225,20 @@ async function readsOf(
         };
       }),
     lines: (gameId) => scoped((scope) => liveGamesStore(scope).lines(gameId)),
+    // The game page's own read (step 2.348): its Total for each side does not depend on
+    // who looks, so a visitor's page is read, of a season being set up too (T-884).
+    totals: (gameId) =>
+      scoped(async (scope) => {
+        const page = await readGamePage(
+          gamesReadStore(scope, { seasonShown: false }),
+          { gameId },
+          viewing,
+        );
+        if (!page.ok) return undefined;
+        const of = (side: 'home' | 'away') =>
+          page.value.boxScores.find((box) => box.side === side)?.totals ?? {};
+        return { home: of('home'), away: of('away') };
+      }),
   };
 }
 
