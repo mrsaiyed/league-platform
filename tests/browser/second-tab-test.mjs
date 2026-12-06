@@ -7,7 +7,10 @@
 //   the game is open in another tab, shows no scoring screen and records nothing, while
 //   the first tab keeps scoring;
 // - the first tab closed, the second opens the game by itself (no reload) and scores, and
-//   every play is on the server once.
+//   every play is on the server once;
+// - a third tab presses "Score here instead" while the second holds a play waiting to
+//   send: the third scores, the second says the game is now scored in another tab or
+//   window and records nothing, and both plays reach the server once each (S-394).
 import {
   addPlayers,
   court,
@@ -45,7 +48,9 @@ const step = async (name, run) => {
 
 // The words of packages/site/src/messages/en/tracker-states.ts, written here by hand.
 const otherTabWords =
-  'This game is already open for scoring in another tab on this device. This tab records nothing. Keep scoring there, or close that tab and this one carries on by itself.';
+  'This game is already open for scoring in another tab or window on this device. This tab records nothing. Keep scoring there, close it and this tab carries on by itself, or tap Score here instead.';
+const tookWords =
+  'This game is now being scored in another tab or window on this device. This tab records nothing more. Plays it had waiting to send are sent from there.';
 
 let built = true;
 if (!process.argv.includes('--no-build')) {
@@ -112,15 +117,17 @@ async function run(browser) {
       await notice.waitFor();
       note(
         'the second tab says so in plain words',
-        (await notice.innerText()).trim() === otherTabWords,
+        (await notice.locator('.court-notice').innerText()).trim() === otherTabWords,
         await notice.innerText(),
       );
       // Long enough for an opening to have shown the screen, had the guard let it.
       await second.page.waitForTimeout(3_000);
       note(
-        'the second tab shows no scoring screen and nothing to tap',
+        'the second tab shows no scoring screen; its one button is "Score here instead"',
         (await second.page.locator('[data-scoring]').count()) === 0 &&
-          (await second.page.locator('[data-tracker] button').count()) === 0 &&
+          (await second.page.locator('[data-tracker] button').count()) === 1 &&
+          (await second.page.locator('[data-score-here]').innerText()).trim() ===
+            'Score here instead' &&
           (await notice.isVisible()),
         String(await second.page.locator('[data-tracker] button').count()),
       );
@@ -159,9 +166,36 @@ async function run(browser) {
         String(await serverPoints(origin)),
       );
     });
+    const third = await tabOf(context, origin);
+    await step('a third tab scores here instead, and the second stops', async () => {
+      await third.page.locator('[data-other-tab]').waitFor();
+      // The second tab's next play cannot reach the server: it waits on the device.
+      await second.page.route('**/commands', (route) => route.abort());
+      await second.play('home', 11, 'p2');
+      await third.page.locator('[data-score-here]').tap();
+      const { tookOver } = await third.c.open();
+      const lost = second.page.locator('[data-lost-tab]');
+      await lost.waitFor();
+      note(
+        'the tab scored here instead from says so in plain words, and shows no scoring screen',
+        (await lost.innerText()).trim() === tookWords &&
+          (await second.page.locator('[data-scoring]').count()) === 0 &&
+          (await second.page.locator('[data-tracker] button').count()) === 0,
+        await lost.innerText(),
+      );
+      await third.page.locator('[data-scoring][data-stage="play"]').waitFor();
+      await third.play('away', 3, 'p2');
+      await third.c.saved();
+      note(
+        'the waiting play and the third tab’s play are each on the server once',
+        (await serverPoints(origin)) === 5,
+        JSON.stringify({ points: await serverPoints(origin), tookOver }),
+      );
+    });
     for (const [name, tab] of [
       ['first', first],
       ['second', second],
+      ['third', third],
     ]) {
       note(`no script error in the ${name} tab`, tab.errors.length === 0, tab.errors.join(' | '));
     }

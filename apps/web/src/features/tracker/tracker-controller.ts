@@ -535,9 +535,11 @@ export type TrackerController = {
   /**
    * Leaves the game. The session is released only when nothing is waiting to send;
    * otherwise its lease runs out by itself, and the same device opening the game again
-   * carries on with it, so the waiting taps are still taken (record 036).
+   * carries on with it, so the waiting taps are still taken (record 036). `keepSession`:
+   * another tab of this browser took the game (step 2.343, S-394) and scores on under
+   * the same device: nothing is released, and the waiting taps stay for it to send.
    */
-  leave(): Promise<void>;
+  leave(keepSession?: boolean): Promise<void>;
   status(): TrackerControllerStatus;
   subscribe(listener: (status: TrackerControllerStatus) => void): () => void;
   /** Resolves once nothing the controller started is under way. For tests. */
@@ -2672,7 +2674,7 @@ export function createTrackerController(options: TrackerControllerOptions): Trac
       return { ok: true, commandId: againId };
     },
 
-    async leave() {
+    async leave(keepSession = false) {
       stopped = true;
       clearTimer();
       cancelRenew?.();
@@ -2684,7 +2686,7 @@ export function createTrackerController(options: TrackerControllerOptions): Trac
       const held = sessionId;
       sessionId = null;
       queue.stop();
-      if (held !== null && queue.status().waiting === 0) {
+      if (held !== null && !keepSession && queue.status().waiting === 0) {
         await track(session({ type: 'release', sessionId: held }));
       }
     },

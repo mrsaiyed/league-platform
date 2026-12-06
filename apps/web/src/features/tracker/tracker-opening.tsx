@@ -14,7 +14,7 @@ import { createFetchGameDoors } from './fetch-game-doors.ts';
 import { createFetchSignedIn } from './fetch-signed-in.ts';
 import { createFetchTrackerServer } from './fetch-tracker-server.ts';
 import { formatLines } from './format-text.ts';
-import { holdGameTab } from './game-tab-guard.ts';
+import { gameTab, type GameTab } from './game-tab-guard.ts';
 import type { StartConfirm } from '../game-format/index.ts';
 import { playsFormat, TrackerFormatPanel } from './tracker-format-panel.tsx';
 import { openIndexedDbOpenedGameStorage } from './indexeddb-opened-game-storage.ts';
@@ -94,6 +94,8 @@ type Phase =
   | { readonly kind: 'preparing' }
   /** Open in another tab of this browser (step 2.343): this one waits, recording nothing. */
   | { readonly kind: 'other-tab' }
+  /** Another tab or window took the game with "Score here instead": this one stopped. */
+  | { readonly kind: 'lost-tab' }
   | { readonly kind: 'no-storage' }
   | {
       readonly kind: 'open';
@@ -148,6 +150,9 @@ export function TrackerOpening({
   // "Enter again" in the kept-plays panel counts as the scorer's own (fix C of 2.63).
   const ownChanges = useRef<OwnChanges>({ waiting: 0, game: null });
   const leaving = useRef(false);
+  // This tab's hold on the game (step 2.343, T-1072), and whether it waits for another's.
+  const tabHold = useRef<GameTab | null>(null);
+  const tabWaiting = useRef(false);
   // Settles once the opening under way has stopped writing to the device (opened, or let
   // go of): a sign-out waits for it before it clears the games kept here (step 2.38).
   const opening = useRef<Promise<void>>(Promise.resolve());
@@ -191,11 +196,26 @@ export function TrackerOpening({
     window.addEventListener('pageshow', shown);
     document.addEventListener('visibilitychange', visible);
     let settle = () => {};
-    // One tab of this browser scores the game (step 2.343, T-1072): another tab that has
-    // it open keeps it, and this one opens the game by itself once that tab lets it go.
-    const tab = holdGameTab(gameId, globalThis.navigator?.locks, () => {
-      if (!gone) setPhase({ kind: 'other-tab' });
+    // One tab of this browser scores the game (step 2.343, T-1072, S-394): another tab
+    // that has it keeps it, and this one opens the game by itself once that tab lets it
+    // go, or at once by "Score here instead". The tab it is taken from stops, releasing
+    // nothing: the new one scores on under this device, and sends what waits.
+    const tab = gameTab(gameId, globalThis.navigator?.locks, {
+      waiting: () => {
+        if (gone) return;
+        tabWaiting.current = true;
+        setPhase({ kind: 'other-tab' });
+      },
+      lost: () => {
+        if (gone) return;
+        const game = opened.current;
+        opened.current = null;
+        unsubscribe();
+        void game?.controller.leave(true);
+        setPhase({ kind: 'lost-tab' });
+      },
     });
+    tabHold.current = tab;
     const open = async (): Promise<OpenedTrackerGame | null> => {
       const result = await openTrackerGame({
         gameId,
@@ -234,15 +254,19 @@ export function TrackerOpening({
       }
       const { game } = result;
       opened.current = game;
-      const show = (status: TrackerControllerStatus) =>
-        setPhase({ kind: 'open', game, status, confirmed: game.confirmedFormat() });
+      const show = (status: TrackerControllerStatus) => {
+        if (!tabWaiting.current) {
+          setPhase({ kind: 'open', game, status, confirmed: game.confirmedFormat() });
+        }
+      };
       unsubscribe = game.controller.subscribe(show);
       show(game.controller.status());
       window.addEventListener('online', online);
       return game;
     };
     void (async () => {
-      if (!(await tab.ready) || gone || leaving.current) return;
+      if (!(await tab.take()) || gone || leaving.current) return;
+      tabWaiting.current = false;
       setPhase((now) => (now.kind === 'other-tab' ? { kind: 'preparing' } : now));
       opening.current = new Promise<void>((resolve) => {
         settle = resolve;
@@ -258,8 +282,9 @@ export function TrackerOpening({
       window.removeEventListener('pagehide', hidden);
       window.removeEventListener('pageshow', shown);
       document.removeEventListener('visibilitychange', visible);
-      // The game is let go of by this tab once its session is released.
-      void Promise.resolve(opened.current?.controller.leave()).finally(tab.release);
+      // Let go of at once: this tab opening it again waits for that (game-tab-guard.ts).
+      tab.release();
+      void opened.current?.controller.leave();
       opened.current = null;
     };
   }, [gameId, leagueId, accountId]);
@@ -327,6 +352,22 @@ export function TrackerOpening({
       return;
     event.preventDefault();
     void leaveGame(to);
+  };
+
+  // The game is held by this tab only while it can score (fix round 1 of 2.343): with no
+  // storage, or no longer scoring here, it is let go of; opening it again takes it first.
+  const cannotScore =
+    phase.kind === 'no-storage' ||
+    (phase.kind === 'open' && screenOf(phase.status, phase.confirmed).kind === 'read-only');
+  useEffect(() => {
+    if (cannotScore) tabHold.current?.release();
+  }, [cannotScore]);
+  const takeTab = async (): Promise<boolean> => {
+    const tab = tabHold.current;
+    if (tab === null) return true;
+    const held = await tab.take();
+    tabWaiting.current = false;
+    return held;
   };
 
   // Still opening after a while: most likely no connection, so the screen says so while
@@ -524,6 +565,21 @@ export function TrackerOpening({
           {phase.kind === 'other-tab' ? (
             <div role="alert" className="court-stack" data-tracker-notices="" data-other-tab="">
               <p className="court-notice">{t('tracker.readOnly.other-tab')}</p>
+              <p>
+                <button
+                  type="button"
+                  className="court-button"
+                  data-score-here=""
+                  onClick={() => tabHold.current?.steal()}
+                >
+                  {t('tracker.scoreHereInstead')}
+                </button>
+              </p>
+            </div>
+          ) : null}
+          {phase.kind === 'lost-tab' ? (
+            <div role="alert" className="court-stack" data-tracker-notices="" data-lost-tab="">
+              <p className="court-notice">{t('tracker.readOnly.other-tab-took')}</p>
             </div>
           ) : null}
           {phase.kind === 'no-storage' ? (
@@ -540,8 +596,12 @@ export function TrackerOpening({
               openingText={openingText}
               signIn={signIn}
               saveCopy={<SaveCopy {...copyProps} />}
-              onTakeOver={act((game) => game.controller.takeOver())}
-              onOpenAgain={act((game) => game.controller.openAgain())}
+              onTakeOver={act(async (game) => {
+                if (await takeTab()) await game.controller.takeOver();
+              })}
+              onOpenAgain={act(async (game) => {
+                if (await takeTab()) await game.controller.openAgain();
+              })}
               lists={lists}
               onConfirm={(format) => act((game) => game.confirmFormat(format))()}
               formatPanel={(fallback, confirm) => (
