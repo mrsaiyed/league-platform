@@ -439,3 +439,5 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 - 2.329 review Low: League settings → Awards' intro still says the names are kept 'for you only' while each name is withheld from an editor without people.read.
 
 - 2.82: no command writes a made-up tracker backup to a folder, so the founder cannot practise transfer:tracker itself; bad-wifi-visitors-test ran over its 119 s once on GitHub (passed on the next commit).
+
+- Edit site: a link followed in the middle of a run of quick presses may get the next press refused (2.339's note).

@@ -4,6 +4,8 @@ Moved out of `STATUS.md` on 2026-11-22 so that the status stays short (USAGE.md,
 
 ## Entries
 
+- 2026-12-06 03:40 UTC — Step 2.337 landed (both walk pages run as written at 390 by script: the association walk 11 of 11, a new Faraj walk script 12 of 12; the Faraj page mended in five places; found Edit site's quick presses refused: step 2.339).
+
 - 2026-12-06 03:12 UTC — Step 2.332 landed (association-demo.md step 3 loads every league game from one file, other schools' with final scores; drill on Larkvale with hand-made sums; found that no screen records an import's scores: step 2.336).
 
 - 2026-12-06 02:46 UTC — Step 2.334 landed (T-1032: a command is tested beside it or by a database test that imports it; tests/command-tests.test.mjs checks every command and read file is imported by a test; eleven untested files given tests).
