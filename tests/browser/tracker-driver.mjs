@@ -14,6 +14,8 @@ export const liveGame = '01900000-0000-7000-8000-006a00000002';
 export const scorekeeper = { name: 'srl_session', value: 'local-scorekeeper-token' };
 /** The made-up league's owner: may score the game and may correct games too (step 2.37). */
 export const owner = { name: 'srl_session', value: 'local-owner-token' };
+/** A second scorekeeper of the live league, holding that role alone (step 2.344). */
+export const secondScorekeeper = { name: 'srl_session', value: 'local-second-scorekeeper-token' };
 export const trackerPath = (game = liveGame) => `/${league}/score/${game}`;
 
 /** The five sizes every scoring screen is designed and photographed at (DESIGN.md section 7, line 8). */

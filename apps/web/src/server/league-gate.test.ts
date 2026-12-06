@@ -390,3 +390,21 @@ describe('everything else', () => {
     }
   });
 });
+
+describe('the second scorekeeper (step 2.344)', () => {
+  it('holds the live league’s scorekeeper role and nothing else: may score, opens no other area', async () => {
+    const who = 'secondScorekeeper';
+    expect(kind(await ask(who, '/north-valley/score/game-1', score))).toBe('show');
+    const home = await ask(who, '/north-valley/admin', adminHome);
+    expect(home.kind === 'show' && home.view.areas).toEqual(['games']);
+    for (const name of ['teams', 'schedule', 'settings'] as const) {
+      expect(kind(await ask(who, `/north-valley/admin/${name}`, area(name))), name).toBe(
+        'no-access',
+      );
+    }
+    // No role in any other league: the other live league refuses the scoring page, and the
+    // draft league is not there for them.
+    expect(kind(await ask(who, '/harbor-city/score/game-1', score))).toBe('no-access');
+    expect(kind(await ask(who, '/quiet-pines/score/game-1', score))).toBe('not-found');
+  });
+});
