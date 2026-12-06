@@ -45,7 +45,17 @@ import {
   firstUnreadable,
 } from './design-fields.ts';
 import { draftPage, optionFields, typesOf, type ChoiceOption } from './draft-edits.ts';
+import { PressesInOrder, type PressActions } from './presses-in-order.tsx';
 import { editSiteAddress, pageKeyOf, previewSizeOf, previewSizes } from './site-address.ts';
+
+// Each form's `data-press` names its action here (step 2.339): with scripts on, presses go
+// one after another, each carrying the version the owner's own previous save made.
+const pressActions: PressActions = {
+  edit: editSiteAction,
+  design: designSiteAction,
+  publish: publishSiteAction,
+  restore: restoreSiteAction,
+};
 
 /** One block of the mirror: the block, its place in the stack, and it drawn. */
 export type MirrorFrame = (block: Block, at: number, drawn: ReactNode) => ReactNode;
@@ -186,7 +196,7 @@ export async function EditSitePage({
         data-hidden={block.hidden === true ? 'true' : undefined}
         aria-label={t(`siteEditor.block.${block.type}`)}
       >
-        <form className="edit-block-bar" action={editSiteAction}>
+        <form className="edit-block-bar" action={editSiteAction} data-press="edit">
           {hidden({ block: block.id })}
           <strong>{t(`siteEditor.block.${block.type}`)}</strong>
           {block.hidden === true ? <em>{t('siteEditor.hidden')}</em> : null}
@@ -227,7 +237,7 @@ export async function EditSitePage({
         {fields.length === 0 ? (
           <p>{t('siteEditor.noOptions')}</p>
         ) : (
-          <form action={editSiteAction} className="edit-site-options">
+          <form action={editSiteAction} className="edit-site-options" data-press="edit">
             {hidden({ block: editedBlock.id, op: 'options' })}
             {fields.map((field) => {
               const name = `option-${field.option}`;
@@ -309,7 +319,7 @@ export async function EditSitePage({
     panel = (
       <aside className="edit-site-panel edit-site-design" id="side-panel">
         <h2>{t('siteEditor.design')}</h2>
-        <form action={designSiteAction} className="edit-site-starts">
+        <form action={designSiteAction} className="edit-site-starts" data-press="design">
           {hidden({ op: 'start' })}
           <fieldset>
             <legend>{t('siteEditor.design.start')}</legend>
@@ -328,7 +338,11 @@ export async function EditSitePage({
             ))}
           </fieldset>
         </form>
-        <form action={designSiteAction} className="edit-site-options edit-site-design-form">
+        <form
+          action={designSiteAction}
+          className="edit-site-options edit-site-design-form"
+          data-press="design"
+        >
           {hidden({ op: 'design' })}
           <fieldset>
             <legend>{t('siteEditor.design.base')}</legend>
@@ -398,7 +412,7 @@ export async function EditSitePage({
     panel = (
       <aside className="edit-site-panel" id="side-panel">
         <h2>{t('siteEditor.addTitle')}</h2>
-        <form action={editSiteAction} className="edit-site-types">
+        <form action={editSiteAction} className="edit-site-types" data-press="edit">
           {hidden({ op: 'add', at: addAt })}
           {typesOf(page).map((type) => (
             <button key={type} name="type" value={type}>
@@ -439,7 +453,7 @@ export async function EditSitePage({
                         ? t('siteEditor.history.byNobody')
                         : t('siteEditor.history.by', { name: release.publishedBy })}
                 </span>
-                <form action={restoreSiteAction}>
+                <form action={restoreSiteAction} data-press="restore">
                   {hidden({ number: String(release.number) })}
                   <button>{t('siteEditor.history.restore')}</button>
                 </form>
@@ -455,6 +469,12 @@ export async function EditSitePage({
   return (
     <main className="edit-site">
       {heading(saying)}
+      <PressesInOrder
+        actions={pressActions}
+        drawn={crypto.randomUUID()}
+        version={draftVersion}
+        said={said}
+      />
       {refused ? <p className="edit-site-said">{t('siteEditor.refused')}</p> : null}
       <nav className="edit-site-pages" aria-label={t('siteEditor.pages')}>
         {pageKeys.map((key) => (
@@ -495,7 +515,7 @@ export async function EditSitePage({
           </a>
         ))}
       </nav>
-      <form action={publishSiteAction} className="edit-site-publish">
+      <form action={publishSiteAction} className="edit-site-publish" data-press="publish">
         {hidden({ since: String(sinceRelease) })}
         {unpublished ? (
           <p className="edit-site-unpublished" data-unpublished="">

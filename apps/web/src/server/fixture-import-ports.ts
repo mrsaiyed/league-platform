@@ -3,7 +3,7 @@
 // beside the ids an import's report holds. The league comes from each call's context,
 // never from the request body. Today only the made-up stand-in fills it; the
 // database-backed one comes in its own part of step 2.93 (record 055).
-import type { CommandContext, CommandDeps, PeopleImportTx } from '@srleagues/core';
+import type { CommandContext, CommandDeps, ImportScoresTx, PeopleImportTx } from '@srleagues/core';
 
 /** The season a league's fixtures are imported into: its current one. */
 export type ImportSeason = { readonly id: string; readonly name: string };
@@ -15,8 +15,11 @@ export type ImportNames = {
 };
 
 export type FixtureImportPorts = {
-  /** What the imports commands run on; the context in each call names the league. */
-  readonly deps: CommandDeps<PeopleImportTx>;
+  /**
+   * What the imports commands run on; the context in each call names the league. The games
+   * store too, for recording an import's final scores (step 2.336).
+   */
+  readonly deps: CommandDeps<PeopleImportTx & ImportScoresTx>;
   /**
    * The worker's turn, done by the app right after an upload (`imports.run`): only on the
    * made-up database, whose jobs no worker can reach (made-up-import-read.ts). Null

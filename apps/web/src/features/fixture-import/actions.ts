@@ -92,6 +92,10 @@ export async function undoImportAction(form: FormData): Promise<never> {
 export async function discardImportAction(form: FormData): Promise<never> {
   return act('discard', form);
 }
+/** "Record the final scores" on a past import (step 2.336). */
+export async function recordScoresAction(form: FormData): Promise<never> {
+  return act('record-scores', form);
+}
 export async function discardPeopleAction(form: FormData): Promise<never> {
   return act('discard-people', form);
 }

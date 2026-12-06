@@ -256,7 +256,18 @@ export function defaultSeasonRules(): SeasonRules {
       pointsPerWin: 2,
       pointsPerTie: 1,
       pointsPerLoss: 0,
-      columns: ['played', 'wins', 'losses', 'win-percentage', 'point-difference'],
+      // S-79's standard set, which a new season starts with (S-384): ties, points and
+      // "last five" are left out.
+      columns: [
+        'played',
+        'wins',
+        'losses',
+        'win-percentage',
+        'points-for',
+        'points-against',
+        'point-difference',
+        'streak',
+      ],
     },
     tiebreakers: ['head-to-head', 'point-difference', 'points-scored'],
     allowTies: false,

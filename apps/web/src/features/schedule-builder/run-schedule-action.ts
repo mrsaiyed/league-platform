@@ -21,6 +21,7 @@ import {
   swapDraftGames,
   type CommandContext,
   type CommandDeps,
+  type ImportedScoresRecorded,
   type Result,
   type SchedulingTx,
 } from '@srleagues/core';
@@ -146,6 +147,11 @@ export type ScheduleActionOutcome =
       readonly removed?: number;
       /** Sent again after it worked (a second tap): published already, said calmly (step 2.53). */
       readonly already?: true;
+      /**
+       * The final scores of the season's imports, recorded after the publish (step 2.336,
+       * S-385): their counts, or `failed`, said beside "published"; absent when none waited.
+       */
+      readonly scores?: ImportedScoresRecorded | 'failed';
     }
   | { readonly kind: 'discarded' }
   | {

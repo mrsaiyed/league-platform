@@ -625,6 +625,7 @@ export const readFields: Readonly<Record<string, ReadFields>> = {
       '[].fileName',
       '[].gamesAdded',
       '[].id',
+      '[].scoresWaiting',
       '[].undo',
       '[].undoneAt',
       '[].version',

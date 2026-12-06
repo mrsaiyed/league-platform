@@ -454,6 +454,8 @@ describe('an import that keeps its promises (step 2.166)', () => {
         undoneAt: null,
         version: first.view.version + 1,
         gamesAdded: 4,
+        // Games 1 and 4 of the file carry a final score (csv: every third game); none is published yet.
+        scoresWaiting: 2,
         undo: 'possible',
       },
     ]);

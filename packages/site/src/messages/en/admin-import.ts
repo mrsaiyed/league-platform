@@ -30,6 +30,8 @@ export const enAdminImport = {
   'admin.import.done.apply-people': 'The people and teams were added.',
   'admin.import.done.discard': 'The file was forgotten. Nothing was imported.',
   'admin.import.done.discard-people': 'The file was forgotten. Nothing was imported.',
+  // "Record the final scores" on a past import (step 2.336); the counts follow it.
+  'admin.import.done.record-scores': 'The final scores this import carried were looked at again.',
   'admin.import.done.undo': 'The import was undone. Its games are no longer in the draft.',
   'admin.import.done.undo-people':
     'The import was undone. The people, teams and roster places it added were removed.',
@@ -147,6 +149,8 @@ export const enAdminImport = {
   'admin.import.past.games_other': '{count} games',
   'admin.import.past.help':
     'Each file added to this season’s schedule draft. Its undo works while the draft is as the import left it.',
+  'admin.import.past.scoresWaiting_one': '{count} final score not recorded yet',
+  'admin.import.past.scoresWaiting_other': '{count} final scores not recorded yet',
   'admin.import.past.see': 'See its report',
   'admin.import.past.title': 'Past imports',
   'admin.import.past.why.draft-edited':
@@ -233,6 +237,24 @@ export const enAdminImport = {
     'Fix these rows in the spreadsheet and import them again later if you need them. The other rows can be added now.',
   'admin.import.problemsTitle_one': '{count} row will be left out',
   'admin.import.problemsTitle_other': '{count} rows will be left out',
+  // An import's final scores, recorded on publishing or from its button (step 2.336, S-385):
+  // the command's own counts, in words.
+  'admin.import.recordScores': 'Record the final scores',
+  'admin.import.recorded.leftAlone_one':
+    '{count} was left as it was: its game already has a result, was cancelled, or is scored in the live tracker.',
+  'admin.import.recorded.leftAlone_other':
+    '{count} were left as they were: their games already have a result, were cancelled, or are scored in the live tracker.',
+  'admin.import.recorded.none': 'There were no final scores left to record.',
+  'admin.import.recorded.postponed_one': '{count} is waiting: its game was postponed.',
+  'admin.import.recorded.postponed_other': '{count} are waiting: their games were postponed.',
+  'admin.import.recorded.recorded_one': '{count} final score was recorded.',
+  'admin.import.recorded.recorded_other': '{count} final scores were recorded.',
+  'admin.import.recorded.refused_one':
+    "{count} was not recorded: it is a tie, and this season's rules do not allow ties.",
+  'admin.import.recorded.refused_other':
+    "{count} were not recorded: they are ties, and this season's rules do not allow ties.",
+  'admin.import.recorded.waiting_one': '{count} is waiting: its game is not published yet.',
+  'admin.import.recorded.waiting_other': '{count} are waiting: their games are not published yet.',
   'admin.import.reload': 'Reload',
   'admin.import.roundsToAdd': 'Adding these games also adds these {word:rounds}: {rounds}.',
   'admin.import.rowsRead_one': '{count} row read.',

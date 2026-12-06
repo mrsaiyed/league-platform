@@ -83,6 +83,7 @@ import {
   savedDetailOfNotice,
 } from './grid-answer.ts';
 import type { GameTyped, RefusedAt, SavedDetail } from './run-schedule-action.ts';
+import { scoreCountsOf, scoreLines } from '../fixture-import/index.ts';
 import { importLinkOf } from './import-link.ts';
 import {
   addRoundProblemOf,
@@ -261,6 +262,9 @@ export async function ScheduleBuilderPage({
   const removedCount = Number(firstValue(search['removed']) ?? '0');
   const publishedToBin =
     Number.isInteger(removedCount) && removedCount > 0 && removedCount < 10000 ? removedCount : 0;
+  // The imports' final scores recorded with the publish, or that they failed (step 2.336).
+  const scoresWord = firstValue(search['scores']);
+  const publishedScores = scoresWord === 'failed' ? 'failed' : scoreCountsOf(scoresWord);
   const plainNotice =
     published !== undefined ? (
       <div
@@ -284,6 +288,19 @@ export async function ScheduleBuilderPage({
               </>
             )}
           </p>
+        )}
+        {publishedScores === undefined ? null : publishedScores === 'failed' ? (
+          <p data-published-scores="failed">
+            {t('schedule.admin.publishedScoresFailed')}{' '}
+            <a href={importLinkOf(addressee)}>{t('schedule.admin.publishedScoresLink')}</a>
+          </p>
+        ) : (
+          <div data-published-scores="">
+            <p>{t('schedule.admin.publishedScores')}</p>
+            {scoreLines(publishedScores).map((line) => (
+              <p key={line}>{line}</p>
+            ))}
+          </div>
         )}
         {published.next === undefined ? null : published.next.kind === 'link' ? (
           <p>
