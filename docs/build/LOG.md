@@ -4,6 +4,8 @@ Moved out of `STATUS.md` on 2026-11-22 so that the status stays short (USAGE.md,
 
 ## Entries
 
+- 2026-12-06 06:54 UTC — Step 2.338 landed (lane/2.338-other-engines, 3b2a004): GitHub's new job web-browser-engines runs seven browser tests (public home, standings, team and game pages, sign-in with a code, the scoring screen, Edit site) on WebKit and Firefox at phone size, and all pass on both; the tests found by engine differences were made engine-neutral, nothing dropped; on the scoring screen the two-finger step and the slowed-processor timing run on Chromium only (T-1057 to T-1059). A real iPhone in a hand is still the founder's.
+
 - 2026-12-06 06:22 UTC — Step 2.345 landed (lane/2.345-site-polish, 61cd085): one site page that does not parse falls back alone and the league's good pages stay; two empty recent-results blocks draw one 'no games' panel; the upcoming block's title follows its count; a team page's tab reads the team's name and the league's (T-1077, T-1079, S-396, S-397; T-1078 unused).
 
 - 2026-12-06 06:19 UTC — Step 2.344 landed (lane/2.344-second-keeper, 5208023): the game-night test hands the game to a second made-up account that holds only the scorekeeper role; the scoring screen's 5-second Reopen retry runs on the controller's clock with a test of its own (T-1075, T-1076). Not tested: the use-end-game hook rendered; the database seed has no second scorekeeper.
