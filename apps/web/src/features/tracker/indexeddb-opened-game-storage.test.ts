@@ -32,6 +32,15 @@ const openRaw = (factory: IDBFactory, version: number): Promise<IDBDatabase> =>
   });
 
 describe('IndexedDB opened games: the connection', () => {
+  it('makes again a database left at its version with no store at all (step 2.338)', async () => {
+    const factory = new IDBFactory();
+    (await openRaw(factory, 1)).close();
+    const storage = await openIndexedDbOpenedGameStorage(factory);
+    await storage.saveRosters(owner, madeUpRosters, 10);
+    expect((await storage.find(game))?.rosters).toEqual(madeUpRosters);
+    expect(await storage.deviceId(() => 'device-a')).toBe('device-a');
+  });
+
   it('is a database of its own, apart from the queue’s', () => {
     expect(openedGamesDatabaseName).not.toBe(queueDatabaseName);
   });

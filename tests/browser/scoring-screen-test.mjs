@@ -1180,7 +1180,14 @@ if (browser) {
       // The keyboard (S4): Enter on a tile opens its options and goes into them; Enter
       // on an option records it and returns to the tile; Escape closes and returns.
       const scoreBefore = (await c.score()).away;
+      // The tile is reached by the keyboard, as a keyboard user reaches it: a step back
+      // and a step on with Tab. Focus put there by script after the mouse's taps above is
+      // not keyboard focus to Firefox, which then draws no ring on it, nor on the option
+      // the screen moves the focus to next (step 2.338, T-1059).
       await c.tile('away', a1).focus();
+      await page.keyboard.press('Shift+Tab');
+      await page.keyboard.press('Tab');
+      note('Tab comes back to the tile (S4)', await keyboardOn(c.tile('away', a1)));
       await page.keyboard.press('Enter');
       await c.pad.locator('[data-options]').waitFor();
       note(
@@ -1538,8 +1545,25 @@ if (browser) {
       // The mouse presses a bench player and drags it; the button is let go outside the
       // window, so the page never hears the lift. The press and the moves are sent as the
       // browser sends them, and no lift.
+      // The press is sent under the mouse's own pointer number, read from the mouse
+      // itself: engines number it differently (Chromium and WebKit 1, Firefox 0), and a
+      // press under another number is another pointer to the screen (step 2.338, T-1059).
+      await page.evaluate(() => {
+        window.mousePointerSeen = null;
+        window.addEventListener('pointermove', (event) => {
+          if (event.pointerType === 'mouse') window.mousePointerSeen = event.pointerId;
+        });
+      });
+      // Over the bench player with no button held: no press, so nothing follows it.
+      const near = await benchTile.boundingBox();
+      await page.mouse.move(near.x + near.width / 2, near.y + near.height / 2);
+      await page.mouse.move(near.x + near.width / 2 + 3, near.y + near.height / 2 + 3, {
+        steps: 2,
+      });
+      const mouseId = await page.evaluate(() => window.mousePointerSeen);
+      note('the mouse’s own pointer number is read from it', typeof mouseId === 'number', mouseId);
       const pressAndDrag = () =>
-        benchTile.evaluate((el) => {
+        benchTile.evaluate((el, pointerId) => {
           const r = el.getBoundingClientRect();
           const [x, y] = [r.x + r.width / 2, r.y + r.height / 2];
           const send = (type, dy) =>
@@ -1548,7 +1572,7 @@ if (browser) {
                 bubbles: true,
                 cancelable: true,
                 composed: true,
-                pointerId: 1,
+                pointerId,
                 pointerType: 'mouse',
                 isPrimary: true,
                 button: type === 'pointerdown' ? 0 : -1,
@@ -1559,7 +1583,7 @@ if (browser) {
             );
           send('pointerdown', 0);
           for (let i = 1; i <= 6; i += 1) send('pointermove', i * 6);
-        });
+        }, mouseId);
       await pressAndDrag();
       await c.root.locator('.court-ghost').waitFor();
       note('a mouse press on a bench player that moves is a drag', true);

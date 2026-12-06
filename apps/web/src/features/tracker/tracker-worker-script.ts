@@ -59,8 +59,19 @@ const prefix = names.kept + scope + ' ';
 const current = prefix + mark;
 
 // Every record of a store, or [] when it was never made (never made here: the upgrade is
-// aborted), or null when it cannot be read.
-function readAll(database, store) {
+// aborted), or null when it cannot be read. Where the browser lists its databases, one it
+// does not list is not opened at all: opening it would make it, and an engine that keeps
+// a database whose first upgrade was aborted (and with it no store) would leave the page
+// one it cannot use (step 2.338, T-1059).
+function exists(database) {
+  if (typeof indexedDB.databases !== 'function') return Promise.resolve(true);
+  return indexedDB.databases().then(
+    (all) => all.some((one) => one.name === database),
+    () => true,
+  );
+}
+async function readAll(database, store) {
+  if (!(await exists(database))) return [];
   return new Promise((resolve) => {
     let asking;
     try {

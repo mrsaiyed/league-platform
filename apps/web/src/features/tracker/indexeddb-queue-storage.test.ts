@@ -17,6 +17,16 @@ const openRaw = (factory: IDBFactory, version: number): Promise<IDBDatabase> =>
   });
 
 describe('IndexedDB storage: the connection', () => {
+  it('makes again a database left at its version with no store at all (step 2.338)', async () => {
+    // As an engine may leave it when another opener's first upgrade was aborted: the
+    // version is there and nothing else, so nothing is lost by making it again.
+    const factory = new IDBFactory();
+    (await openRaw(factory, 1)).close();
+    const storage = await openIndexedDbQueueStorage(factory);
+    expect(await storage.add(game, { protocolVersion: 1, command: tap(1) })).toBe('added');
+    expect((await storage.list(game)).map((e) => e.command.commandId)).toEqual([commandId(1)]);
+  });
+
   it('keeps what it holds for the next tab on the same device', async () => {
     const factory = new IDBFactory();
     const first = await openIndexedDbQueueStorage(factory);
