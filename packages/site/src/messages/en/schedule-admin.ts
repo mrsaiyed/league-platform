@@ -387,6 +387,11 @@ export const enScheduleAdmin = {
   'schedule.admin.publishedLeagueHidden':
     'The schedule is published, but visitors cannot see this league until it is published.',
   'schedule.admin.publishedPill': 'Published',
+  // Final scores of this season's imports, recorded on publishing (step 2.336, S-385).
+  'schedule.admin.publishedScores': "Final scores from this season's imports:",
+  'schedule.admin.publishedScoresFailed':
+    'The final scores from imports could not be recorded just now. The schedule is published all the same: record them from the import page.',
+  'schedule.admin.publishedScoresLink': 'Go to the import page',
   'schedule.admin.publishedSeasonHidden':
     'The schedule is published, but visitors cannot see {season} yet.',
   // The games a publish removed went to the bin (step 2.77): the way to bring one back.

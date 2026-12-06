@@ -19,6 +19,11 @@ export type PastFixtureImport = {
   /** How many games it added to the draft (0 when its record cannot be read). */
   readonly gamesAdded: number;
   /**
+   * How many of the final scores it carried are not recorded yet (step 2.336): their games
+   * not published, or refused (0 when its record cannot be read). An undone import's are 0.
+   */
+  readonly scoresWaiting: number;
+  /**
    * `possible`, or why the undo cannot work: undone already, the draft it went into was
    * published or thrown away (`draft-gone`), changed since (`draft-edited`), or its record
    * cannot be read (`record-unreadable`).
@@ -46,6 +51,8 @@ export const listFixtureImports = defineCommand({
           undoneAt: p.undoneAt,
           version: p.version,
           gamesAdded: created?.gameIds.length ?? 0,
+          scoresWaiting:
+            p.status === 'undone' ? 0 : (created?.scores.filter((x) => !x.recorded).length ?? 0),
           undo:
             p.status === 'undone'
               ? 'undone'

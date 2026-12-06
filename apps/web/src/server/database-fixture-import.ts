@@ -22,6 +22,7 @@
 import {
   getScheduleDraft,
   type CommandDeps,
+  type ImportScoresTx,
   type PeopleImportTx,
   type SchedulingTx,
 } from '@srleagues/core';
@@ -59,7 +60,7 @@ export function databaseFixtureImport(
   /** The worker's turn on the made-up database only (made-up-import-read.ts); else null. */
   readQueued: ((leagueId: string, importId: string) => Promise<void>) | null,
 ): FixtureImportPorts {
-  const deps: CommandDeps<PeopleImportTx> = {
+  const deps: CommandDeps<PeopleImportTx & ImportScoresTx> = {
     transaction: database.commandTransaction(db, (scope: LeagueScope) => ({
       jobs: database.jobsStore(scope),
       imports: database.importsStore(scope),
@@ -74,7 +75,7 @@ export function databaseFixtureImport(
       standings: database.standingsStore(scope),
       games: database.gamesStore(scope),
     })),
-    events: coreEventHandlers<PeopleImportTx>(),
+    events: coreEventHandlers<PeopleImportTx & ImportScoresTx>(),
     log,
     now: () => performance.now(),
   };

@@ -26,11 +26,13 @@ import {
   applyImportAction,
   discardImportAction,
   undoImportAction,
+  recordScoresAction,
   uploadFixturesAction,
   uploadPeopleAction,
 } from './actions.ts';
 import { PeopleImportReport } from './people-import-report.tsx';
 import { first, importNotice, type SearchParams } from './import-notice.ts';
+import { scoreLines } from './imported-scores.ts';
 import { maxUploadBytes } from './run-import-action.ts';
 import { rowLine } from './row-line.ts';
 import { fixturesTemplatePath, peopleTemplatePath } from './template.ts';
@@ -360,6 +362,25 @@ function PastImports({
               <span>{t.plural('admin.import.past.games', p.gamesAdded)}</span>{' '}
               <span>{t('admin.import.past.applied', { when: when(p.appliedAt) })}</span>
             </p>
+            {/* Its final scores not recorded yet, and the way to record them (step 2.336). */}
+            {p.scoresWaiting === 0 ? null : (
+              <form action={recordScoresAction} className="staff-form">
+                <input type="hidden" name="league" value={league} />
+                <input type="hidden" name="importId" value={p.id} />
+                <p data-scores-waiting={p.scoresWaiting}>
+                  {t.plural('admin.import.past.scoresWaiting', p.scoresWaiting)}
+                </p>
+                <p className="staff-buttons">
+                  <button
+                    type="submit"
+                    className="ui-button"
+                    aria-describedby={`import-past-${p.id}`}
+                  >
+                    {t('admin.import.recordScores')}
+                  </button>
+                </p>
+              </form>
+            )}
             {p.undo === 'possible' ? (
               <form action={undoImportAction} className="staff-form">
                 <input type="hidden" name="league" value={league} />
@@ -457,7 +478,7 @@ export async function ImportPage({
       {notice === undefined ? null : (
         <IntoView
           tag="div"
-          words={`${notice.key} ${notice.clashes ?? ''}`}
+          words={`${notice.key} ${notice.clashes ?? ''} ${notice.scores === undefined ? '' : scoreLines(notice.scores).join(' ')}`}
           marks={{
             className: 'ui-notice',
             'data-kind': notice.problem ? 'error' : 'saved',
@@ -468,6 +489,13 @@ export async function ImportPage({
           {notice.clashes === undefined ? null : (
             <p>{t.plural('admin.import.clashes', notice.clashes)}</p>
           )}
+          {notice.scores === undefined
+            ? null
+            : scoreLines(notice.scores).map((line) => (
+                <p key={line} data-recorded-scores="">
+                  {line}
+                </p>
+              ))}
           {notice.rowNumber === undefined ? null : (
             <p data-notice-row={notice.rowNumber}>
               {t('admin.import.error.atRow', { row: notice.rowNumber })}

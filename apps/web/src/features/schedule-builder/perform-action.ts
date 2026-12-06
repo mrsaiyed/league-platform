@@ -24,6 +24,7 @@ import { loadLeaguePage } from '../../server/load-league-page.ts';
 import { lockedRefusalCode } from '../../server/league-locked.ts';
 import { requestKeyOf, sameRequestsHere } from '../../server/same-request.ts';
 import { noticeHolderOf, savedNoticesHere } from '../../server/saved-notice.ts';
+import { recordSeasonScores } from '../fixture-import/index.ts';
 import { typedOf } from '../list-forms/index.ts';
 import { backToTeamId, backToTeamParam } from './back-to-team.ts';
 import { generateAnchor } from './generate-anchor.ts';
@@ -49,7 +50,18 @@ export async function performScheduleAction(
   const answered = await sameRequestsHere<ScheduleActionOutcome>().once(
     requestKeyOf(context, { ...typedOf(form), gridButton: kind }),
     async () => {
-      if (kind !== 'generate') return runScheduleAction(kind, form, context, deps);
+      if (kind !== 'generate') {
+        const ran = await runScheduleAction(kind, form, context, deps);
+        if (ran.kind !== 'published' || ran.already === true) return ran;
+        // The season's imports' final scores, after the publish and apart from it: a failure
+        // is said, never undoes or blocks the publish (step 2.336, S-385, T-1051).
+        const seasonId = form.get('seasonId');
+        const scores =
+          typeof seasonId === 'string' && seasonId !== ''
+            ? await recordSeasonScores(context, seasonId, ports.fixtureImport.deps)
+            : undefined;
+        return scores === undefined ? ran : { ...ran, scores };
+      }
       // The season's teams as the store holds them, never the form's (step 2.74 part 2).
       const seasonId = form.get('seasonId');
       const teams = await ports.scheduleAdmin.teamsOf(
