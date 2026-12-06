@@ -391,7 +391,10 @@ describe('every public surface under each name setting (T-81, R-24, R-25, R-29)'
         ),
       );
       expect(roster.map((l) => textOf(l.name))).toEqual(wanted);
-      expect(roster.map((l) => l.jerseyNumber)).toEqual(people.map(jerseyOf));
+      // Each keeps their number but someone taken off public pages (S-398, step 2.346).
+      expect(roster.map((l) => l.jerseyNumber)).toEqual(
+        people.map((p) => (p.nameRequest === 'removed' ? null : jerseyOf(p))),
+      );
 
       // The season's statistics: every person keeps their numbers (R-17).
       const table = await readStatisticsTable(statsStore, { seasonId, viewing });

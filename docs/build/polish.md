@@ -410,8 +410,6 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 
 - 2.309: placeStartingPages compares pages with plain JSON.stringify; the database reorders keys, so a transfer re-run reports kept-yours instead of already (sort keys, as 2.311 does)
 
-- 2.307: a hidden child's name still shows the jersey number beside 'not shown' (publicRosterLine, team page too): check the spec means that
-
 - 2.314: the contrast refusal is only in the web action (T-961); a design saved another way is not checked; no preview sizes, drag, history; no boxes for spacing, backdrop, logo — the contrast refusal is core's now: done in 2.322 (T-970); the rest stays
 
 - 2.317: where an undated award-only week sorts on the schedule page is not checked; two non-current undated seasons still sort by name (2.316) — done in 2.322
@@ -436,14 +434,10 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 
 - 2.176: a person with no name already on a league page who follows an in-app link with scripts on, or gets a copy from a shared cache, is not sent to the name screen (the proxy is skipped); the account read after the page could cover both.
 
-- 2.329 review Low: League settings → Awards' intro still says the names are kept 'for you only' while each name is withheld from an editor without people.read.
-
 - 2.82: no command writes a made-up tracker backup to a folder, so the founder cannot practise transfer:tracker itself; bad-wifi-visitors-test ran over its 119 s once on GitHub (passed on the next commit).
 
 - Edit site: a link followed in the middle of a run of quick presses may get the next press refused (2.339's note).
 
 - The made-up Still Waters season's rules do not parse ({ version: 1 }) and so draw every standings column: a test of a new league's default columns does not see the default (2.331's note).
-
-- Imported scores: a scheduler who may import but not score is told the scores could not be recorded (not why); recordSeasonScores stops at the first refused import (2.336's note).
 
 - Reopened tracked game: a kept team's real roster member who later goes to the bin returns on the scoring screen as a Player n tile (no name; same league and team); each rosters refresh reads the whole saved game even with no kept side (2.342 review).
