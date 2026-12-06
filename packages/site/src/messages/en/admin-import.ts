@@ -243,8 +243,10 @@ export const enAdminImport = {
   // An import's final scores, recorded on publishing or from its button (step 2.336, S-385):
   // the command's own counts, in words.
   'admin.import.recordScores': 'Record the final scores',
+  'admin.import.recorded.changed':
+    'An import changed while its final scores were being recorded, perhaps by someone else at the same time. Open the import page to see which are still waiting.',
   'admin.import.recorded.failed':
-    'Some imports’ final scores could not be recorded just now. Record them from the import page.',
+    'Some imports’ final scores could not be recorded. Open the import page to see which are still waiting.',
   'admin.import.recorded.leftAlone_one':
     '{count} was left as it was: its game already has a result, was cancelled, or is scored in the live tracker.',
   'admin.import.recorded.leftAlone_other':

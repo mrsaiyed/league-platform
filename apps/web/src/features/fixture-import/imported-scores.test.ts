@@ -193,7 +193,11 @@ describe("a season's import scores, when one is refused or fails (step 2.346)", 
    * the scheduler's grant away inside that transaction only, so the command itself says
    * `not-allowed`, as for one who may import but not score; `fail` throws in it.
    */
-  async function twoImports(refuse: readonly number[], fail: readonly number[] = []) {
+  async function twoImports(
+    refuse: readonly number[],
+    fail: readonly number[] = [],
+    meanwhile: Readonly<Record<number, 'gone' | 'changed'>> = {},
+  ) {
     let granted = true;
     const grant = {
       id: '01900000-0000-7000-8000-0000000000c1',
@@ -248,7 +252,22 @@ describe("a season's import scores, when one is refused or fails (step 2.346)", 
         if (fail.includes(n)) throw new Error('the database went away');
         granted = !refuse.includes(n);
         try {
-          return await ports.deps.transaction(context, work);
+          const what = meanwhile[n];
+          return await ports.deps.transaction(context, (tx) =>
+            work(
+              what === undefined
+                ? tx
+                : {
+                    ...tx,
+                    imports: {
+                      ...tx.imports,
+                      ...(what === 'gone'
+                        ? { find: async () => undefined }
+                        : { save: async () => undefined }),
+                    },
+                  },
+            ),
+          );
         } finally {
           granted = true;
         }
@@ -284,6 +303,25 @@ describe("a season's import scores, when one is refused or fails (step 2.346)", 
     expect(tried()).toBe(2);
     expect(outcome).toMatchObject({ left: 'failed' });
     expect((await waiting()).filter((n) => n > 0)).toHaveLength(1);
+  });
+
+  it('says nothing of an import gone meanwhile, and words a changed one truthfully', async () => {
+    // Record 1 finds its import gone (undone since the list): nothing is left, nothing said.
+    const gone = await twoImports([], [], { 1: 'gone' });
+    const quiet = await recordSeasonScores(gone.as, gone.seasonId, gone.deps);
+    expect(gone.tried()).toBe(2);
+    expect(quiet).not.toHaveProperty('left');
+    expect(typeof quiet === 'object' && quiet.recorded > 0).toBe(true);
+    // Record 1's save finds the import changed by someone else: said as such.
+    const changed = await twoImports([], [], { 1: 'changed' });
+    expect(await recordSeasonScores(changed.as, changed.seasonId, changed.deps)).toMatchObject({
+      left: 'changed',
+    });
+    expect(scoresLeftLine('changed')).toMatch(/changed while/);
+    for (const left of ['failed', 'changed'] as const) {
+      expect(scoresLeftLine(left)).not.toMatch(/just now|Record them from/);
+    }
+    expect(scoreCountsOf('1-0-0-0-0-changed')).toMatchObject({ left: 'changed' });
   });
 
   it("the import page's button says the scores need both permissions", async () => {

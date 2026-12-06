@@ -8,6 +8,7 @@ import type { Audience } from '../../leagues/index.ts';
 import {
   rosterShown,
   showName,
+  takenOff,
   statsShown,
   type NamePolicy,
   type TeamStatsSetting,
@@ -368,7 +369,11 @@ export async function readGamePage(
     return {
       personId,
       name: name !== null && name.shown ? name.text : null,
-      jersey: jerseyOf.get(personId) ?? null,
+      // S-398: no number for someone taken off public pages.
+      jersey:
+        person !== undefined && takenOff(person.visibility)
+          ? null
+          : (jerseyOf.get(personId) ?? null),
       unnamed: name !== null && !name.shown && name.why === 'no_name',
     };
   };

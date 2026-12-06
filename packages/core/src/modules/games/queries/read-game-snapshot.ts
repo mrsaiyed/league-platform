@@ -23,7 +23,7 @@ import {
 } from '@srleagues/contracts';
 import { basketball } from '@srleagues/sports';
 import { fail, ok, type Result } from '../../../command/index.ts';
-import { showName, statsShown, type TeamStatsSetting } from '../../people/index.ts';
+import { showName, statsShown, takenOff, type TeamStatsSetting } from '../../people/index.ts';
 import type { GamePageTeam, GamePersonRecord, GameSnapshotStore } from '../read-ports.ts';
 import { boxScoreColumns } from '../box-score-columns.ts';
 import { rulesOfGame } from '../season-rules-of.ts';
@@ -244,6 +244,9 @@ export async function readGameSnapshot(
   const personOf = new Map<string, GamePersonRecord>(people.map((p) => [p.id, p]));
   const jerseyOf = new Map<string, string>();
   for (const line of lines) {
+    // S-398: no number for someone taken off public pages, in a line or a play.
+    const person = personOf.get(line.personId);
+    if (person !== undefined && takenOff(person.visibility)) continue;
     if (line.jerseyNumber !== null && jerseyPattern.test(line.jerseyNumber)) {
       jerseyOf.set(line.personId, line.jerseyNumber);
     }

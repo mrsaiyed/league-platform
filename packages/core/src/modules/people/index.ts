@@ -28,6 +28,7 @@ export {
 export {
   numberInPlace,
   showName,
+  takenOff,
   type PersonForDisplay,
   type ShownName,
   type WhereShown,

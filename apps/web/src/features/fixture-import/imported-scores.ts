@@ -15,9 +15,16 @@ import { t } from '../../server/messages.ts';
 
 /**
  * Why some imports' scores were not recorded while others were (step 2.346): one failed
- * ('failed'), or the person may import but not score games ('not-allowed').
+ * ('failed'), one changed while it ran, by someone else at the same time ('changed'), or the
+ * person may import but not score games ('not-allowed'). An import undone or gone since the
+ * list was read has nothing left to record and is not said at all.
  */
-export type ScoresLeft = 'failed' | 'not-allowed';
+export type ScoresLeft = 'failed' | 'changed' | 'not-allowed';
+
+const leftWords: readonly ScoresLeft[] = ['failed', 'changed', 'not-allowed'];
+const weight: Readonly<Record<ScoresLeft, number>> = { changed: 0, failed: 1, 'not-allowed': 2 };
+const isLeft = (word: string | undefined): word is ScoresLeft =>
+  leftWords.some((left) => left === word);
 
 export type ImportedScores = ImportedScoresRecorded & { readonly left?: ScoresLeft };
 
@@ -40,9 +47,10 @@ export function scoreCountsText(counts: ImportedScores): string {
 
 /** The counts read back from `scoreCountsText`; anything else is undefined. */
 export function scoreCountsOf(text: string | undefined): ImportedScores | undefined {
-  const m = /^(\d{1,5})-(\d{1,5})-(\d{1,5})-(\d{1,5})-(\d{1,5})(?:-(failed|not-allowed))?$/.exec(
-    text ?? '',
-  );
+  const m =
+    /^(\d{1,5})-(\d{1,5})-(\d{1,5})-(\d{1,5})-(\d{1,5})(?:-(failed|changed|not-allowed))?$/.exec(
+      text ?? '',
+    );
   if (m === null) return undefined;
   const [recorded, waiting, refused, leftAlone, postponed] = m.slice(1, 6).map(Number) as [
     number,
@@ -51,7 +59,7 @@ export function scoreCountsOf(text: string | undefined): ImportedScores | undefi
     number,
     number,
   ];
-  const left = m[6] === 'failed' || m[6] === 'not-allowed' ? m[6] : undefined;
+  const left = isLeft(m[6]) ? m[6] : undefined;
   return {
     recorded,
     waiting,
@@ -65,7 +73,11 @@ export function scoreCountsOf(text: string | undefined): ImportedScores | undefi
 /** Why scores were not recorded, as the sentence the screen says (step 2.346). */
 export function scoresLeftLine(left: ScoresLeft): string {
   return t(
-    left === 'not-allowed' ? 'admin.import.recorded.notAllowed' : 'admin.import.recorded.failed',
+    left === 'not-allowed'
+      ? 'admin.import.recorded.notAllowed'
+      : left === 'changed'
+        ? 'admin.import.recorded.changed'
+        : 'admin.import.recorded.failed',
   );
 }
 
@@ -113,7 +125,9 @@ export async function recordSeasonScores<Tx extends ImportScoresTx>(
     for (const one of carrying) {
       const result = await recordOne(context, one.id, deps);
       if (typeof result === 'string') {
-        left = left === 'not-allowed' ? left : result;
+        if (result === 'gone') continue;
+        // The weightiest reason is said: not-allowed, then failed, then changed.
+        left = left === undefined || weight[result] > weight[left] ? result : left;
         continue;
       }
       done += 1;
@@ -133,11 +147,22 @@ async function recordOne<Tx extends ImportScoresTx>(
   context: CommandContext,
   importId: string,
   deps: CommandDeps<Tx>,
-): Promise<ImportedScoresRecorded | ScoresLeft> {
+): Promise<ImportedScoresRecorded | ScoresLeft | 'gone'> {
   try {
     const done = await recordImportedScores(context, { importId }, deps);
     if (done.ok) return done.value;
-    return done.error.code === 'not-allowed' ? 'not-allowed' : 'failed';
+    switch (done.error.code) {
+      case 'not-allowed':
+        return 'not-allowed';
+      // Undone or gone since the list was read: nothing of it is left to record.
+      case 'import-not-found':
+      case 'not-applied':
+        return 'gone';
+      case 'changed-since-read':
+        return 'changed';
+      default:
+        return 'failed';
+    }
   } catch {
     // A command that threw has logged its own line ("failed") before this.
     return 'failed';

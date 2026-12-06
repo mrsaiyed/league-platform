@@ -265,7 +265,7 @@ export async function ScheduleBuilderPage({
   // The imports' final scores recorded with the publish, or why not (steps 2.336, 2.346).
   const scoresWord = firstValue(search['scores']);
   const publishedScores =
-    scoresWord === 'failed' || scoresWord === 'not-allowed'
+    scoresWord === 'failed' || scoresWord === 'not-allowed' || scoresWord === 'changed'
       ? scoresWord
       : scoreCountsOf(scoresWord);
   const plainNotice =
@@ -297,10 +297,10 @@ export async function ScheduleBuilderPage({
             {t('schedule.admin.publishedScoresFailed')}{' '}
             <a href={importLinkOf(addressee)}>{t('schedule.admin.publishedScoresLink')}</a>
           </p>
-        ) : publishedScores === 'not-allowed' ? (
-          // May import, may not score (step 2.346): why, and the schedule is published.
-          <p data-published-scores="not-allowed">
-            {scoresLeftLine('not-allowed')}{' '}
+        ) : publishedScores === 'not-allowed' || publishedScores === 'changed' ? (
+          // May import, may not score, or an import changed meanwhile (step 2.346): why.
+          <p data-published-scores={publishedScores}>
+            {scoresLeftLine(publishedScores)}{' '}
             <a href={importLinkOf(addressee)}>{t('schedule.admin.publishedScoresLink')}</a>
           </p>
         ) : (

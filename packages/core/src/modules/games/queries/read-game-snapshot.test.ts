@@ -174,6 +174,34 @@ async function snapshot(s: GameSnapshotStore, v: GameViewing = visitor) {
 }
 
 describe('readGameSnapshot', () => {
+  // S-398 (step 2.346, fix round 1): a child a guardian had taken off public pages has no
+  // number in the snapshot's JSON, in their line or in the latest play that names them.
+  it('sends no jersey number for a removed child, in a line or a play', async () => {
+    const scored = basketball.apply(
+      playedState(),
+      { type: 'score', side: 'home', playerId: homeIds[0] ?? '', points: 2 },
+      { id: 'c9', now: 7000 },
+    );
+    const open = store({ awayVisibility: 'everyone', state: scored });
+    const removedChild: GameSnapshotStore = {
+      ...open,
+      people: async (ids) =>
+        ids.map((id) =>
+          id === homeIds[0] ? { ...person(id), isMinor: true, visibility: 'removed' } : person(id),
+        ),
+    };
+    const shown = await snapshot(open);
+    // The control: the same game with the child shown sends their number "4".
+    expect(JSON.stringify(shown)).toContain('"jersey":"4"');
+    const shot = await snapshot(removedChild);
+    const text = JSON.stringify(shot);
+    if (text.includes('"jersey":"4"')) throw new Error("a removed child's number is in the JSON");
+    expect(shot.latestPlay).toMatchObject({ playerName: null, jersey: null });
+    expect(shot.players.find((p) => p.name === null)?.jersey).toBeNull();
+    // Everyone else keeps their number.
+    expect(text).toContain('"jersey":"5"');
+  });
+
   it('gives the game as it stands, in the contract shape', async () => {
     const shot = await snapshot(store({ awayVisibility: 'everyone' }));
     expect(GameSnapshot.parse(shot)).toEqual(shot);
