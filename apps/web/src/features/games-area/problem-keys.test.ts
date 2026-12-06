@@ -65,6 +65,10 @@ describe('why a change in the games area was refused, as words', () => {
       expect(putBackProblemKey(code), code).toBe(`admin.boxScore.putBackError.${code}`);
       expect(en[putBackProblemKey(code)], code).not.toContain(code);
     }
+    // A correction too large to keep (step 2.327): in words, for a reopen and a put back.
+    for (const said of [boxScoreProblemKey, putBackProblemKey]) {
+      expect(said('correction-too-large')).toBe('admin.boxScore.error.correction-too-large');
+    }
     expect(putBackProblemKey('changed-since-read')).toBe('admin.games.error.changed-since-read');
     expect(putBackProblemKey('not-allowed')).toBe('admin.games.error.not-allowed');
   });

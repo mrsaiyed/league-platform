@@ -16,6 +16,9 @@ export const enAdminGames = {
   'admin.boxScore.done.save': 'The box score is saved and the game is final.',
   // An empty box of a final game's grid, which is read and not filled in.
   'admin.boxScore.empty': '–',
+  // Step 2.327: a correction too large for the game's history to keep.
+  'admin.boxScore.error.correction-too-large':
+    'This box score is too large to keep in the game’s history of corrections, so nothing was changed. Remove the lines that are not needed and try again.',
   'admin.boxScore.error.did-not-play-has-stats':
     'A player marked as not playing has numbers. Tick “Played” or clear the numbers.',
   'admin.boxScore.error.final-score-only':
@@ -192,9 +195,14 @@ export const enAdminGames = {
     'Took back a 3-point basket of {name}, the one made in period {period}.',
   'admin.boxScore.tracked.removed.turnover': 'Took a turnover away from {name}.',
   'admin.boxScore.tracked.save': 'Save the changes',
+  // Step 2.327 (S-354): the question before a grid save that changes who won.
+  'admin.boxScore.tracked.saveAnyway': 'Save it anyway',
   'admin.boxScore.tracked.saved': 'Saved. These plays were added to the game’s list of plays:',
   'admin.boxScore.tracked.title': 'Edit box score: {away} at {home}',
   'admin.boxScore.tracked.view': 'See the box score as it was tracked',
+  'admin.boxScore.tracked.viewTitle': 'Box score: {away} at {home}',
+  'admin.boxScore.tracked.winnerChanges':
+    'This save changes who won. The game stands at {before}; after this save it is {after}. The result and the standings change when the game is ended again. Save it anyway, or change the boxes.',
   // The box score grid (step 2.64).
   'admin.games.boxScore': 'Box score',
   // Step 2.158 (H9; A-5): "Forfeit, postpone or cancel" asks once, naming the game, and only

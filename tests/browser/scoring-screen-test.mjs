@@ -61,6 +61,7 @@ import {
 } from './tracker-driver.mjs';
 import {
   accessibilityProblems,
+  axeProblems,
   buildNext,
   freePort,
   launch,
@@ -184,7 +185,8 @@ async function scorekeeperAt(size, options = {}) {
   return { context, page, errors };
 }
 async function accessible(page, label) {
-  const problems = await accessibilityProblems(page);
+  // Axe on every screen checked, every element it finds (step 2.81, part 4).
+  const problems = [...(await accessibilityProblems(page)), ...(await axeProblems(page))];
   // The kit reads a button's words wherever they are in the page; a screen reader is not
   // given words that are taken out of it (`display: none`). So the browser itself is
   // asked what it hands a screen reader: a button or link with no name there is a problem.
@@ -519,7 +521,9 @@ const playerLines = (page) =>
         ].map(seen);
         const end = row.querySelector(':scope > .court-more-tile');
         const endShown = end !== null && getComputedStyle(end).display !== 'none';
-        const says = endShown ? end.innerText.trim().replace(/\s+/g, ' ') : '';
+        // What it shows: its count ("4 more"); the rest of its name draws nothing (T-998).
+        const shows = end?.querySelector('.court-more-count');
+        const says = endShown && shows ? shows.innerText.trim().replace(/\s+/g, ' ') : '';
         return {
           line: row.getAttribute('data-bench') ?? 'pad',
           players: players.length,

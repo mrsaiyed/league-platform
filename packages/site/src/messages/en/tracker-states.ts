@@ -187,6 +187,8 @@ export const enTrackerStates = {
   // Each refusal of POST …/reopen by its code (ReopenReply), in the tracker's words.
   'tracker.reopen.refused.changed-since-read':
     'This game changed since this screen last read it. Look again, then reopen it if it still needs it.',
+  'tracker.reopen.refused.correction-too-large':
+    'This game holds too much to keep a record of the change, so it was not reopened. Ask the league’s admin to correct it.',
   'tracker.reopen.refused.game-not-decided':
     'This game is not over, so there is nothing to reopen.',
   'tracker.reopen.refused.game-not-found': 'This game could not be found.',

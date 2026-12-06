@@ -40,6 +40,8 @@ export type TrackedGridTexts = {
   readonly save: string;
   /** "Load it again": the way to a fresh grid after someone else changed the game. */
   readonly reload: string;
+  /** "Save it anyway": the answer to the question before a save that changes who won. */
+  readonly saveAnyway: string;
 };
 
 export type TrackedGridFormProps = {
@@ -49,6 +51,8 @@ export type TrackedGridFormProps = {
   readonly hidden: Readonly<Record<string, string>>;
   readonly teams: readonly TrackedGridTeam[];
   readonly texts: TrackedGridTexts;
+  /** A read-only league (T-519): the grid is shown with its boxes locked and no save. */
+  readonly readOnly?: boolean;
 };
 
 export function TrackedGridForm(props: TrackedGridFormProps) {
@@ -89,6 +93,19 @@ export function TrackedGridForm(props: TrackedGridFormProps) {
               <a className="ui-more" href={props.permalink}>
                 {texts.reload}
               </a>
+            </p>
+          ) : null}
+          {refused?.code === 'winner-changes' ? (
+            <p>
+              <button
+                type="submit"
+                className="ui-button"
+                name="winnerChange"
+                value={refused.typed['winnerChange']}
+                data-winner-anyway=""
+              >
+                {texts.saveAnyway}
+              </button>
             </p>
           ) : null}
         </div>
@@ -143,6 +160,7 @@ export function TrackedGridForm(props: TrackedGridFormProps) {
                                 autoComplete="off"
                                 name={box.field}
                                 defaultValue={value}
+                                disabled={props.readOnly}
                                 aria-label={box.label}
                                 {...(marked
                                   ? { 'aria-invalid': true, 'aria-describedby': problemId }
@@ -170,11 +188,13 @@ export function TrackedGridForm(props: TrackedGridFormProps) {
           )}
         </section>
       ))}
-      <p className="staff-buttons">
-        <button type="submit" className="ui-button" data-kind="main">
-          {texts.save}
-        </button>
-      </p>
+      {props.readOnly ? null : (
+        <p className="staff-buttons">
+          <button type="submit" className="ui-button" data-kind="main">
+            {texts.save}
+          </button>
+        </p>
+      )}
     </form>
   );
 }

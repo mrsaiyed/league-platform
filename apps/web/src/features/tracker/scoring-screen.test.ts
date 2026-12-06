@@ -227,6 +227,20 @@ const tagWith = (html: string, attribute: string): string => {
   if (found === null) throw new Error(`nothing drawn with ${attribute}`);
   return found[0];
 };
+/**
+ * What a screen reader names the first button drawn with `attribute`: its words, those it
+ * shows first (T-998). Only for a button with no `aria-label`, which it checks.
+ */
+const named = (html: string, attribute: string): string => {
+  const found = new RegExp(`<button [^>]*${attribute}[^>]*>[\\s\\S]*?</button>`).exec(html);
+  if (found === null) throw new Error(`no button drawn with ${attribute}`);
+  if (/^<button [^>]*aria-label=/.test(found[0])) throw new Error(`${attribute} has a label`);
+  return found[0]
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/&#x27;/g, '’')
+    .replace(/\s+/g, ' ')
+    .trim();
+};
 /** What a team's scoreboard block says. */
 const scoreDrawn = (html: string, side: 'home' | 'away'): number => {
   const found = new RegExp(`data-score="${side}"[^>]*>.*?court-score-value[^>]*>(\\d+)<`, 's').exec(
@@ -394,7 +408,7 @@ describe('a player’s options (checklist D1 to D11)', () => {
       expect(pad).toContain(`data-act="${act}"`);
     }
     expect(pad).toContain('#3 Max Hawkins');
-    expect(pad).toContain('aria-label="+2 for #3 Max Hawkins"');
+    expect(named(pad, 'data-act="p2"')).toBe('+2 2 points , +2 for #3 Max Hawkins');
     // The options are outside the teams' panels: opening them moves no tile.
     expect(open.slice(0, open.indexOf('id="court-pad"'))).not.toContain('data-act=');
   });
@@ -427,7 +441,7 @@ describe('substitutions (checklist E1 to E5)', () => {
     const pad = padDrawn(drawn(device.view(), { pad: { kind: 'player', playerId: hawkBench } }));
     expect(pad).toContain('In for');
     for (const id of hawks) expect(pad).toContain(`data-other="${id}"`);
-    expect(pad).toContain('aria-label="#13 Ray Hawkins in for #7 Oz Hawkins"');
+    expect(named(pad, `data-other="${h1}"`)).toBe('3 Max , #13 Ray Hawkins in for #3 Max Hawkins');
 
     await device.taken(subTap(device.tile(hawkBench), device.tile(h3)));
     const server = await device.onServer();
@@ -458,7 +472,9 @@ describe('substitutions (checklist E1 to E5)', () => {
     const pad = padDrawn(drawn(device.view(), { pad: { kind: 'player', playerId: b1 } }));
     expect(pad).toContain('Sub in');
     expect(pad).toContain(`data-other="${bearBench}"`);
-    expect(pad).toContain('aria-label="#13 Xan Bearsley in for #3 Sol Bearsley"');
+    expect(named(pad, `data-other="${bearBench}"`)).toBe(
+      '13 Xan , #13 Xan Bearsley in for #3 Sol Bearsley',
+    );
   });
 
   it('dragging a bench player onto a floor player substitutes them (E2)', async () => {
@@ -493,21 +509,20 @@ describe('substitutions (checklist E1 to E5)', () => {
     const rest = drawn(device.view());
     expect(tagWith(rest, 'data-bench-open="home"')).toContain('aria-expanded="false"');
     expect(rest).toContain('>Bench 1<');
-    expect(rest).toContain('aria-label="Show all of the Hawks bench"');
+    // Its count is written by the screen once it has measured; drawn here, it is empty.
+    expect(named(rest, 'data-more-bench="home"')).toBe(', show all of the Hawks bench');
     const open = drawn(device.view(), { pad: { kind: 'bench', side: 'home', forId: null } });
     expect(tagWith(open, 'data-bench-open="home"')).toContain('aria-expanded="true"');
     const pad = padDrawn(open);
     expect(pad).toContain('Hawks bench');
-    expect(tagWith(pad, `data-bench-pick="${hawkBench}"`)).toContain(
-      'aria-label="#13 Ray Hawkins"',
-    );
+    expect(named(pad, `data-bench-pick="${hawkBench}"`)).toBe('13 Ray , #13 Ray Hawkins');
     // Opened from a floor player's "Sub in": it asks who comes in for them.
     const forOne = padDrawn(
       drawn(device.view(), { pad: { kind: 'bench', side: 'home', forId: h1 } }),
     );
     expect(forOne).toContain('Who comes in for #3 Max Hawkins?');
-    expect(tagWith(forOne, `data-bench-pick="${hawkBench}"`)).toContain(
-      'aria-label="#13 Ray Hawkins in for #3 Max Hawkins"',
+    expect(named(forOne, `data-bench-pick="${hawkBench}"`)).toBe(
+      '13 Ray , #13 Ray Hawkins in for #3 Max Hawkins',
     );
   });
 

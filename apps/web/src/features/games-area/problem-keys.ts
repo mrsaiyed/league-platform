@@ -27,6 +27,7 @@ const gamesKeys: readonly TextKey[] = [
 ];
 
 const boxScoreKeys: readonly TextKey[] = [
+  'admin.boxScore.error.correction-too-large',
   'admin.boxScore.error.invalid-input',
   'admin.boxScore.error.reopen-reason',
   'admin.boxScore.error.game-is-tracked',

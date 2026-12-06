@@ -72,7 +72,7 @@ import {
   runTrackedGridAction,
   type TrackedGridResult,
 } from './run-tracked-grid-action.ts';
-import { playMark } from './tracked-grid.ts';
+import { playMark, winnerChangeToken, type GridScore } from './tracked-grid.ts';
 import { trackedGridProblemKey } from './problem-keys.ts';
 import { gameIdOf, scoreFields, typedScoresOf, wrongScoreFields } from './score-fields.ts';
 
@@ -467,6 +467,28 @@ export async function correctTrackedGridAction(
     return untouched;
   }
   const code = result.ok ? 'gone' : result.code;
+  const change = result.ok ? undefined : result.change;
+  if (change !== undefined) {
+    // The question, with the token "Save it anyway" sends (tracked-grid-form.tsx).
+    const names = (await games.namesOf(context.leagueId, [gameId ?? ''])).teams;
+    const said = (score: GridScore) =>
+      t('admin.games.result', {
+        away: names[change.awayTeamId] ?? '',
+        awayScore: String(score.away),
+        home: names[change.homeTeamId] ?? '',
+        homeScore: String(score.home),
+      });
+    return {
+      kind: 'refused',
+      code,
+      typed: { ...fields, winnerChange: winnerChangeToken(change) },
+      wrong: [],
+      said: t('admin.boxScore.tracked.winnerChanges', {
+        before: said(change.before),
+        after: said(change.after),
+      }),
+    };
+  }
   return {
     kind: 'refused',
     code,

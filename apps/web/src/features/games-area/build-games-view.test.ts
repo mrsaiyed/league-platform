@@ -80,6 +80,26 @@ describe('buildGameRows', () => {
     expect(rowOf({ ...archived, status: 'final', viewable: false }).boxScoreLink).toBe(false);
   });
 
+  it("links a tracked game's page and a called-off game's in a read-only league only (step 2.327, S-356)", () => {
+    const readOnly = { scorable: false, leagueScores: false, viewable: true } as const;
+    expect(rowOf({ ...readOnly, status: 'final', recording: 'live' }).boxScoreLink).toBe(true);
+    expect(rowOf({ ...readOnly, status: 'cancelled', recording: 'live' }).boxScoreLink).toBe(true);
+    expect(rowOf({ ...readOnly, status: 'postponed', recording: 'final-score' }).boxScoreLink).toBe(
+      true,
+    );
+    // A final score only has no sheet; whoever may not view it is given no link (T-520).
+    expect(rowOf({ ...readOnly, status: 'final', recording: 'final-score' }).boxScoreLink).toBe(
+      false,
+    );
+    expect(
+      rowOf({ ...readOnly, status: 'final', recording: 'live', viewable: false }).boxScoreLink,
+    ).toBe(false);
+    // In a working league these pages are reached as before, by reopening or putting back.
+    const working = { scorable: true, leagueScores: true, viewable: true } as const;
+    expect(rowOf({ ...working, status: 'final', recording: 'live' }).boxScoreLink).toBe(false);
+    expect(rowOf({ ...working, status: 'cancelled', recording: 'live' }).boxScoreLink).toBe(false);
+  });
+
   it("shows an archived season's decided game how it is corrected, but nothing in an archived league (O-12, T-381, U-9)", () => {
     const correct = { kind: 'correct', door: 'by-hand', until: null } as const;
     const decided = { status: 'final', scorable: false, inArchivedSeason: true } as const;

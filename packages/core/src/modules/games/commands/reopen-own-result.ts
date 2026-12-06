@@ -19,6 +19,7 @@
 // first (T-111), is logged, and announces `games.reopened` (T-24), so standings follow
 // in the same transaction.
 import { z } from 'zod';
+import { correctionFits } from '../correction-size.ts';
 import { recordActivity } from '../../access/index.ts';
 import { defineCommand, fail, ok, type Result } from '../../../command/index.ts';
 import { gameReopened, type GameReopened } from '../../../events/game-events.ts';
@@ -31,7 +32,13 @@ import { gameInArchivedSeason } from '../archived-season.ts';
 import { binRulingAdjustments } from '../ruled-forfeit-adjustments.ts';
 
 export type ReopenOwnResultError =
-  | { readonly code: 'game-not-found' | 'changed-since-read' | 'not-allowed' }
+  | {
+      readonly code:
+        | 'game-not-found'
+        | 'changed-since-read'
+        | 'not-allowed'
+        | 'correction-too-large';
+    }
   | {
       readonly code: OwnResultNotOffered;
       /** Who can reopen it instead: whoever may correct games (an admin or a scheduler). */
@@ -70,7 +77,7 @@ export const reopenOwnResult = defineCommand({
     const after = { status: 'scheduled', homeScore: null, awayScore: null };
     // A box score they typed keeps its lines in the correction, as the admin's door does (T-365).
     const sheet = await sheetToKeep(tx, game);
-    await tx.games.addCorrection({
+    const correction = {
       gameId: game.id,
       accountId: context.accountId,
       reason: input.reason,
@@ -82,7 +89,10 @@ export const reopenOwnResult = defineCommand({
         ...(sheet === undefined ? {} : { sheet }),
       },
       after: { version: 1 as const, ...after },
-    });
+    };
+    // Too large to keep is refused in words, before anything is written (step 2.327).
+    if (!correctionFits(correction)) return fail({ code: 'correction-too-large' });
+    await tx.games.addCorrection(correction);
     const updated = await tx.games.setResult(
       game.id,
       { ...after, decided: false, overtimePeriods: null },
