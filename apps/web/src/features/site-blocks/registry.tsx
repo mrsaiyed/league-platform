@@ -39,12 +39,16 @@ type DataOf = {
  * Where a block stands: `beside` for the standings drawn beside the latest results (the
  * leaders that fit fill out their column); `paired` when the page has that pair at all;
  * `mirrored` in Edit site's mirror (step 2.308), inside the editor's page and under its
- * title, where the banner's title is a level-two heading.
+ * title, where the banner's title is a level-two heading. `first` for the home's first block
+ * of its type: only the first banner draws the live games and only the first upcoming block
+ * the games waiting for a score, so each is drawn once (step 2.347); a block drawn alone is
+ * its own first.
  */
 export type Place = {
   readonly beside: boolean;
   readonly paired: boolean;
   readonly mirrored?: boolean;
+  readonly first?: boolean;
 };
 const alone: Place = { beside: false, paired: false };
 type ViewsOf<P extends PageKey> = {
@@ -57,10 +61,17 @@ type ViewsOf<P extends PageKey> = {
 
 export const homeViews: ViewsOf<'home'> = {
   banner: (block, data, place) => (
-    <BannerBlock options={block.options} data={data} titleLevel={place.mirrored === true ? 2 : 1} />
+    <BannerBlock
+      options={block.options}
+      data={data}
+      titleLevel={place.mirrored === true ? 2 : 1}
+      withLive={place.first !== false}
+    />
   ),
   'headline-numbers': (block, data) => <HeadlineNumbersBlock options={block.options} data={data} />,
-  upcoming: (block, data) => <UpcomingBlock options={block.options} data={data} />,
+  upcoming: (block, data, place) => (
+    <UpcomingBlock options={block.options} data={data} withAwaiting={place.first !== false} />
+  ),
   'recent-results': (block, data) => <RecentResultsBlock options={block.options} data={data} />,
   standings: (block, data, place) => (
     <StandingsBlock id={block.id} options={block.options} data={data} beside={place.beside} />

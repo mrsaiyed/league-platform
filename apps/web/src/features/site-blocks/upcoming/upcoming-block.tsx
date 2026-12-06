@@ -11,11 +11,15 @@ import type { HomeBlockData } from '../block-data.ts';
 export function UpcomingBlock({
   options,
   data,
+  withAwaiting,
 }: {
   readonly options: BlockOptions<'upcoming'>;
   readonly data: HomeBlockData;
+  /** Whether this block draws the games waiting for a score: only a home's first does (2.347). */
+  readonly withAwaiting: boolean;
 }) {
-  const { awaiting, live } = data;
+  const { live } = data;
+  const awaiting = withAwaiting ? data.awaiting : [];
   const next =
     options.count === undefined
       ? data.next

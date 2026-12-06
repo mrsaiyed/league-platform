@@ -5,6 +5,9 @@
 // pair only, so no leader is drawn twice). Standings that stand alone draw no leaders beside
 // them; the leaders block then draws every leader that fits across (S-301). With the
 // default document this draws the page exactly as it was drawn before documents existed.
+// The live games are drawn once whatever the blocks: with the first banner, or at the top of
+// the page's first column when there is none; the games waiting for a score are drawn once,
+// by the first upcoming block (step 2.347).
 import type { Block, PageDocument } from '@srleagues/contracts';
 import { Fragment, type ReactNode } from 'react';
 import type {
@@ -13,6 +16,7 @@ import type {
   StandingsBlockData,
   TeamBlockData,
 } from './block-data.ts';
+import { LiveGames } from './banner/live-games.tsx';
 import { NoGamesPanel } from './recent-results/recent-results-block.tsx';
 import { awardsViews, drawBlock, homeViews, standingsViews, teamViews } from './registry.tsx';
 
@@ -43,6 +47,11 @@ export function HomeBlocks({
   let besideDrawn = false;
   // The season's empty panel is drawn once, however many results blocks the page holds.
   let noGamesDrawn = false;
+  // With no banner, the live games stand at the top of the page's first column (2.347).
+  // A home of banners only has no column; the banner draws them.
+  let liveDrawn = sections.some((block) => block.type === 'banner');
+  let bannerDrawn = false;
+  let upcomingDrawn = false;
   for (let n = 0; n < sections.length; n++) {
     const block = sections[n];
     if (block === undefined) continue;
@@ -50,13 +59,18 @@ export function HomeBlocks({
       closeColumn();
       drawn.push(
         <Fragment key={block.id}>
-          {drawBlock(homeViews, block, data, { beside: false, paired })}
+          {drawBlock(homeViews, block, data, { beside: false, paired, first: !bannerDrawn })}
         </Fragment>,
       );
+      bannerDrawn = true;
       continue;
     }
     if (column === undefined) {
       column = [];
+      if (!liveDrawn) {
+        column.push(<LiveGames key="live-games" data={data} />);
+        liveDrawn = true;
+      }
       if (!yourTeamDrawn) {
         column.push(<Fragment key="your-team">{data.yourTeam}</Fragment>);
         yourTeamDrawn = true;
@@ -86,13 +100,20 @@ export function HomeBlocks({
         continue;
       }
     }
+    const first = block.type === 'upcoming' ? !upcomingDrawn : true;
+    if (block.type === 'upcoming') upcomingDrawn = true;
     column.push(
       <Fragment key={block.id}>
-        {drawBlock(homeViews, block, data, { beside: false, paired })}
+        {drawBlock(homeViews, block, data, { beside: false, paired, first })}
       </Fragment>,
     );
   }
   closeColumn();
+  // A home with no blocks at all still shows the games being played now.
+  if (!liveDrawn) {
+    column = [<LiveGames key="live-games" data={data} />];
+    closeColumn();
+  }
   return <main className="site-wide">{drawn}</main>;
 }
 
