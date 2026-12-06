@@ -2,7 +2,7 @@
 
 > **Not yet followed.** This procedure counts as written only once it has been followed in the supervised session the founder starts with the lead beside them (T8 §11, T-165; it is the audit 2.110's section 10, steps 3 to 13, as the lead corrected it). Until then it is **not verified**. When it has been followed, the lead writes "Followed on (date)" here.
 
-> **Followed on this computer on 2026-11-22 by `npm run rehearse:test-copy`** (step 2.207), with made-up data only: a throw-away PostgreSQL 16 with a certificate, the sign-in service's stand-in answering over HTTP, the website built as the image builds it and started in staging mode with exactly the Render page's settings, steps 1 to 5, 7 and 8.1 to 8.3 in order (8.1 with the first test's walk to the final table, a second browser watching signed out). `--expect-refusal=certificate` and `--expect-refusal=confirm-email` show the website refusing to start, in its own words, with the certificate setting taken out and with "Confirm email" off. It is a command the lead runs; GitHub's machines do not run it. Since step 2.331 it goes on into section 9 in its order: it does part 9.2 (the callback address refuses an unsigned message), 9.4 (the start at step 7) and 9.8 (the two health addresses), and names 9.1, 9.3, 9.5's reset and wrong codes, 9.6 (its own rehearsal, `npm run rehearse:restore`) and 9.7 as left for the session. **On 2026-12-06 the rehearsal did not pass whole:** the walk's step 17 found the standings of the league `league:make` makes without the points-for and streak columns [the first test's page](first-test.md) expects (two of its 65 checks); with those two let through by hand, everything after it, section 9 included, passed. Until that is mended the rehearsal ends at step 8.1.
+> **Followed on this computer on 2026-11-22 by `npm run rehearse:test-copy`** (step 2.207), with made-up data only: a throw-away PostgreSQL 16 with a certificate, the sign-in service's stand-in answering over HTTP, the website built as the image builds it and started in staging mode with exactly the Render page's settings, steps 1 to 5, 7 and 8.1 to 8.3 in order (8.1 with the first test's walk to the final table, a second browser watching signed out). `--expect-refusal=certificate` and `--expect-refusal=confirm-email` show the website refusing to start, in its own words, with the certificate setting taken out and with "Confirm email" off. It is a command the lead runs; GitHub's machines do not run it. Since step 2.331 it goes on into section 9 in its order: it does part 9.2 (the callback address refuses an unsigned message), 9.4 (the start at step 7) and 9.8 (the two health addresses), and names 9.1, 9.6 (its own rehearsal, `npm run rehearse:restore`) and 9.7 as left for the session. **Since step 2.340 (2026-12-06) it also does 9.3 and 9.5:** it makes `worker_login` as "Later: the worker's own login" says, starts the worker with the worker's settings listed there and nothing else, and sees `/api/v1/health/everything` turn from 503 (`"worker":"late"`) to 200 (`"worker":"ok"`); it resets the owner's password with the code read by `node scripts/read-kept-emails.mjs --hosted`, signs in with the new one, and sees the code's fifth wrong try and the sixth try (with the right code) refused in the product's own words. On 2026-12-06 it passed whole, the walk's 65 checks included.
 >
 > **The league is published by its owner before the second sitting.** The league `league:make` makes is a **draft**: until it is published, a visitor who is signed out gets "not found" on every page of it. Its owner publishes it in League settings, in the Publishing part at the top, once its "Must fix before publishing" list is met (step 8.1.4 below). The rehearsal checks the "not found" once, has the owner publish after step 15 of the first test's walk, and then has the visitor, signed out, read the league home, game 1, the standings and the statistics.
 >
@@ -138,7 +138,7 @@ The rehearsal does this check.
 2. On the worker's own Render service, set `SUPABASE_URL` and `SUPABASE_SECRET_KEY`, the same two values the website has (step 2.133). With them the worker removes from the sign-in service the user of an account deleted with "Delete my account". Without them it starts, logs `worker.sign_in_removals_off`, and those removals wait.
 3. **The check.** The worker's log says it started and shows neither line above, and `https://<name>.onrender.com/api/v1/health/everything` answers `"status":"ok"` within a minute of its start (part 9.8).
 
-The rehearsal does **not** do this part: it starts no worker.
+**Rehearsed on 2026-12-06 (step 2.340):** `npm run rehearse:test-copy` made `worker_login` exactly as "Later: the worker's own login" says (its password typed at the terminal with `\password`), started the worker with the settings listed there and nothing else (only its health port differed, as this computer's port 3001 may be taken), and saw `/api/v1/health/everything` turn from 503 (`"worker":"late"`) to 200 (`"worker":"ok"`) within seconds, its log showing neither line above; part 9.8 then stopped it by its own process id. It also found the list of the worker's settings incomplete (without `APP_ENV`, `PUBLIC_BASE_URL` and `EMAIL_FROM` it refuses to start, naming them): the list below is now whole. What it could not show: Render's background worker, its paid instance, the pooler's dotted user name `worker_login.<reference>`, the real sign-in service.
 
 ### 9.4 The start-up safety check's first start (step 2.238)
 
@@ -156,9 +156,9 @@ The limits on wrong sign-in tries, the known-device cookie and the caps on askin
 1. `SESSION_SECRET` is set at step 7 with the other settings: a long random value of at least 32 letters and digits, made in your password manager. Without it the known-device cookie's secret is taken from `SUPABASE_SECRET_KEY`, so changing that key would make every device unknown again.
 2. **A sign-in.** On a phone, sign in as the owner with the right password: it lets you in.
 3. **A reset.** Signed out, ask for a new password for a made-up address, read the code at your terminal (`node scripts/read-kept-emails.mjs --hosted --to <the address>`), type it and choose a new password. Sign in with the new one.
-4. **Five wrong codes.** Ask for a code again and type a wrong code five times. It must stop taking codes for that address and say so in plain words (to confirm the exact words on the day).
+4. **Five wrong codes.** Ask for a code again and type a wrong code five times. The first four answer "That code is not right. Check the email and try again."; the fifth uses the code up and answers "Too many tries with this code. Ask for a new one." From then on that code is refused even when it is the right one, with the same words; a new code (“Send a new code”) works again.
 
-The rehearsal does the owner's sign-in (in the walk), not the reset or the wrong codes.
+**Rehearsed on 2026-12-06 (step 2.340):** the owner's sign-in in the walk; then, signed out, at phone width, the reset of the owner's password with the code read by `node scripts/read-kept-emails.mjs --hosted`, a sign-in with the new password on another device, and a code asked for again given four "not right" answers, the fifth wrong try and the sixth try (the right code) both refused with "Too many tries with this code. Ask for a new one." What it could not show: the real sign-in service's own limits and email, and a real phone.
 
 ### 9.6 The restore into a scratch project (step 2.210)
 
@@ -178,7 +178,7 @@ Signing up for an outside uptime checker is the founder's (an account in their n
 - **While the test copy runs without the worker**, that address answers **503** with `"worker":"late"`: that is expected, not a fault. Point the checker at `/api/v1/health` (the website and its database) until the worker exists.
 - **The check.** Open both addresses in a browser and see the answers above; then suspend the website once in Render, see the checker report it, and resume it.
 
-The rehearsal opens both addresses (200, and 503 with the worker "late", as there is none).
+The rehearsal opens both addresses: `/api/v1/health/everything` answers 503 with the worker "late" before part 9.3 starts the worker, and 200 here, with it running; `/api/v1/health` answers 200. It then stops the worker by its own process id, as Render stops it.
 
 ## The founder's items for the test copy, and where each is here
 
@@ -230,7 +230,12 @@ The first test copy runs **without the worker**. When the worker is added, it ge
    grant sign_in_store to worker_login;
    ```
 
-5. On the worker's own Render service, set its database address (as step 7, with `worker_login`), and `SUPABASE_URL` and `SUPABASE_SECRET_KEY` with the website's two values (step 2.133). Then part 9.3's check.
+5. On the worker's own Render service (a **background worker** from the same image, its Docker command `node --disable-warning=ExperimentalWarning apps/worker/src/main.ts`), set these, and nothing else:
+   - `APP_ENV`, `PUBLIC_BASE_URL`, `EMAIL_FROM`, `PLATFORM_DATABASE_CA` and `LOG_LEVEL`: the website's values (step 7). Without the first three the worker refuses to start and names them; without the certificate it cannot check the database.
+   - `PLATFORM_DATABASE_URL`: as the website's (step 7), with `worker_login` and its password in place of `app_login`'s.
+   - `SUPABASE_URL` and `SUPABASE_SECRET_KEY`: the website's two values (step 2.133).
+
+   Not `TRUSTED_PROXY`, `SESSION_SECRET`, `EMAIL_CALLBACK_SECRET` or `SUPABASE_PUBLISHABLE_KEY`: the worker does not read them. Then part 9.3's check.
 
 Never give `queue_owner` to `app_login`, to `app_user`, or to any role `app_login` holds. The website refuses to start with a login that holds `queue_owner` (it names the statement that takes it away, `revoke queue_owner from …`), and the worker refuses to start without it (`grant it queue_owner`), so the two are never the same login. The worker's first start makes the queue's tables; it starts again after that.
 
