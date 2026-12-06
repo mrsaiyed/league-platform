@@ -4,6 +4,8 @@ Moved out of `STATUS.md` on 2026-11-22 so that the status stays short (USAGE.md,
 
 ## Entries
 
+- 2026-12-06 07:53 UTC — Step 2.341 landed WHOLE (lane/2.341-period-browser, de897cf): part 2's corrected-period-test reopens a game tracked into Half 2, adds a foul and a basket with Half 1 chosen, and the public play by play shows them in Half 1's one table while Half 2 is unchanged. Not tested: a game in quarters; the scoreboard's team-foul line (a final page shows none).
+
 - 2026-12-06 07:49 UTC — Step 2.346 landed (lane/2.346-names-imports, bb8f72d): a person taken off public pages (R-17, R-23, a guardian's request R-25), erased (R-22) or in the bin shows no jersey number on rosters, the game page, its plays and live messages; their statistics line stays nameless (S-398, Decided for you; R-17, R-22, R-23, R-24 in P6 follow; a hidden or never-recorded name keeps its number). The Awards intro tells the truth for both kinds of editor. Imported scores: every import is tried, the person is told why any were left (S-399 unused; T-1080 to T-1082 unused). Reviewed: the High (game pages) mended; GitHub's erase-person-test failure mended by following S-398.
 
 - 2026-12-06 07:18 UTC — Step 2.343 landed (lane/2.343-second-tab, 0428274): a second tab of the same browser that opens a game already being scored says so in plain words and records nothing; it can 'Score here instead' (Web Locks steal), and the tab it takes from stops and leaves its waiting taps for the new tab to send once; a whole-request refusal no longer clears a tap's 'may be on the server' mark, so Take back End game cannot drop a delivered End (S-394, T-1072, T-1073). Reviewed: the Medium (a living first tab locked the game for ever) mended. Not tried: Safari, Firefox, a phone's frozen tab.
