@@ -74,50 +74,34 @@ with a note.
 
 ## 4. Results afterwards: box scores and the grid
 
-| Shortcut                                                                                                                                                                        | Where                                     | Ends it     |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- | ----------- |
-| A person on both teams' rosters gets one line in a game (the table allows one line per person per game), so one did-not-play line and one grid row (2.30, 2.64).                | `player_game_stats_once` (migration 0010) | No step yet |
-| The put-back offer never expires on a box score corrected on purpose; the 4 MB and 16 KB sheet limits are not tested to refuse (2.229).                                         | box score sheet                           | 2.327       |
-| The grid's 2-point column is headed with the raw key "fg2"; nothing warns before a grid save that changes a final game's winner (2.247).                                        | box score grid                            | 2.327       |
-| In a read-only league a tracked game has no way to its grid, and a called-off game gets an empty panel (2.253 review).                                                          | `box-score-page.tsx`                      | 2.327       |
-| Correcting a game in the grid, a box-score game corrected, a mercy-rule game with the clock switched and a game copy uploaded from another browser have no part-B browser walk. | browser tests                             | 2.81        |
+| Shortcut                                                                                                                                                         | Where                                     | Ends it     |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- | ----------- |
+| A person on both teams' rosters gets one line in a game (the table allows one line per person per game), so one did-not-play line and one grid row (2.30, 2.64). | `player_game_stats_once` (migration 0010) | No step yet |
 
 ## 5. Schedule, teams, people and imports
 
-| Shortcut                                                                                                                                                   | Where              | Ends it     |
-| ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ | ----------- |
-| Generating a schedule has no browser walk; the generator job is tested only through its command, not on the real stores (2.74).                            | schedule generator | 2.81        |
-| A people import undone and a team removed and restored have no part-B browser walk; the people import on the database has no end-to-end run (2.75, 2.296). | imports, bin       | 2.81        |
-| A home-and-away-swapped game is not counted as already scheduled (2.166).                                                                                  | fixture import     | 2.326       |
-| A venue going to the bin is held by nothing while its courts have games (by reading, 2.230).                                                               | `remove-venue.ts`  | 2.326       |
-| The next publish can silently undo a postponement of a ticked game (2.237 review, by reading).                                                             | schedule publish   | 2.326       |
-| Two tabs used at the same moment can show one tab the other's answer in the bin (2.155 part 5).                                                            | bin notices        | No step yet |
-| The admin's home reads up to 100 full people rows to count walk-ups (2.129 part 2).                                                                        | admin home         | No step yet |
+| Shortcut                                                                                        | Where       | Ends it     |
+| ----------------------------------------------------------------------------------------------- | ----------- | ----------- |
+| Two tabs used at the same moment can show one tab the other's answer in the bin (2.155 part 5). | bin notices | No step yet |
+| The admin's home reads up to 100 full people rows to count walk-ups (2.129 part 2).             | admin home  | No step yet |
 
 ## 6. Public pages, the site editor and design
 
-| Shortcut                                                                                                                                                                          | Where                      | Ends it                            |
-| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- | ---------------------------------- |
-| With scripts off, a missing team or player, a hidden season, a missing page and `/admin/<no area>` still draw nothing (a missing game and the tracker's 403 were done in part 2). | `not-found.tsx`, refusals  | 2.217                              |
-| Every league page is drawn for each request and none may be kept by a shared cache, because the signed-in account button is drawn into the page.                                  | layouts, proxy             | 2.176                              |
-| Faraj's starting pages do not yet place the champion card and bracket blocks.                                                                                                     | site blocks (2.307, 2.309) | 2.300 (the block list)             |
-| The trophy block has no 3D style yet.                                                                                                                                             | site blocks                | 2.310 (waits for the founder)      |
-| Players have no faces.                                                                                                                                                            | rosters, player pages      | 2.280 (waits for permissions)      |
-| Edit site's release made by staff says "someone who no longer has a role here" (2.324).                                                                                           | site editor history        | 2.328                              |
-| The phone preview at 390 wide is cut at its right edge and is not a true phone layout (2.324).                                                                                    | site editor preview        | 2.330                              |
-| Dragging blocks in Edit site, one long About text and media are listed as "not in yet" on the walk pages.                                                                         | site editor                | No step yet (media: a later stage) |
-| A white or pale team in a light design gets a gray bar; the game page's play rows share the fitted colors with no test of their own (2.272).                                      | team colors                | 2.330                              |
-| Inline styles stay allowed by the script policy, a meter refresh cannot be stopped by it, and there is no report address (2.235, T-984, T-985).                                   | script policy              | No step yet                        |
-| `/find` and a sitemap do not exist; when built they must leave out demo and test-copy leagues (2.60).                                                                             | platform pages             | No step yet (a later stage)        |
-| A player on two teams with different name settings could get a link to a page that refuses them (untested; no made-up league has the case) (2.131).                               | player pages               | 2.329                              |
+| Shortcut                                                                                                                                                                                                                 | Where                     | Ends it                            |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------- | ---------------------------------- |
+| With scripts off, a missing team or player, a hidden season, a missing page and `/admin/<no area>` still draw nothing (a missing game and the tracker's 403 were done in part 2; 2.217 mended only the gate's refusals). | `not-found.tsx`, refusals | No step yet                        |
+| The trophy block has no 3D style yet.                                                                                                                                                                                    | site blocks               | 2.310 (waits for the founder)      |
+| Players have no faces.                                                                                                                                                                                                   | rosters, player pages     | 2.280 (waits for permissions)      |
+| The phone preview at 390 wide is cut at its right edge and is not a true phone layout (2.324).                                                                                                                           | site editor preview       | No step yet                        |
+| Dragging blocks in Edit site, one long About text and media are listed as "not in yet" on the walk pages.                                                                                                                | site editor               | No step yet (media: a later stage) |
+| Inline styles stay allowed by the script policy, a meter refresh cannot be stopped by it, and there is no report address (2.235, T-984, T-985).                                                                          | script policy             | No step yet                        |
+| `/find` and a sitemap do not exist; when built they must leave out demo and test-copy leagues (2.60).                                                                                                                    | platform pages            | No step yet (a later stage)        |
 
 ## 7. Children's names and privacy
 
 | Shortcut                                                                                                                                                                     | Where                | Ends it     |
 | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- | ----------- |
 | An adult league that already had a child and an old yes before step 2.243 keeps both; no one-off check (2.243). Worth one check of the test copy.                            | name policy          | No step yet |
-| A youth league whose rule hides surnames, and a kept page after the setting turns off, were not tried for the awards page (2.305).                                           | awards pages         | 2.329       |
-| Old-site award notes are shown to every holder of "content.edit", though names now need "people.read" (T-921).                                                               | awards, transfer     | 2.329       |
 | A record entered just before an erasure commits can still record the address key (narrow, not tested) (2.137); erasing a person keeps `email_deliveries.address_key` (2.63). | erasure, kept emails | No step yet |
 
 ## 8. Accounts, settings and sign-in
@@ -125,8 +109,6 @@ with a note.
 | Shortcut                                                                                                                                                       | Where             | Ends it         |
 | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- | --------------- |
 | Suspending a league, opening one for support, taking back a short name and a "Report this league" link do not exist yet; the staff actions run only from code. | staff tool        | 2.136 (stage 5) |
-| A league saving `Asia/Kolkata` is stored and shown as "Calcutta" (2.165).                                                                                      | league time zone  | 2.328           |
-| Changing the time zone moves the shown hour of every game already entered, and Profile does not say so (2.125).                                                | Profile           | 2.328           |
 | Old one-time form answers are swept only by the league's next save or purge (2.251, 2.235).                                                                    | kept form answers | No step yet     |
 | The retired trackers (the old standalone server, `apps/varsity-preview`, `apps/varsity-hosted`) are still in the repository.                                   | `apps/`           | 2.142           |
 
@@ -141,15 +123,13 @@ with a note.
 
 ## 10. Tests that check less than they seem
 
-| Shortcut                                                                                                                                                             | Where                                   | Ends it     |
-| -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- | ----------- |
-| GitHub does not run `npm run test:real-postgres`; a broken restore rehearsal went unseen once (2.257 added a plain test for new schemas only).                       | CI                                      | No step yet |
-| Browser tests that use the real clock and a game dated from now were not run between 00:00 and 03:00 league time; one uses yesterday in UTC (2.249).                 | `tests/browser`                         | No step yet |
-| The game-night test's "Final, 10 to 7" only checks that both numbers appear, and the takeover is by the owner, not a second scorekeeper (2.62).                      | `game-night-test.mjs`                   | No step yet |
-| No test runs the transfer command as a child process and searches its whole output for planted secrets; its stop on a closed window is built and not tested (2.206). | transfer script                         | No step yet |
-| The association's "start time stays under about two minutes" is not tested end to end (2.294 review).                                                                | `startup.test.ts`                       | No step yet |
-| Accessibility checks on every new part-B screen.                                                                                                                     | browser tests                           | 2.81        |
-| Records for stage 2's technical choices (settings, the live-updates stand-in, cache labels, device storage, transfer formats) and the spec's catch-up items.         | `docs/architecture/decisions`, the spec | 2.82, 2.100 |
+| Shortcut                                                                                                                                                             | Where                 | Ends it     |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- | ----------- |
+| GitHub does not run `npm run test:real-postgres`; a broken restore rehearsal went unseen once (2.257 added a plain test for new schemas only).                       | CI                    | No step yet |
+| Browser tests that use the real clock and a game dated from now were not run between 00:00 and 03:00 league time; one uses yesterday in UTC (2.249).                 | `tests/browser`       | No step yet |
+| The game-night test's "Final, 10 to 7" only checks that both numbers appear, and the takeover is by the owner, not a second scorekeeper (2.62).                      | `game-night-test.mjs` | No step yet |
+| No test runs the transfer command as a child process and searches its whole output for planted secrets; its stop on a closed window is built and not tested (2.206). | transfer script       | No step yet |
+| The association's "start time stays under about two minutes" is not tested end to end (2.294 review).                                                                | `startup.test.ts`     | No step yet |
 
 ## How each stage report says how the tidying fifth was spent
 
