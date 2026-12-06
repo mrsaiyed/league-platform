@@ -497,6 +497,11 @@ export type TrackerController = {
    */
   reopenOffer(): Promise<ReopenOffer | null>;
   /**
+   * Runs `run` once after `ms` on the controller's own steady clock (T-1075), so the
+   * screen's timers move with it in a test; the function returned cancels it.
+   */
+  after(ms: number, run: () => void): () => void;
+  /**
    * Reopens a game the server has as final (step 2.120), once nothing is waiting to
    * send, and carries on scoring in place: the session is taken again and the game
    * loaded, with no "game over" notice between and no reload.
@@ -2484,6 +2489,8 @@ export function createTrackerController(options: TrackerControllerOptions): Trac
       const asked = await track(ask((signal) => doors.reopenOffer(signal)));
       return asked.kind === 'answer' ? asked.value : null;
     },
+
+    after: (ms, run) => clock.after(ms, run),
 
     reopen(reason) {
       return track(
