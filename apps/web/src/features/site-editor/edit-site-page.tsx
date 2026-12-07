@@ -74,7 +74,14 @@ const choiceWords: Readonly<Record<ChoiceOption, Readonly<Record<string, TextKey
     season: 'siteEditor.option.cadence.season',
   },
   layout: { compact: 'siteEditor.option.layout.compact', full: 'siteEditor.option.layout.full' },
+  metal: {
+    brass: 'siteEditor.option.metal.brass',
+    bronze: 'siteEditor.option.metal.bronze',
+    gold: 'siteEditor.option.metal.gold',
+    silver: 'siteEditor.option.metal.silver',
+  },
   style: {
+    '3d': 'siteEditor.option.style.3d',
     'banner-wall': 'siteEditor.option.style.banner-wall',
     cards: 'siteEditor.option.style.cards',
     list: 'siteEditor.option.style.list',

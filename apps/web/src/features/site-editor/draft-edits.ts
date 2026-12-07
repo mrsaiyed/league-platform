@@ -44,6 +44,7 @@ export type OptionName =
   | 'latest'
   | 'layout'
   | 'line'
+  | 'metal'
   | 'seasonTag'
   | 'seeds'
   | 'style'
@@ -51,7 +52,7 @@ export type OptionName =
   | 'title';
 
 /** The options chosen from a list. */
-export type ChoiceOption = 'cadence' | 'layout' | 'style';
+export type ChoiceOption = 'cadence' | 'layout' | 'metal' | 'style';
 
 /** A field of a block's side panel: its option, the kind of box and, for a list, its words. */
 export type OptionField =
@@ -99,7 +100,9 @@ export const optionFields: { readonly [T in BlockType]: readonly OptionField[] }
   'champion-card': [],
   trophy: [
     { option: 'title', kind: 'text' },
-    { option: 'style', kind: 'choice', choices: ['banner-wall', 'list'] },
+    { option: 'style', kind: 'choice', choices: ['banner-wall', 'list', '3d'] },
+    // The 3D trophy's metal (step 2.310, S-401); the other styles do not use it.
+    { option: 'metal', kind: 'choice', choices: ['brass', 'gold', 'silver', 'bronze'] },
   ],
   bracket: [],
   'team-games': [],
