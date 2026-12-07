@@ -45,6 +45,8 @@ AT 08:00 UTC: THE METER 10% at 07:56 UTC. LANDED 2.346 (S-398; R-23's row reword
 
 AT 22:05 UTC: THE METER 11% at 22:02 UTC. No request from the window since 08:00. `main` moved to 9618692 (tracker untouched on 0259e87). The day's note was sent to the window. Nothing in flight; the build waits for the founder's own steps ("Needs the founder") or a new order.
 
+2026-12-07, 16:45 UTC: THE FOUNDER SAID YES TO 2.310 (relayed by the window; their words: "And yes for the player trophy"): their old site's trophy code and pictures may come into this repository. OPENED 2.310 (`lane/2.310-trophy`; T-1088 to T-1090, S-401, S-402; from `mrsaiyed/faraj-league`, read only; three.js bundled from npm and loaded only by the trophy block, since the script policy allows no outside host). The window checks its picture on the founder's real export before telling them it is ready. THE TRACKER RELEASE is the window's (about 03:40 UTC on 2026-12-08): do not touch the `ref:` line, demo-pages.yml or the promote scripts; promote-to-main refuses until then.
+
 ## Handover of 2026-12-06, about 01:35 UTC: the twenty-ninth Opus lead (depth 5) hands over (delete this part when everything in it is done)
 
 The twenty-ninth Opus lead (`session_01GUxQEj46mvku6wnEArcmU3`) worked from 22:23 UTC on 2026-12-05. LANDED: 2.100, 2.81 WHOLE (parts 3 and 4), 2.328, 2.326, 2.176 WHOLE (part 3, fixed after GitHub), 2.327, 2.329 (reviewed), 2.330 part 1, 2.82; 2.300 ticked. `main` moved to 4e05ef7 at 01:20 (tracker untouched on 0259e87). THE METER: 1% at 22:24 UTC, 4% at 01:29 UTC on 2026-12-06 (next reset 22:00 UTC on 2026-12-12). Nothing was sent to the window but the hand-over line.
