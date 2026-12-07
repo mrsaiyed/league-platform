@@ -606,7 +606,7 @@ function buildTrophy(
   shadow.rotation.x = -Math.PI / 2;
   shadow.position.y = 0.01;
 
-  return { group, shadow, cardMeshes };
+  return { group, shadow, cardMeshes, pebble };
 }
 
 // ---- the full-screen plate (from champion-card.js) -----------------------------------------
@@ -638,10 +638,45 @@ function openPlate(root: HTMLElement, card: TrophyCard, close: string) {
 
 // ---- mount -------------------------------------------------------------------------------
 
+type Disposable = { dispose(): void };
+const textureKeys = ['map', 'aoMap', 'roughnessMap', 'metalnessMap', 'envMap'] as const;
+
+/** Every geometry, material and texture an object holds, to be disposed with it. */
+function partsOf(root: THREE.Object3D, into: Set<Disposable>): Set<Disposable> {
+  root.traverse((o) => {
+    if (!(o instanceof THREE.Mesh)) return;
+    if (o.geometry instanceof THREE.BufferGeometry) into.add(o.geometry);
+    const materials: unknown[] = Array.isArray(o.material) ? o.material : [o.material];
+    for (const m of materials) {
+      if (!(m instanceof THREE.Material)) continue;
+      into.add(m);
+      if (m instanceof THREE.MeshStandardMaterial || m instanceof THREE.MeshBasicMaterial) {
+        for (const key of textureKeys) {
+          const t: unknown = key in m ? m[key as keyof typeof m] : null;
+          if (t instanceof THREE.Texture) into.add(t);
+        }
+      }
+    }
+  });
+  return into;
+}
+
+// What the drawings on this page still hold (step 2.310 fix 1): scenes, listeners and parts
+// (geometries, materials, textures) not yet released. Tests read it; every stop brings it back.
+const alive = { scenes: 0, listeners: 0, parts: 0 };
+/** What the trophy drawings on the page still hold. */
+export function trophyAlive(): { scenes: number; listeners: number; parts: number } {
+  return { ...alive };
+}
+
 /** Whether this browser draws WebGL2; without it the page keeps its plain plates. */
 export function webgl2Available(): boolean {
   try {
-    return document.createElement('canvas').getContext('webgl2') !== null;
+    const gl = document.createElement('canvas').getContext('webgl2');
+    if (gl === null) return false;
+    // Give the test context back at once: a browser keeps only a few.
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    return true;
   } catch {
     return false;
   }
@@ -665,7 +700,25 @@ export async function mountTrophy(root: HTMLElement, input: TrophySceneInput): P
   measureHtmlCards(root);
   if (!webgl2Available()) return () => {};
 
-  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // In Edit site's mirror (a frame scrolled in its own box) the trophy stands upright too.
+  const reduceMotion =
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
+    root.closest('.edit-site-frame, .ui-frame') !== null;
+  // Every listener below takes this signal, so stopping removes them all.
+  const listening = new AbortController();
+  const { signal } = listening;
+  signal.addEventListener('abort', () => (alive.listeners -= ownListeners));
+  let ownListeners = 0;
+  const listen = <K extends keyof HTMLElementEventMap>(
+    target: HTMLElement | Window,
+    type: K,
+    handler: (e: HTMLElementEventMap[K]) => void,
+    passive = false,
+  ) => {
+    target.addEventListener(type, handler as EventListener, { signal, passive });
+    ownListeners += 1;
+    alive.listeners += 1;
+  };
   const renderer = new THREE.WebGLRenderer({
     canvas,
     antialias: true,
@@ -678,7 +731,9 @@ export async function mountTrophy(root: HTMLElement, input: TrophySceneInput): P
 
   const scene = new THREE.Scene();
   const pmrem = new THREE.PMREMGenerator(renderer);
-  const envMap = pmrem.fromScene(studioScene(), 0.04).texture;
+  const studio = studioScene();
+  const envMap = pmrem.fromScene(studio, 0.04).texture;
+  for (const part of partsOf(studio, new Set())) part.dispose();
   const key = new THREE.DirectionalLight(0xfff0d6, 2.2);
   key.position.set(-6, 20, 12);
   const rim = new THREE.DirectionalLight(0xffdca8, 0.9);
@@ -688,7 +743,7 @@ export async function mountTrophy(root: HTMLElement, input: TrophySceneInput): P
   fill.position.set(0, 9, 24);
   scene.add(key, rim, fill);
 
-  const { group, shadow, cardMeshes } = buildTrophy(
+  const { group, shadow, cardMeshes, pebble } = buildTrophy(
     cards,
     input.plaque,
     look,
@@ -702,6 +757,9 @@ export async function mountTrophy(root: HTMLElement, input: TrophySceneInput): P
     }
   });
   scene.add(group, shadow);
+  const parts = partsOf(scene, new Set<Disposable>([pebble, envMap]));
+  alive.scenes += 1;
+  alive.parts += parts.size;
   const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 400);
 
   // ---- state
@@ -753,7 +811,12 @@ export async function mountTrophy(root: HTMLElement, input: TrophySceneInput): P
   /** Pin the stage while the section's extra height scrolls past, and read the raise. */
   function readScroll() {
     if (reduceMotion || stage === null || !root.offsetHeight) return;
-    const rect = root.getBoundingClientRect();
+    // The site's header stays at the top as the page scrolls: the stage pins below it.
+    const header = document.querySelector('.site-header')?.getBoundingClientRect().bottom ?? 0;
+    const top = Math.max(0, header);
+    root.style.setProperty('--trophy-top', `${top.toFixed(1)}px`);
+    const raw = root.getBoundingClientRect();
+    const rect = { top: raw.top - top, bottom: raw.bottom - top, height: raw.height };
     const stageH = stage.offsetHeight;
     const state = rect.top > 0 ? '' : rect.bottom > stageH ? 'is-pinned' : 'is-past';
     if (state !== pinState) {
@@ -867,7 +930,7 @@ export async function mountTrophy(root: HTMLElement, input: TrophySceneInput): P
     readScroll();
     kick();
   };
-  window.addEventListener('scroll', onScroll, { passive: true });
+  listen(window, 'scroll', onScroll, true);
 
   // ---- turning
   const snap = (v: number) => Math.round(v / QUARTER) * QUARTER;
@@ -878,8 +941,8 @@ export async function mountTrophy(root: HTMLElement, input: TrophySceneInput): P
   };
   root
     .querySelectorAll<HTMLButtonElement>('.trophy-arrow')
-    .forEach((b) => b.addEventListener('click', () => turn(Number(b.dataset['turn']))));
-  dots.addEventListener('click', (e) => {
+    .forEach((b) => listen(b, 'click', () => turn(Number(b.dataset['turn']))));
+  listen(dots, 'click', (e) => {
     const d = e.target instanceof Element ? e.target.closest<HTMLElement>('.trophy-dot') : null;
     if (d === null || !upright()) return;
     const want = Number(d.dataset['face']);
@@ -888,7 +951,7 @@ export async function mountTrophy(root: HTMLElement, input: TrophySceneInput): P
     yawTarget = snap(yawTarget) - delta * QUARTER;
     kick();
   });
-  stage.addEventListener('keydown', (e) => {
+  listen(stage, 'keydown', (e) => {
     if (e.key === 'ArrowLeft') {
       turn(-1);
       e.preventDefault();
@@ -913,11 +976,11 @@ export async function mountTrophy(root: HTMLElement, input: TrophySceneInput): P
   }
 
   let down: { x: number; y: number; yaw: number; id: number } | null = null;
-  canvas.addEventListener('pointerdown', (e) => {
+  listen(canvas, 'pointerdown', (e) => {
     if (e.button !== 0) return;
     down = { x: e.clientX, y: e.clientY, yaw: yawTarget, id: e.pointerId };
   });
-  canvas.addEventListener('pointermove', (e) => {
+  listen(canvas, 'pointermove', (e) => {
     if (down && e.pointerId === down.id && upright()) {
       const dx = e.clientX - down.x;
       if (!dragging && Math.abs(dx) > 6 && Math.abs(dx) > Math.abs(e.clientY - down.y)) {
@@ -946,10 +1009,10 @@ export async function mountTrophy(root: HTMLElement, input: TrophySceneInput): P
     yawTarget = snap(yawTarget);
     kick();
   };
-  canvas.addEventListener('pointerup', release);
-  canvas.addEventListener('pointercancel', release);
+  listen(canvas, 'pointerup', release);
+  listen(canvas, 'pointercancel', release);
   // Plates open on click, not pointerup, so a touch's own click does not land on the dialog.
-  canvas.addEventListener('click', (e) => {
+  listen(canvas, 'click', (e) => {
     if (justDragged) {
       justDragged = false;
       return;
@@ -965,13 +1028,25 @@ export async function mountTrophy(root: HTMLElement, input: TrophySceneInput): P
   active = true;
   kick();
 
+  let stopped = false;
   return () => {
+    if (stopped) return;
+    stopped = true;
     active = false;
     if (raf) cancelAnimationFrame(raf);
     io.disconnect();
     ro.disconnect();
-    window.removeEventListener('scroll', onScroll);
-    renderer.dispose();
+    listening.abort();
+    root.querySelector('dialog.trophy-modal')?.remove();
+    for (const part of parts) part.dispose();
+    alive.parts -= parts.size;
+    alive.scenes -= 1;
     pmrem.dispose();
+    renderer.dispose();
+    renderer.forceContextLoss();
+    root.classList.remove('is-pinned', 'is-past', 'is-scroll', 'is-static', 'is-ready');
+    stage.classList.remove('is-upright');
+    root.style.removeProperty('--trophy-pre');
+    root.style.removeProperty('--trophy-top');
   };
 }

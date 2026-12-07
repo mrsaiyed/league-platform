@@ -455,6 +455,16 @@ if (browser && ownerState !== undefined) {
         upright = false;
       }
       note('scrolled through, the trophy stands upright', upright);
+      const under = await page.evaluate(() => {
+        const stage = document.querySelector('.trophy-stage').getBoundingClientRect();
+        const header = document.querySelector('.site-header')?.getBoundingClientRect();
+        return { stage: stage.top, header: header === undefined ? 0 : header.bottom };
+      });
+      note(
+        'the pinned stage starts under the site header, not behind it',
+        Math.abs(under.stage - under.header) <= 1 && under.header > 0,
+        JSON.stringify(under),
+      );
       note(
         'while scrolled through, the stage is pinned',
         (await page.locator('.trophy-scroll.is-pinned').count()) === 1,
@@ -463,6 +473,36 @@ if (browser && ownerState !== undefined) {
       await context.close();
     }
   });
+}
+
+if (browser && ownerState !== undefined) {
+  await step(
+    "scripts on: in Edit site's mirror the trophy stands upright, never pinned",
+    async () => {
+      const { context, page } = await owner();
+      try {
+        await page.goto(editor('awards'));
+        const root = page.locator('.edit-site-page [data-trophy="3d"]');
+        await root.scrollIntoViewIfNeeded();
+        const hasWebgl2 = await page.evaluate(
+          () => document.createElement('canvas').getContext('webgl2') !== null,
+        );
+        if (!hasWebgl2) {
+          checked.push('no WebGL2 here: the mirror keeps its plain plates');
+          return;
+        }
+        await page.waitForSelector('.edit-site-page .trophy-scroll.is-ready', { timeout: 30_000 });
+        note(
+          'the mirror: the trophy is static',
+          (await page.locator('.edit-site-page .trophy-scroll.is-static').count()) === 1 &&
+            (await page.locator('.edit-site-page .trophy-scroll.is-scroll').count()) === 0,
+        );
+        note('the mirror: fits 390 wide', (await wideness(page)) <= 390);
+      } finally {
+        await context.close();
+      }
+    },
+  );
 }
 
 await browser?.close();

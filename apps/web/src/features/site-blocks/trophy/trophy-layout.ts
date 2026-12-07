@@ -51,15 +51,28 @@ export function cardLines(
   },
   captainLine: (name: string) => string,
 ): string[] {
+  const cap = (card.captain ?? '').trim();
+  const rest = (card.players ?? []).filter((p) => norm(p) !== norm(cap));
+  return engravedLines(card.team, card.season, cap, rest, captainLine);
+}
+
+/** The lines of a card whose players already leave its captain out. */
+function engravedLines(
+  team: string,
+  season: string,
+  captain: string,
+  players: readonly string[],
+  captainLine: (name: string) => string,
+): string[] {
   const lines = [
-    [card.team, card.season]
+    [team, season]
       .map((s) => s.trim())
       .filter(Boolean)
       .join(' '),
   ];
-  const cap = (card.captain ?? '').trim();
+  const cap = captain.trim();
   if (cap !== '') lines.push(captainLine(cap));
-  const rest = (card.players ?? []).map((p) => p.trim()).filter((p) => p && norm(p) !== norm(cap));
+  const rest = players.map((p) => p.trim()).filter(Boolean);
   for (let i = 0; i < rest.length; i += 2) lines.push(rest.slice(i, i + 2).join(' '));
   return lines;
 }
@@ -68,7 +81,7 @@ export function cardLines(
  * The trophy's cards from the league's champions, which come newest first: oldest first, as
  * the trophy fills. Only names the league shows are engraved (T-81): a name not shown, a
  * former player or a coach is left off the plate, and a roster kept to its staff engraves
- * the team and season alone.
+ * the team and season alone. A second captain is engraved among the players.
  */
 export function trophyCards(
   champions: readonly SeasonChampion[],
@@ -80,18 +93,18 @@ export function trophyCards(
       ? roster.lines.filter((l) => !l.former && l.role !== 'coach')
       : [];
     const captain = current.find((l) => l.role === 'captain' && l.name.shown);
+    // The captain is left out of the pairs by who he is (his roster entry), never by his
+    // name: a teammate who shares it is still engraved (fix 1).
     const players = current.flatMap((l) =>
-      l.role === 'captain' || !l.name.shown ? [] : [l.name.text],
+      l.entryId === captain?.entryId || !l.name.shown ? [] : [l.name.text],
     );
     return {
       seasonSlug: champion.seasonSlug,
-      lines: cardLines(
-        {
-          team: champion.team.text,
-          season: champion.seasonName,
-          ...(captain !== undefined && captain.name.shown ? { captain: captain.name.text } : {}),
-          players,
-        },
+      lines: engravedLines(
+        champion.team.text,
+        champion.seasonName,
+        captain !== undefined && captain.name.shown ? captain.name.text : '',
+        players,
         captainLine,
       ),
     };

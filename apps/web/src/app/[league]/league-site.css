@@ -1493,19 +1493,20 @@ html {
   background:
     radial-gradient(ellipse 55% 48% at 50% 46%, rgba(200, 168, 75, 0.11), transparent 72%), #060f1a;
 }
+/* --trophy-top is the site header's height: the pinned stage sits under it (fix 1). */
 .trophy-scroll.is-scroll .trophy-stage {
   position: absolute;
   top: 0;
   left: 0;
   right: 0;
   z-index: 5;
-  height: 100vh;
-  height: 100svh;
+  height: calc(100vh - var(--trophy-top, 0px));
+  height: calc(100svh - var(--trophy-top, 0px));
   border-radius: 0;
 }
 .trophy-scroll.is-scroll.is-pinned .trophy-stage {
   position: fixed;
-  top: 0;
+  top: var(--trophy-top, 0px);
 }
 .trophy-scroll.is-scroll.is-past .trophy-stage {
   top: auto;

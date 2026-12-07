@@ -125,6 +125,19 @@ describe('trophyCards: the plates for two made-up champions', () => {
     expect(text).not.toContain('restricted');
   });
 
+  it("a teammate who shares the captain's name is still engraved: the captain is left out by who he is (fix 1)", () => {
+    const twins = champion('t', 'Fall 2027', 'Pelicans', [
+      line('k', 'captain', 'Sam Lee'),
+      line('l', 'player', 'Sam Lee'),
+      line('m', 'player', 'Jo Park'),
+    ]);
+    expect(trophyCards([twins], captainLine)[0]?.lines).toEqual([
+      'Pelicans Fall 2027',
+      'Captain: Sam Lee',
+      'Sam Lee Jo Park',
+    ]);
+  });
+
   it('a hidden captain has no line; a roster not shared engraves the team and season alone', () => {
     const hidden = champion('w', 'Winter 2027', 'Gulls', [line('h', 'captain', null)]);
     const kept = champion('s', 'Summer 2027', 'Terns', [line('i', 'captain', 'Tess')], false);

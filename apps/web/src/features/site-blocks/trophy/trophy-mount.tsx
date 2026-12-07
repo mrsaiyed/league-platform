@@ -9,7 +9,13 @@ import type { TrophySceneInput } from './trophy-scene-types.ts';
 
 export function TrophyMount({ input }: { readonly input: TrophySceneInput }) {
   const mark = useRef<HTMLSpanElement>(null);
+  // The drawing starts again only when what it draws changes, not when the page draws an
+  // equal input again (fix 1): its key is the input's own words.
+  const key = JSON.stringify(input);
+  const latest = useRef(input);
+  latest.current = input;
   useEffect(() => {
+    const input = latest.current;
     const root = mark.current?.closest<HTMLElement>('.trophy-scroll');
     if (root === null || root === undefined) return;
     let stop: (() => void) | undefined;
@@ -41,6 +47,6 @@ export function TrophyMount({ input }: { readonly input: TrophySceneInput }) {
       near.disconnect();
       stop?.();
     };
-  }, [input]);
+  }, [key]);
   return <span ref={mark} hidden data-trophy-mount="" />;
 }
