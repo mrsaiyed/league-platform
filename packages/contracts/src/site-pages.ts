@@ -119,12 +119,16 @@ export const championCardOptions = z.strictObject({
   season: dataKey.optional(),
 });
 /**
- * The trophy (C-5, P5 §6): the league's champions by season. The list and banner-wall styles
- * are built (no style chosen hangs as banners, S-323); the 3D style is step 2.310 and refused
- * until then (T-91).
+ * The trophy (C-5, P5 §6): the league's champions by season, as a list, a wall of banners
+ * (no style chosen hangs as banners, S-323) or, since step 2.310, the 3D trophy modelled on
+ * Faraj's real one, its metal one of four (S-401; brass, the real plates' colour, when not
+ * set). The metal is ignored by the other styles.
  */
+export const trophyMetals = ['brass', 'gold', 'silver', 'bronze'] as const;
+export type TrophyMetal = (typeof trophyMetals)[number];
 export const trophyOptions = z.strictObject({
-  style: z.enum(['list', 'banner-wall']).optional(),
+  style: z.enum(['list', 'banner-wall', '3d']).optional(),
+  metal: z.enum(trophyMetals).optional(),
   /** The plaque's title ("Faraj League Champions"); the standard words when not set. */
   title: shortText.optional(),
 });

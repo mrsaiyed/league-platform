@@ -219,6 +219,41 @@ describe('the champion card and the trophy (C-5)', () => {
     expect(drawn).not.toContain('data-trophy="list"');
   });
 
+  it('the 3D trophy (step 2.310): its stage, the plates as plain cards oldest first, a list for a screen reader, its metal', () => {
+    const page = parsed({
+      version: 1,
+      pages: {
+        awards: pageWith([
+          {
+            id: 't',
+            type: 'trophy',
+            options: { style: '3d', metal: 'silver', title: 'Harbor City League Champions' },
+          },
+        ]),
+      },
+    }).pages?.awards;
+    const drawn = awards(page ?? defaultPages.awards);
+    expect(drawn).toContain('data-trophy="3d"');
+    expect(drawn).toContain('data-metal="silver"');
+    expect(drawn).toContain('--trophy-accent:#c4c9d0');
+    expect(drawn).toContain('Harbor City League Champions');
+    expect(drawn).toContain('<canvas class="trophy-canvas" aria-hidden="true"');
+    expect(drawn).toContain('data-trophy-mount=""');
+    const plates = [...drawn.matchAll(/class="trophy-card" data-season="([^"]+)"/g)].map(
+      (m) => m[1],
+    );
+    expect(plates).toEqual(['spring-2026', 'fall-2026']);
+    const list = drawn.slice(drawn.indexOf('data-trophy-list'));
+    expect(list).toContain('<li dir="auto">Bay Owls Spring 2026, Captain: Cy Owl</li>');
+    expect(list).toContain('Harbor Hawks Fall 2026, Captain: Ana Captain, Ben Player');
+    // No style or metal: brass, the real plates' colour (S-401).
+    const plain = parsed({
+      version: 1,
+      pages: { awards: pageWith([{ id: 't', type: 'trophy', options: { style: '3d' } }]) },
+    }).pages?.awards;
+    expect(awards(plain ?? defaultPages.awards)).toContain('data-metal="brass"');
+  });
+
   it('the trophy lists every champion by season, newest first, with the captain', () => {
     const drawn = home(twoPages.pages?.home ?? defaultPages.home);
     const list = drawn.slice(drawn.indexOf('data-trophy="list"'));
@@ -415,11 +450,15 @@ describe('an unknown block or option is refused (T-91)', () => {
   const on = (page: string, sections: unknown[]) =>
     refused({ version: 1, pages: { [page]: pageWith(sections) } });
   it.each([
-    ['the 3D trophy, not built yet', 'home', { id: 't', type: 'trophy', options: { style: '3d' } }],
+    [
+      'a trophy metal it does not know',
+      'home',
+      { id: 't', type: 'trophy', options: { style: '3d', metal: 'platinum' } },
+    ],
     [
       'a trophy option it does not know',
       'home',
-      { id: 't', type: 'trophy', options: { metal: 'gold' } },
+      { id: 't', type: 'trophy', options: { shape: 'cup' } },
     ],
     [
       'a champion card option it does not know',
@@ -482,7 +521,7 @@ describe('Edit site offers the new blocks and draws them in its mirror', () => {
   it('the add list of Home and Awards names them', () => {
     expect(typesOf('home')).toEqual(expect.arrayContaining(['champion-card', 'trophy', 'bracket']));
     expect(typesOf('awards')).toEqual(expect.arrayContaining(['champion-card', 'trophy']));
-    expect(optionFields.trophy.map((f) => f.option)).toEqual(['title', 'style']);
+    expect(optionFields.trophy.map((f) => f.option)).toEqual(['title', 'style', 'metal']);
   });
   it('the mirror draws each from the real data', () => {
     const frame = (block: { readonly id: string }, _: number, drawn: unknown) =>

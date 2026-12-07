@@ -1470,3 +1470,301 @@ html {
 .league-site .awards-week + .awards-week {
   margin-block-start: var(--step-6);
 }
+
+/* The 3D trophy (step 2.310): the old Faraj site's css/trophy.css, brought over. Without
+   scripts or WebGL2 the stage holds the plates as plain cards; once the drawing's first frame
+   is in (.is-ready) the canvas takes their place. While scrolling raises the trophy
+   (.is-scroll) the section is taller than the screen and the stage is pinned (by
+   trophy-scene.ts) while the extra height scrolls past; with reduced motion (.is-static) the
+   trophy simply stands there. The metal's colours come from the block (--trophy-*). */
+.trophy-scroll {
+  position: relative;
+}
+.trophy-scroll.is-scroll {
+  height: 240vh;
+  height: 240svh;
+}
+.trophy-stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 4px;
+  background:
+    radial-gradient(ellipse 55% 48% at 50% 46%, rgba(200, 168, 75, 0.11), transparent 72%), #060f1a;
+}
+.trophy-scroll.is-scroll .trophy-stage {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 5;
+  height: 100vh;
+  height: 100svh;
+  border-radius: 0;
+}
+.trophy-scroll.is-scroll.is-pinned .trophy-stage {
+  position: fixed;
+  top: 0;
+}
+.trophy-scroll.is-scroll.is-past .trophy-stage {
+  top: auto;
+  bottom: 0;
+}
+.trophy-scroll.is-static.is-ready .trophy-stage {
+  height: min(86vh, 780px);
+}
+.trophy-view {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+.trophy-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: pan-y;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.6s ease;
+}
+.trophy-scroll.is-ready .trophy-canvas {
+  opacity: 1;
+  pointer-events: auto;
+}
+.trophy-scroll.is-ready .trophy-fallback {
+  display: none;
+}
+.trophy-stage.is-upright .trophy-canvas {
+  cursor: grab;
+}
+.trophy-stage.is-upright .trophy-canvas.is-over-card {
+  cursor: zoom-in;
+}
+.trophy-canvas.is-dragging {
+  cursor: grabbing !important;
+}
+
+/* One row, two occupants: the scroll cue while the trophy rises, then the turn controls. */
+.trophy-controls {
+  display: none;
+  flex: none;
+  position: relative;
+  height: 76px;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+.trophy-scroll.is-ready .trophy-controls {
+  display: block;
+}
+.trophy-cue {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  color: #c8c0b0;
+  font-size: 0.7rem;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  opacity: calc(1 - var(--raise, 0) * 5);
+  pointer-events: none;
+  transform: translateY(calc(-1 * var(--trophy-pre, 0px)));
+}
+.trophy-scroll.is-static .trophy-cue {
+  display: none;
+}
+.trophy-cue::after {
+  content: '';
+  width: 1px;
+  height: 22px;
+  background: linear-gradient(var(--trophy-accent, #c8a84b), transparent);
+  animation: trophy-cue 1.6s ease-in-out infinite;
+}
+@keyframes trophy-cue {
+  0%,
+  100% {
+    transform: translateY(-4px);
+    opacity: 0.4;
+  }
+  50% {
+    transform: translateY(4px);
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .trophy-cue::after {
+    animation: none;
+  }
+}
+.trophy-turn {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.9rem;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.4s ease;
+}
+.trophy-stage.is-upright .trophy-turn {
+  opacity: 1;
+  pointer-events: auto;
+}
+.trophy-scroll .trophy-arrow {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  border: 1px solid var(--trophy-accent, #c8a84b);
+  background: rgba(14, 37, 53, 0.85);
+  color: var(--trophy-accent, #c8a84b);
+  font-size: 1.6rem;
+  line-height: 1;
+  padding: 0;
+  min-block-size: 0;
+}
+.trophy-scroll .trophy-arrow:hover {
+  background: rgba(200, 168, 75, 0.16);
+}
+.trophy-turn-mid {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.2rem;
+  min-width: 7.5rem;
+}
+.trophy-face-label {
+  font-size: 0.66rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: #c8c0b0;
+}
+.trophy-dots {
+  display: flex;
+}
+.trophy-scroll .trophy-dot,
+.trophy-scroll .trophy-dot:hover {
+  width: 22px;
+  height: 22px;
+  min-block-size: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.trophy-dot::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--trophy-accent, #c8a84b);
+  opacity: 0.35;
+  transition:
+    transform 0.2s,
+    opacity 0.2s;
+}
+.trophy-dot.is-active::before {
+  opacity: 1;
+  transform: scale(1.3);
+}
+
+/* The plates as plain cards: one on a phone, two across from 561px. */
+.trophy-fallback {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.2rem;
+  max-width: 780px;
+  margin: 0 auto;
+  padding: 1.5rem 1.2rem 2rem;
+}
+@media (min-width: 35.0625rem) {
+  .trophy-fallback:where(:not(.ui-frame *)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container ui-frame (min-width: 35.0625rem) {
+  .trophy-fallback {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* A plate, enlarged: the same lines and proportions as in 3D (layoutCard sets --fs and --lh
+   as fractions of its height). */
+.trophy-card {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 3.15;
+  container-type: size;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  color: #1a1309;
+  border-radius: 2px;
+  background:
+    repeating-linear-gradient(
+      0deg,
+      rgba(255, 246, 214, 0.1) 0 1px,
+      transparent 1px 3px,
+      rgba(96, 64, 12, 0.07) 3px 4px,
+      transparent 4px 6px
+    ),
+    var(--trophy-plate, linear-gradient(170deg, #d4a458 0%, #e8c68c 42%, #cf9c52 72%, #b8873f 100%));
+  box-shadow:
+    inset 0 0 0 1px var(--trophy-shade, rgb(90, 60, 14)),
+    inset 0 1px 0 rgba(255, 244, 210, 0.5),
+    0 0 0 6px #0f0f0f,
+    0 0 0 7px #2b2b2b;
+}
+/* letter-spacing is CARD_TRACKING; the matching padding keeps centred lines centred. */
+.trophy-card span {
+  display: block;
+  white-space: nowrap;
+  font-family: 'Jost Variable', 'Jost', 'Futura', 'Century Gothic', 'Avenir Next', sans-serif;
+  font-weight: 500;
+  font-size: calc(var(--fs) * 100cqh);
+  line-height: calc(var(--lh) * 100cqh);
+  letter-spacing: 0.035em;
+  padding-left: 0.035em;
+  text-shadow: 0 1px 0 rgba(255, 240, 200, 0.35);
+}
+
+/* A plate opened full screen from the drawing. */
+.trophy-modal {
+  width: min(92vw, 920px);
+  max-width: none;
+  padding: 1.5rem 0.5rem 1rem;
+  border: 0;
+  background: transparent;
+}
+.trophy-modal::backdrop {
+  background: rgba(3, 8, 14, 0.9);
+}
+.trophy-modal-card {
+  padding: 7px;
+}
+.trophy-scroll .trophy-modal-close {
+  display: block;
+  margin: 0 0 1rem auto;
+  min-height: 44px;
+  padding: 0 1rem;
+  border-radius: 22px;
+  border: 1px solid var(--trophy-accent, #c8a84b);
+  background: rgba(14, 37, 53, 0.9);
+  color: #f5f0e8;
+  cursor: pointer;
+}

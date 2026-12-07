@@ -17,6 +17,18 @@ export const enSite = {
   'awards.season': 'The season',
   'awards.seasonAwards': 'Season awards',
   'awards.trophy': 'Champions',
+  'awards.trophy3d.captainLine': '{Word:teamLeader}: {name}',
+  'awards.trophy3d.close': 'Close',
+  'awards.trophy3d.cue': 'Scroll to raise the trophy',
+  'awards.trophy3d.face.back': 'Back',
+  'awards.trophy3d.face.front': 'Front',
+  'awards.trophy3d.face.left': 'Left side',
+  'awards.trophy3d.face.right': 'Right side',
+  'awards.trophy3d.hint': 'Drag it or use the arrows to turn it; tap a plate to read it.',
+  'awards.trophy3d.list': 'The plates on the trophy, oldest first',
+  'awards.trophy3d.showFace': 'Show: {face}',
+  'awards.trophy3d.turnLeft': 'Turn the trophy left',
+  'awards.trophy3d.turnRight': 'Turn the trophy right',
   'common.goToStart': 'Go to the SR Leagues start page',
   // Step 2.133 (O-10): told only to the league's own people, signed in.
   'common.leagueDeleted':
