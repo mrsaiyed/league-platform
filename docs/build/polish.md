@@ -445,3 +445,5 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 - 2.343: the final panel still holds the tab lock; review Lows 3, 4, 7 (a same-tab re-run's brief wait, leaving during the opening, a single unsure tap refused by a batch is told 'refused'); no browser test of a refusing lock manager, a sign-out from a waiting tab, or the release on a read-only screen.
 
 - 2.346: a binned person's jersey can still show on a game page (the game store has no bin mark); recordSeasonScores maps import-not-found to nothing said; the refusal case is tested by removing a grant inside one import's own save (no built-in role imports without scoring).
+
+- 2.310: the hover magnifier and T5 §9's name-layout option are not in; Faraj's plaque logo was not brought over; the transfer starts Faraj with the banner wall, not 3D; the no-WebGL2 branch never ran in a browser here; the team page is at 199.4 of 200 KB.
