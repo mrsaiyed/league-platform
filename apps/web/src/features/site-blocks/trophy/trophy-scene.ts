@@ -286,8 +286,12 @@ function plaqueCanvases(
     const span = W * (logo === null ? 0.78 : 0.47);
     const x = logo === null ? W / 2 : W * 0.44;
     const bases = lines.length === 1 ? [0.58] : [0.47, 0.665];
+    // Two lines keep the old plaque's air between them: each is held to the size its lines
+    // had there (about 0.155 of the plaque's height), so a wide span without a logo does not
+    // grow the name's descenders into the next line's capitals (step 2.350).
+    const tallest = H * (lines.length === 1 ? 0.24 : 0.155);
     lines.slice(0, 2).forEach((text, i) => {
-      const size = Math.min(span / Math.max(0.01, measureCard(text)), H * 0.24);
+      const size = Math.min(span / Math.max(0.01, measureCard(text)), tallest);
       engrave(c, o, text, x, H * (bases[i] ?? 0.5), `500 ${size}px ${CARD_FONT}`, {
         align: logo === null ? 'center' : 'left',
         baseline: 'alphabetic',
