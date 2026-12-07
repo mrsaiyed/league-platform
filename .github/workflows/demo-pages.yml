@@ -40,7 +40,7 @@ jobs:
         with:
           # The released version of the live site: the commit it was last published from
           # before this line existed (2026-11-13).
-          ref: 0259e87af1b46b37c4c72c228f11b4c85dc75c8b
+          ref: 9a574d0b5310affb2b891c83fdf589e828953aee
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
