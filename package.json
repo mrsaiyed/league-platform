@@ -55,7 +55,7 @@
     "check:real-database": "node --disable-warning=ExperimentalWarning scripts/check-real-database.mjs"
   },
   "devDependencies": {
-    "@electric-sql/pglite-socket": "0.2.15",
+    "@electric-sql/pglite-socket": "0.3.0",
     "@types/node": "24.19.2",
     "@types/pg": "8.23.1",
     "axe-core": "4.14.1",
