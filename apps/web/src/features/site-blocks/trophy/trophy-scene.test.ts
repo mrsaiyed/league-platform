@@ -12,6 +12,8 @@ import type { TrophySceneInput } from './trophy-scene-types.ts';
  */
 let attached = 0;
 const contexts = { made: 0, lost: 0, testLost: 0 };
+/** The pictures drawn onto any canvas (the plaque's logo is the only one the scene draws). */
+let pictures = 0;
 
 vi.mock('three', async (load) => {
   const real = await load<typeof import('three')>();
@@ -100,11 +102,13 @@ class FakeEl extends EventTarget {
       {},
       {
         get: (_, key) =>
-          key === 'measureText'
-            ? (text: string) => ({ width: text.length * 50 })
-            : key === 'createLinearGradient' || key === 'createRadialGradient'
-              ? () => ({ addColorStop() {} })
-              : () => undefined,
+          key === 'drawImage'
+            ? () => (pictures += 1)
+            : key === 'measureText'
+              ? (text: string) => ({ width: text.length * 50 })
+              : key === 'createLinearGradient' || key === 'createRadialGradient'
+                ? () => ({ addColorStop() {} })
+                : () => undefined,
         set: () => true,
       },
     );
@@ -150,6 +154,7 @@ const input: TrophySceneInput = {
     { seasonSlug: 'fall-2026', lines: ['Lakeside Owls Fall 2026'] },
   ],
   plaque: ['Made-up League', 'Champions'],
+  logo: null,
   metal: 'brass',
   words: {
     faces: ['Front', 'Right side', 'Back', 'Left side'],
@@ -211,5 +216,38 @@ describe('the 3D trophy started and stopped three times (step 2.310 fix 1)', () 
     spies.forEach((s) => s.mockRestore());
     // The studio's own parts are disposed at start, the trophy's at the stop.
     expect(disposed.size).toBeGreaterThanOrEqual(made);
+  });
+});
+
+describe("the plaque's logo (step 2.349)", () => {
+  /** A stand-in for the browser's picture loader: loads at once, or fails when asked to. */
+  const pictureLoader = (loads: boolean) =>
+    class {
+      naturalWidth = 200;
+      naturalHeight = 100;
+      onload: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      set src(_: string) {
+        queueMicrotask(() => (loads ? this.onload?.() : this.onerror?.()));
+      }
+    };
+  const drawn = async (logo: string | null, loads: boolean) => {
+    vi.stubGlobal('Image', pictureLoader(loads));
+    const scene = await import('./trophy-scene.ts');
+    pictures = 0;
+    const stop = await scene.mountTrophy(block() as unknown as HTMLElement, { ...input, logo });
+    stop();
+    return pictures;
+  };
+
+  it('is drawn on the plaque when the league has one, and not when it has none', async () => {
+    expect(
+      await drawn('/harbor-city/logos/00000000000000000000000000000001', true),
+    ).toBeGreaterThan(0);
+    expect(await drawn(null, true)).toBe(0);
+  });
+
+  it('a logo that cannot be loaded leaves the plaque as the name alone, the trophy still drawn', async () => {
+    expect(await drawn('/harbor-city/logos/00000000000000000000000000000001', false)).toBe(0);
   });
 });

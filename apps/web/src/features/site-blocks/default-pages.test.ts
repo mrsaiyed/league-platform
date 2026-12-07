@@ -85,6 +85,7 @@ const base: HomeBlockData = {
   sponsors: [],
   awardWeeks: [],
   champions: [],
+  leagueMark: { name: 'Harbor City League', crest: null },
   bracket: undefined,
   hrefs: {
     schedule: '/harbor-city/schedule',

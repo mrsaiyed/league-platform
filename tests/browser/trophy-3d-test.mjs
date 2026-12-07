@@ -47,7 +47,7 @@ const step = async (name, run) => {
 
 const phone = { width: 390, height: 844 };
 const laptop = { width: 1280, height: 900 };
-const picture = (name) => `.local/2.310-${name}.png`;
+const picture = (name) => `.local/2.349-${name}.png`;
 const slug = 'practice-transfer';
 // three.js's own words, in the chunk that carries it and in no other script.
 const THREE_MARK = 'WebGLRenderer';
@@ -407,6 +407,31 @@ if (browser && ownerState !== undefined) {
           `${label}: the screen-reader list names both champions`,
           list.length === 2,
           list.join(' | '),
+        );
+        // Step 2.349: the heading centred in small spaced capitals, the turn arrows thin
+        // chevrons drawn as icons that keep their accessible names.
+        const heading = page.locator('.trophy-3d-section .ui-section-head h2').first();
+        const headingLook = await heading.evaluate((h) => {
+          const style = getComputedStyle(h);
+          const row = getComputedStyle(h.parentElement);
+          return {
+            caps: style.textTransform,
+            spaced: parseFloat(style.letterSpacing) > 2,
+            centred: row.justifyContent === 'center' && row.textAlign === 'center',
+          };
+        });
+        note(
+          `${label}: the heading is centred small spaced capitals`,
+          headingLook.caps === 'uppercase' && headingLook.spaced && headingLook.centred,
+          JSON.stringify(headingLook),
+        );
+        const arrows = page.locator('.trophy-arrow');
+        note(
+          `${label}: both turn arrows are chevron icons with their names`,
+          (await arrows.locator('svg path').count()) === 2 &&
+            (await arrows.nth(0).getAttribute('aria-label')) === 'Turn the trophy left' &&
+            (await arrows.nth(1).getAttribute('aria-label')) === 'Turn the trophy right' &&
+            !(await arrows.allTextContents()).join('').trim(),
         );
         note(`${label}: fits its width`, (await wideness(page)) <= viewport.width);
         await root.screenshot({ path: picture(`trophy-${label}`) });

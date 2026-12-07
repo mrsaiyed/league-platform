@@ -8,7 +8,7 @@ import type { PublicAwardWeek, PublicBracket } from '@srleagues/core';
 import type { DesignDocument } from '@srleagues/site';
 import type { StatStrip, TableKey } from '@srleagues/ui';
 import type { ComponentProps, ReactNode } from 'react';
-import type { SeasonChampion } from '../awards-pages/index.ts';
+import type { LeagueMark, SeasonChampion } from '../awards-pages/index.ts';
 import type { SeasonHonour } from '../../server/awards.ts';
 import type { SponsorList } from '../sponsors-pages/index.ts';
 import type { StandingsTableView } from '../stats-pages/index.ts';
@@ -64,6 +64,8 @@ export type HomeBlockData = {
    * page drawn holds a champion card or a trophy, else empty.
    */
   readonly champions: readonly SeasonChampion[];
+  /** The league's name and logo, for the trophy's plaque (step 2.349). */
+  readonly leagueMark: LeagueMark;
   /**
    * The season's own awards (step 2.316), drawn as cards by an awards block of cadence
    * season; read only when the page drawn holds one, else none.

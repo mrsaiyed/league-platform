@@ -4,7 +4,7 @@ import { EmptyPanel, Hero } from '@srleagues/ui';
 import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { webPorts } from '../../server/container.ts';
-import { logoAddresses } from '../../server/logos.ts';
+import { crestAddress, logoAddresses } from '../../server/logos.ts';
 import { seasonsOfLeague } from '../../server/league-seasons.ts';
 import { shownSponsors } from '../../server/sponsors.ts';
 import { leagueSites, siteOf } from '../../server/league-site.ts';
@@ -234,6 +234,11 @@ export async function HomePage({
     sponsors: seasonSponsors,
     awardWeeks: awardWeeks ?? [],
     champions,
+    leagueMark: {
+      name,
+      crest:
+        champions.length === 0 ? null : crestAddress(addressee, await logos.crestOf(addressee.id)),
+    },
     honours,
     bracket,
     hrefs: {

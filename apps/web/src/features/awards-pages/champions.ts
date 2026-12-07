@@ -51,6 +51,13 @@ export function newestSeasonsFirst<S extends Season>(seasons: readonly S[]): rea
 }
 
 /**
+ * The league's own name and logo address as the trophy's plaque carries them (step 2.349):
+ * the name from the league's site, the logo address (built by the address helper) when the
+ * league keeps a logo, else null.
+ */
+export type LeagueMark = { readonly name: string; readonly crest: string | null };
+
+/**
  * Every season's champion, newest season first (newestSeasonsFirst), so the first is the
  * reigning champion. A league whose awards are off (the read answers undefined) has none.
  */

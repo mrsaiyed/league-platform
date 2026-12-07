@@ -184,9 +184,20 @@ export function estimateWidth(text: string): number {
 
 /**
  * The plaque's two lines, set to the same width as on the real plaque: the title's last word
- * on the second line ("… League" over "Champions"), a one-word title alone.
+ * on the second line ("… League" over "Champions"), a one-word title alone; with the league's
+ * name given, the name over the title.
  */
-export function plaqueLines(title: string): readonly string[] {
+export function plaqueLines(title: string, leagueName = ''): readonly string[] {
+  // The league's own name above the title (step 2.349, S-403); a title that already begins
+  // with the name keeps only what follows it, so the name is not said twice.
+  const name = leagueName.trim();
+  if (name !== '') {
+    const rest = title.trim();
+    const own = rest.toLowerCase().startsWith(name.toLowerCase())
+      ? rest.slice(name.length).trim()
+      : rest;
+    return own === '' ? [name] : [name, own];
+  }
   const words = title.trim().split(/\s+/).filter(Boolean);
   if (words.length < 2) return words;
   return [words.slice(0, -1).join(' '), words[words.length - 1] ?? ''];
