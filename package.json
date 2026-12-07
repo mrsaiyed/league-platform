@@ -68,7 +68,7 @@
   },
   "dependencies": {
     "@electric-sql/pglite": "0.5.12",
-    "kysely": "0.29.7",
+    "kysely": "0.29.9",
     "pg": "8.23.1",
     "pg-boss": "12.38.0",
     "pg-connection-string": "2.14.1",
