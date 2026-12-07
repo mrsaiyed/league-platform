@@ -8,7 +8,7 @@ import type { CSSProperties } from 'react';
 import type { BlockOptions } from '@srleagues/contracts';
 import { Section } from '@srleagues/ui';
 import { t } from '../../../server/messages.ts';
-import { AwardMark, type SeasonChampion } from '../../awards-pages/index.ts';
+import { AwardMark, type LeagueMark, type SeasonChampion } from '../../awards-pages/index.ts';
 import {
   estimateWidth,
   layoutCard,
@@ -31,14 +31,16 @@ function captainOf(champion: SeasonChampion): string | null {
 export function TrophyBlock({
   options,
   champions,
+  league,
 }: {
   readonly options: BlockOptions<'trophy'>;
   readonly champions: readonly SeasonChampion[];
+  readonly league: LeagueMark;
 }) {
   if (champions.length === 0) return null;
   const title = options.title ?? t('awards.trophy');
   if (options.style === '3d') {
-    return <Trophy3d title={title} options={options} champions={champions} />;
+    return <Trophy3d title={title} options={options} champions={champions} league={league} />;
   }
   // A trophy with no style chosen hangs as banners, as the transfer's own does (S-323).
   if (options.style !== 'list') {
@@ -127,10 +129,12 @@ function Trophy3d({
   title,
   options,
   champions,
+  league,
 }: {
   readonly title: string;
   readonly options: BlockOptions<'trophy'>;
   readonly champions: readonly SeasonChampion[];
+  readonly league: LeagueMark;
 }) {
   const cards = trophyCards(champions, (name) => t('awards.trophy3d.captainLine', { name }));
   const look = metalOf(options.metal);
@@ -142,7 +146,8 @@ function Trophy3d({
   ] as const;
   const input: TrophySceneInput = {
     cards,
-    plaque: plaqueLines(title),
+    plaque: plaqueLines(title, league.name),
+    logo: league.crest,
     metal: options.metal ?? 'brass',
     words: {
       faces,
@@ -161,61 +166,67 @@ function Trophy3d({
     '--trophy-shade': `rgb(${look.shade})`,
   } as CSSProperties;
   return (
-    <Section title={title}>
-      <div className="trophy-scroll" data-trophy="3d" data-metal={input.metal} style={metal}>
-        <div
-          className="trophy-stage"
-          tabIndex={0}
-          role="group"
-          aria-label={t('awards.trophy3d.hint')}
-        >
-          <div className="trophy-view">
-            <canvas className="trophy-canvas" aria-hidden="true" data-trophy-canvas="" />
-            <div className="trophy-fallback" aria-hidden="true" data-trophy-plates="">
-              {cards.map((card) => (
-                <PlateCard key={card.seasonSlug} card={card} />
-              ))}
-            </div>
-          </div>
-          <div className="trophy-controls">
-            <p className="trophy-cue">{t('awards.trophy3d.cue')}</p>
-            <div className="trophy-turn">
-              <button
-                type="button"
-                className="trophy-arrow"
-                data-turn="-1"
-                aria-label={t('awards.trophy3d.turnLeft')}
-              >
-                <span aria-hidden="true">‹</span>
-              </button>
-              <div className="trophy-turn-mid">
-                <span className="trophy-face-label">{faces[0]}</span>
-                <div className="trophy-dots" />
+    <div className="trophy-3d-section" data-trophy-heading="centred" style={metal}>
+      <Section title={title}>
+        <div className="trophy-scroll" data-trophy="3d" data-metal={input.metal}>
+          <div
+            className="trophy-stage"
+            tabIndex={0}
+            role="group"
+            aria-label={t('awards.trophy3d.hint')}
+          >
+            <div className="trophy-view">
+              <canvas className="trophy-canvas" aria-hidden="true" data-trophy-canvas="" />
+              <div className="trophy-fallback" aria-hidden="true" data-trophy-plates="">
+                {cards.map((card) => (
+                  <PlateCard key={card.seasonSlug} card={card} />
+                ))}
               </div>
-              <button
-                type="button"
-                className="trophy-arrow"
-                data-turn="1"
-                aria-label={t('awards.trophy3d.turnRight')}
-              >
-                <span aria-hidden="true">›</span>
-              </button>
+            </div>
+            <div className="trophy-controls">
+              <p className="trophy-cue">{t('awards.trophy3d.cue')}</p>
+              <div className="trophy-turn">
+                <button
+                  type="button"
+                  className="trophy-arrow"
+                  data-turn="-1"
+                  aria-label={t('awards.trophy3d.turnLeft')}
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                    <path d="M15 5l-7 7 7 7" />
+                  </svg>
+                </button>
+                <div className="trophy-turn-mid">
+                  <span className="trophy-face-label">{faces[0]}</span>
+                  <div className="trophy-dots" />
+                </div>
+                <button
+                  type="button"
+                  className="trophy-arrow"
+                  data-turn="1"
+                  aria-label={t('awards.trophy3d.turnRight')}
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                    <path d="M9 5l7 7-7 7" />
+                  </svg>
+                </button>
+              </div>
             </div>
           </div>
+          <ol
+            className="ui-visually-hidden"
+            aria-label={t('awards.trophy3d.list')}
+            data-trophy-list=""
+          >
+            {cards.map((card) => (
+              <li key={card.seasonSlug} dir="auto">
+                {card.lines.join(', ')}
+              </li>
+            ))}
+          </ol>
+          <TrophyMount input={input} />
         </div>
-        <ol
-          className="ui-visually-hidden"
-          aria-label={t('awards.trophy3d.list')}
-          data-trophy-list=""
-        >
-          {cards.map((card) => (
-            <li key={card.seasonSlug} dir="auto">
-              {card.lines.join(', ')}
-            </li>
-          ))}
-        </ol>
-        <TrophyMount input={input} />
-      </div>
-    </Section>
+      </Section>
+    </div>
   );
 }

@@ -10,5 +10,6 @@ export {
   championsOf,
   pageHoldsChampions,
   type ChampionTeam,
+  type LeagueMark,
   type SeasonChampion,
 } from './champions.ts';

@@ -92,7 +92,9 @@ export const homeViews: ViewsOf<'home'> = {
   'champion-card': (block, data) => (
     <ChampionCardBlock options={block.options} champions={data.champions} />
   ),
-  trophy: (block, data) => <TrophyBlock options={block.options} champions={data.champions} />,
+  trophy: (block, data) => (
+    <TrophyBlock options={block.options} champions={data.champions} league={data.leagueMark} />
+  ),
   bracket: (_, data) => <BracketBlock bracket={data.bracket} />,
   text: (block) => <TextBlock options={block.options} />,
 };
@@ -110,7 +112,9 @@ export const awardsViews: ViewsOf<'awards'> = {
   'champion-card': (block, data) => (
     <ChampionCardBlock options={block.options} champions={data.champions} />
   ),
-  trophy: (block, data) => <TrophyBlock options={block.options} champions={data.champions} />,
+  trophy: (block, data) => (
+    <TrophyBlock options={block.options} champions={data.champions} league={data.leagueMark} />
+  ),
   text: (block) => <TextBlock options={block.options} />,
 };
 

@@ -11,13 +11,19 @@ import { notFound } from 'next/navigation';
 import { webPorts } from '../../server/container.ts';
 import { seasonsOfLeague } from '../../server/league-seasons.ts';
 import { leagueSites, siteOf } from '../../server/league-site.ts';
+import { crestAddress } from '../../server/logos.ts';
 import { loadLeaguePage } from '../../server/load-league-page.ts';
 import { t } from '../../server/messages.ts';
 import type { DrawPage } from '../schedule-pages/index.ts';
 import { AwardMark, awardMarkOf } from './award-mark.tsx';
 import { pageHoldsSeasonAwards, pageShowsAwards } from './award-weeks-shown.ts';
 import { chooseSeason, firstValue, type SearchParams } from '../stats-pages/index.ts';
-import { championsOf, pageHoldsChampions, type SeasonChampion } from './champions.ts';
+import {
+  championsOf,
+  pageHoldsChampions,
+  type LeagueMark,
+  type SeasonChampion,
+} from './champions.ts';
 import { SeasonAwards } from './season-awards.tsx';
 
 function winnerText(winner: PublicAwardWinner): string {
@@ -89,6 +95,8 @@ export type AwardsBlockData = {
    * page drawn holds a champion card or a trophy, else empty.
    */
   readonly champions: readonly SeasonChampion[];
+  /** The league's name and logo, for the trophy's plaque (step 2.349). */
+  readonly leagueMark: LeagueMark;
   /**
    * The season's own awards (step 2.316), drawn as cards by an awards block of cadence
    * season; none when the season has none.
@@ -121,7 +129,7 @@ export async function AwardsPage({
 }) {
   const view = await loadLeaguePage(league, 'site');
   const addressee = view.context.league;
-  const { awards } = await webPorts();
+  const { awards, logos } = await webPorts();
   // The league's switch is off: there is no awards page, whatever the season (fix 1, low 6).
   if (!(await awards.awardsShown(addressee.id))) return notFound();
   const seasons = await seasonsOfLeague(addressee.id);
@@ -136,7 +144,7 @@ export async function AwardsPage({
     season === undefined ? [] : ((await awards.seasonHonoursOf(addressee.id, season.id)) ?? []);
   // Drawn from the league's published awards document, or the default equal to the page as
   // it was before documents existed (step 2.307, T-937).
-  const { pages } = await siteOf(addressee, await leagueSites());
+  const { pages, name } = await siteOf(addressee, await leagueSites());
   const page = pageOf(pages, 'awards');
   // The champions are read only for a page that draws them (step 2.307 part c).
   const champions =
@@ -147,7 +155,15 @@ export async function AwardsPage({
   // stands (step 2.316); any other page draws them under its blocks, as before.
   const drawn = document ?? page;
   const ownBlock = pageHoldsSeasonAwards(drawn);
-  const data: AwardsBlockData = { awardWeeks: weeks, champions, honours };
+  // The plaque's logo is read only for a page that draws champions.
+  const crest =
+    champions.length === 0 ? null : crestAddress(addressee, await logos.crestOf(addressee.id));
+  const data: AwardsBlockData = {
+    awardWeeks: weeks,
+    champions,
+    leagueMark: { name, crest },
+    honours,
+  };
   const Area = mirrored ? 'div' : 'main';
   return (
     <Area>

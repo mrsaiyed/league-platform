@@ -26,6 +26,10 @@ import { optionFields, typesOf } from '../site-editor/draft-edits.ts';
 import type { StandingsTableView } from '../stats-pages/index.ts';
 import { AwardsBlocks, FramedBlocks, HomeBlocks, type HomeBlockData } from './index.ts';
 import { tablesShown } from './standings/standings-block.tsx';
+import { TrophyBlock } from './trophy/trophy-block.tsx';
+import { TrophyMount } from './trophy/trophy-mount.tsx';
+import type { TrophySceneInput } from './trophy/trophy-scene-types.ts';
+import type { LeagueMark } from '../awards-pages/index.ts';
 
 const line = (
   entryId: string,
@@ -96,8 +100,14 @@ const table = (key: string, caption: string): StandingsTableView =>
     briefFootnotes: [],
   }) as unknown as StandingsTableView;
 
+const mark = {
+  name: 'Harbor City League',
+  crest: '/harbor-city/logos/00000000000000000000000000000001',
+};
+
 const data: HomeBlockData = {
   name: 'Harbor City League',
+  leagueMark: mark,
   description: undefined,
   seasonName: 'Fall 2026',
   colors: startingDesign('crest').colors,
@@ -156,7 +166,10 @@ const home = (page: PageDocument, over: Partial<HomeBlockData> = {}) =>
   renderToStaticMarkup(createElement(HomeBlocks, { page, data: { ...data, ...over } }));
 const awards = (page: PageDocument, list: readonly SeasonChampion[] = champions) =>
   renderToStaticMarkup(
-    createElement(AwardsBlocks, { page, data: { awardWeeks: [], champions: list } }),
+    createElement(AwardsBlocks, {
+      page,
+      data: { awardWeeks: [], champions: list, leagueMark: mark },
+    }),
   );
 
 const twoPages = parsed({
@@ -245,6 +258,19 @@ describe('the champion card and the trophy (C-5)', () => {
     expect(plates).toEqual(['spring-2026', 'fall-2026']);
     const list = drawn.slice(drawn.indexOf('data-trophy-list'));
     expect(list).toContain('<li dir="auto">Bay Owls Spring 2026, Captain: Cy Owl</li>');
+    // The look of the old site's trophy (step 2.349): the heading centred in small spaced
+    // capitals (its own wrapper, the league's stylesheet), the turn arrows thin chevrons
+    // drawn as icons with the same accessible names, the plaque carrying the league's name
+    // over its title.
+    expect(drawn).toContain('class="trophy-3d-section" data-trophy-heading="centred"');
+    expect(drawn).toMatch(
+      /<button[^>]*data-turn="-1"[^>]*aria-label="Turn the trophy left"[^>]*><svg[^>]*aria-hidden="true"[^>]*><path d="M15 5l-7 7 7 7"/,
+    );
+    expect(drawn).toMatch(
+      /<button[^>]*data-turn="1"[^>]*aria-label="Turn the trophy right"[^>]*><svg[^>]*aria-hidden="true"[^>]*><path d="M9 5l7 7-7 7"/,
+    );
+    expect(drawn).not.toContain('‹');
+    expect(drawn).not.toContain('›');
     expect(list).toContain('Harbor Hawks Fall 2026, Captain: Ana Captain, Ben Player');
     // No style or metal: brass, the real plates' colour (S-401).
     const plain = parsed({
@@ -252,6 +278,34 @@ describe('the champion card and the trophy (C-5)', () => {
       pages: { awards: pageWith([{ id: 't', type: 'trophy', options: { style: '3d' } }]) },
     }).pages?.awards;
     expect(awards(plain ?? defaultPages.awards)).toContain('data-metal="brass"');
+  });
+
+  it("the 3D trophy hands its drawing the league's name over the title and its logo address (step 2.349, S-403)", () => {
+    type Node = { type?: unknown; props?: { input?: TrophySceneInput; children?: unknown } };
+    // Walk the element tree, calling each plain component to see what it draws.
+    const find = (node: unknown): TrophySceneInput | undefined => {
+      if (typeof node !== 'object' || node === null) return undefined;
+      const el = node as Node;
+      if (el.type === TrophyMount) return el.props?.input;
+      const kids =
+        typeof el.type === 'function'
+          ? [(el.type as (props: unknown) => unknown)(el.props)]
+          : [el.props?.children].flat(Infinity);
+      for (const kid of kids) {
+        const found = find(kid);
+        if (found !== undefined) return found;
+      }
+      return undefined;
+    };
+    const inputOf = (league: LeagueMark) =>
+      find(TrophyBlock({ options: { style: '3d', metal: 'brass' }, champions, league }));
+    const kept = inputOf(mark);
+    expect(kept?.plaque).toEqual(['Harbor City League', 'Champions']);
+    expect(kept?.logo).toBe(mark.crest);
+    // A league with no logo: the name alone, no picture.
+    const none = inputOf({ name: 'Harbor City League', crest: null });
+    expect(none?.plaque).toEqual(['Harbor City League', 'Champions']);
+    expect(none?.logo).toBeNull();
   });
 
   it('the trophy lists every champion by season, newest first, with the captain', () => {
@@ -540,7 +594,7 @@ describe('Edit site offers the new blocks and draws them in its mirror', () => {
       createElement(FramedBlocks, {
         page: 'awards',
         document: twoPages.pages?.awards ?? defaultPages.awards,
-        data: { awardWeeks: [], champions },
+        data: { awardWeeks: [], champions, leagueMark: mark },
         frame,
       }),
     );

@@ -9,7 +9,7 @@
 // keys; a filled plate opens full screen on a tap or click. With reduced motion the trophy
 // starts upright and the page does not pin. What the platform changed: three.js comes from
 // the site itself (`script-src 'self'`), the plaque's words, the metal and the controls'
-// words are the block's options and the message files', the plaque carries no picture, and
+// words are the block's options and the message files', the plaque carries the league's own logo only (step 2.349), and
 // the hover loupe is not brought over (the full-screen plate is).
 import * as THREE from 'three';
 import {
@@ -256,19 +256,54 @@ function cardCanvases(card: TrophyCard, seed: number, look: MetalLook): Plate {
   });
 }
 
-/** The main plaque: its lines set to the same width, as on the real plaque. */
-function plaqueCanvases(lines: readonly string[], look: MetalLook): Plate {
+/**
+ * The main plaque: its lines set to the same width, as on the real plaque. With the league's
+ * logo, the logo stands at the left and the lines to its right, as on the old plaque (step
+ * 2.349); without one the lines are centred.
+ */
+function plaqueCanvases(
+  lines: readonly string[],
+  look: MetalLook,
+  logo: HTMLImageElement | null,
+): Plate {
   const W = 1024;
   const H = Math.round((W * PLAQUE.h) / PLAQUE.w);
   return plateCanvases(W, H, 11, look, (c, o) => {
-    const span = W * 0.78;
+    if (logo !== null && logo.naturalWidth > 0 && logo.naturalHeight > 0) {
+      const lh = H * 0.49;
+      const lw = (lh * logo.naturalWidth) / logo.naturalHeight;
+      const lx = W * 0.063;
+      const ly = (H - lh) / 2;
+      c.drawImage(logo, lx, ly, lw, lh);
+      const tint = newCanvas(logo.naturalWidth, logo.naturalHeight);
+      const t = context2d(tint);
+      t.drawImage(logo, 0, 0);
+      t.globalCompositeOperation = 'source-in';
+      t.fillStyle = INK_ORM;
+      t.fillRect(0, 0, tint.width, tint.height);
+      o.drawImage(tint, lx, ly, lw, lh);
+    }
+    const span = W * (logo === null ? 0.78 : 0.47);
+    const x = logo === null ? W / 2 : W * 0.44;
     const bases = lines.length === 1 ? [0.58] : [0.47, 0.665];
     lines.slice(0, 2).forEach((text, i) => {
       const size = Math.min(span / Math.max(0.01, measureCard(text)), H * 0.24);
-      engrave(c, o, text, W / 2, H * (bases[i] ?? 0.5), `500 ${size}px ${CARD_FONT}`, {
+      engrave(c, o, text, x, H * (bases[i] ?? 0.5), `500 ${size}px ${CARD_FONT}`, {
+        align: logo === null ? 'center' : 'left',
         baseline: 'alphabetic',
       });
     });
+  });
+}
+
+/** The league's logo as a loaded picture, or null when it cannot be had (the plaque goes without). */
+function loadLogo(address: string | null): Promise<HTMLImageElement | null> {
+  if (address === null) return Promise.resolve(null);
+  return new Promise((resolve) => {
+    const image = new Image();
+    image.onload = () => resolve(image);
+    image.onerror = () => resolve(null);
+    image.src = address;
   });
 }
 
@@ -443,6 +478,7 @@ function studioScene(): THREE.Scene {
 function buildTrophy(
   cards: readonly TrophyCard[],
   plaque: readonly string[],
+  logo: HTMLImageElement | null,
   look: MetalLook,
   anisotropy: number,
 ) {
@@ -492,7 +528,7 @@ function buildTrophy(
   upper.position.y = DIM.lowerH + DIM.upperH / 2;
   group.add(lower, upper);
 
-  const plaqueMat = plateMaterial(plaqueCanvases(plaque, look));
+  const plaqueMat = plateMaterial(plaqueCanvases(plaque, look, logo));
   const plaqueFrameGeo = new THREE.BoxGeometry(PLAQUE.frameW, PLAQUE.frameH, 0.04);
   const plaqueGeo = new THREE.PlaneGeometry(PLAQUE.w, PLAQUE.h);
   const slotFrameGeo = new THREE.BoxGeometry(SLOT.w, SLOT.h, 0.035);
@@ -697,6 +733,7 @@ export async function mountTrophy(root: HTMLElement, input: TrophySceneInput): P
   const cards = input.cards;
 
   await loadCardFont();
+  const logo = await loadLogo(input.logo);
   measureHtmlCards(root);
   if (!webgl2Available()) return () => {};
 
@@ -746,6 +783,7 @@ export async function mountTrophy(root: HTMLElement, input: TrophySceneInput): P
   const { group, shadow, cardMeshes, pebble } = buildTrophy(
     cards,
     input.plaque,
+    logo,
     look,
     renderer.capabilities.getMaxAnisotropy(),
   );

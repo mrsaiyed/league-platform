@@ -53,6 +53,7 @@ const data: HomeBlockData = {
   sponsors: [],
   awardWeeks: weeks,
   champions: [],
+  leagueMark: { name: 'Harbor City League', crest: null },
   bracket: undefined,
   hrefs: {
     schedule: '/harbor-city/schedule',
@@ -255,7 +256,11 @@ describe('AwardsBlocks and the awards block', () => {
     const drawn = renderToStaticMarkup(
       createElement(AwardsBlocks, {
         page: defaultPages.awards,
-        data: { awardWeeks: weeks, champions: [] },
+        data: {
+          awardWeeks: weeks,
+          champions: [],
+          leagueMark: { name: 'Harbor City League', crest: null },
+        },
       }),
     );
     expect(drawn.startsWith('<div class="awards-weeks" data-awards="weeks">')).toBe(true);
@@ -282,7 +287,11 @@ describe('AwardsBlocks and the awards block', () => {
             { id: 'season', type: 'awards', options: { cadence: 'season', title: 'Season' } },
           ],
         },
-        data: { awardWeeks: weeks, champions: [] },
+        data: {
+          awardWeeks: weeks,
+          champions: [],
+          leagueMark: { name: 'Harbor City League', crest: null },
+        },
       }),
     );
     expect(drawn).toContain('id="awards-week-1"');
@@ -299,7 +308,11 @@ describe('AwardsBlocks and the awards block', () => {
             { id: 'week', type: 'awards', options: { title: 'Again' } },
           ],
         },
-        data: { awardWeeks: weeks, champions: [] },
+        data: {
+          awardWeeks: weeks,
+          champions: [],
+          leagueMark: { name: 'Harbor City League', crest: null },
+        },
       }),
     );
     const ids = [...drawn.matchAll(/ id="([^"]+)"/g)].map((match) => match[1]);

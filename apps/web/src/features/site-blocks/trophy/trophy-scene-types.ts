@@ -15,6 +15,8 @@ export type TrophySceneWords = {
 export type TrophySceneInput = {
   readonly cards: readonly TrophyCard[];
   readonly plaque: readonly string[];
+  /** The league's own logo address, drawn at the plaque's left; null when it keeps none (S-403). */
+  readonly logo: string | null;
   readonly metal: TrophyMetal;
   readonly words: TrophySceneWords;
 };

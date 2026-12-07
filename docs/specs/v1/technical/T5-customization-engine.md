@@ -170,6 +170,7 @@ A sport is declared the same way: its key, period presets, its list of statistic
 - Faraj's existing layout logic (which plate goes where, how names are engraved) is pure code with tests and moves across nearly unchanged. Its 3D drawing code becomes the section's `View`.
 - **T-102:** the 3D code is downloaded only on pages that use that style, so no other league's pages get slower because the trophy exists.
 - As built (step 2.310, T-1088, T-1089): the layout is `apps/web/src/features/site-blocks/trophy/trophy-layout.ts`, the drawing `trophy-scene.ts` with three.js 0.186.1, fetched by a dynamic `import()` only when a 3D trophy comes near; the options are the title (the plaque's words), the style and the metal (S-401). Name layout is not an option yet: plates are engraved as the real one is.
+- As built (step 2.349, T-1090, S-403): the plaque engraves the league's own name above the title and, when the league keeps a logo (its crest), the logo at its left, loaded by the drawing from the site itself (a logo that cannot load leaves the name alone); the block's heading is centred small spaced capitals and the turn arrows are thin chevron icons, their accessible names unchanged.
 - Its options (title, metal color, name layout) are the section's schema. Faraj's values are one configuration of it.
 - A league's own trophy (C-5, later) is a further style with its own model or picture. Its uploads follow T-80.
 

@@ -220,4 +220,17 @@ describe('plaqueLines', () => {
     expect(plaqueLines('Champions')).toEqual(['Champions']);
     expect(plaqueLines('  ')).toEqual([]);
   });
+
+  it("puts the league's own name above the title (step 2.349, S-403)", () => {
+    expect(plaqueLines('Champions', 'Harbor City League')).toEqual([
+      'Harbor City League',
+      'Champions',
+    ]);
+    // A title that already begins with the name does not say it twice.
+    expect(plaqueLines('Harbor City League Champions', 'Harbor City League')).toEqual([
+      'Harbor City League',
+      'Champions',
+    ]);
+    expect(plaqueLines('Champions', '  ')).toEqual(['Champions']);
+  });
 });
