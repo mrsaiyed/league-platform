@@ -447,3 +447,5 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 - 2.346: a binned person's jersey can still show on a game page (the game store has no bin mark); recordSeasonScores maps import-not-found to nothing said; the refusal case is tested by removing a grant inside one import's own save (no built-in role imports without scoring).
 
 - 2.310: the hover magnifier and T5 §9's name-layout option are not in; Faraj's plaque logo was not brought over; the transfer starts Faraj with the banner wall, not 3D; the no-WebGL2 branch never ran in a browser here; the team page is at 199.4 of 200 KB.
+
+- 2.349: a real league crest on the trophy plaque was never seen (an opaque crest may engrave as a dark box); game-states-test's scoring-screen step timed out once on Firefox (2026-12-07), passed on the next run.
