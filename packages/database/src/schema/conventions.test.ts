@@ -81,6 +81,7 @@ describe('every table', () => {
         'award_types',
         'awards',
         'bracket_slots',
+        'clubs',
         'command_receipts',
         'courts',
         'divisions',

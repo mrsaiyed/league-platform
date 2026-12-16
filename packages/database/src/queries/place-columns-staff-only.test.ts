@@ -15,6 +15,7 @@ const staffOnly = [
   'insert-venue.ts', // scheduling.create_venue
   'list-team-places.ts', // teams.get_team and the place commands
   'set-club-place.ts', // teams.set_club_place
+  'set-team-club.ts', // teams.set_team_club (fix 1, S-428)
   'set-team-place.ts', // teams.set_team_place
   'update-venue.ts', // scheduling.update_venue
   'venue-summary.ts', // the ZIP code only, for Schedule → Venues (venues.manage)
