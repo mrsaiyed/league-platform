@@ -11,6 +11,7 @@ import type {
 } from './placement-types.ts';
 import type { PlannedRound, ScheduleGame } from './schedule-types.ts';
 import { seededOrder } from './seeded-order.ts';
+import { shareLongTrips, travelPlan, travelReport, type TravelPlan } from './travel-placement.ts';
 import { dayNumber, maxSeasonDays, seasonWeeks, type SeasonWeek } from './season-weeks.ts';
 
 /**
@@ -55,10 +56,44 @@ export const strictRules: readonly StrictRule[] = [
  * - With `balanceHomeAndAway` on, home and away of placed games are swapped where that evens
  *   out a team that is more than one game off, which matters when locked or unplaced games
  *   have upset the pairings' own balance.
+ *
+ * With `travel` (T-1097; S-409 to S-412), weighed beside the rules above and never strict:
+ * - "Share long trips fairly": before placing, who is at home in each game is chosen so long
+ *   trips are shared and home and away stay even (`shareLongTrips`).
+ * - A home game goes to a court of the home team's home gym when one is ticked and free,
+ *   else anywhere, and is listed. Slots are not swapped between venues afterwards: early and
+ *   late are shared out among the games of one venue, and a game at a home gym is not turned.
+ * - "No long trips on school nights": a game with a trip past the long-trip figure takes a
+ *   date that is not a school night when one in its week has room; long games choose first.
+ * - A schedule always comes out: when travel leaves more games unplaced than the same inputs
+ *   without travel, the schedule without travel is given, and the report lists what it misses.
+ * The fairness report then gains `travel` (`travelReport`), with the gyms in between offered.
  */
 export function placeSchedule(input: PlacementInput): PlacementResult {
   const checked = checkInput(input);
   if (!checked.ok) return checked;
+  if (input.travel === undefined) return placeOnce(input, checked, null);
+  const plan = travelPlan(input.travel, checked.courts);
+  let result = placeOnce(input, checked, plan);
+  if (result.ok && result.unplaced.length > 0) {
+    const plain = placeOnce(input, checked, null);
+    if (plain.ok && plain.unplaced.length < result.unplaced.length) result = plain;
+  }
+  if (!result.ok) return result;
+  const travel = travelReport(
+    input.teams.map((t) => t.id),
+    result.games,
+    input.travel,
+    plan,
+  );
+  return { ...result, report: { ...result.report, travel } };
+}
+
+function placeOnce(
+  input: PlacementInput,
+  checked: Extract<Checked, { ok: true }>,
+  travel: TravelPlan | null,
+): PlacementResult {
   const { firstDay, lastDay, times, courts } = checked;
   const { rules } = input;
   const arrangement = input.arrangement ?? 0;
@@ -95,7 +130,7 @@ export function placeSchedule(input: PlacementInput): PlacementResult {
 
   // New games and rounds are numbered clear of every id in the current schedule.
   const gameId = nextId('game', new Set(current.games.map((g) => g.id)));
-  const board = new Board(weeks, times, courts, rules, unavailableOf(input), gameId);
+  const board = new Board(weeks, times, courts, rules, unavailableOf(input), gameId, travel);
   for (const g of locked) {
     if (g.status === 'postponed' || g.status === 'cancelled') continue;
     board.addLocked(g, weekOf(g.date));
@@ -126,6 +161,13 @@ export function placeSchedule(input: PlacementInput): PlacementResult {
       }
     }
     if (best >= 0) pool.splice(best, 1);
+  }
+  if (travel?.shareLongTripsFairly) {
+    shareLongTrips(
+      pool,
+      locked.filter((g) => g.status !== 'postponed' && g.status !== 'cancelled'),
+      travel,
+    );
   }
 
   // Round by round into the weeks, then what did not fit into the earliest week it fits.
@@ -278,8 +320,20 @@ export function placeSchedule(input: PlacementInput): PlacementResult {
     alive = alive.filter((p) => !out.has(p.id));
   }
 
-  if (rules.spreadEarlyAndLateSlots) alive = spreadEarlyAndLate(alive, locked);
-  if (rules.balanceHomeAndAway) alive = balanceHomeAndAway(alive, locked);
+  if (rules.spreadEarlyAndLateSlots) alive = spreadEarlyAndLate(alive, locked, travel !== null);
+  if (rules.balanceHomeAndAway) {
+    // With travel, a game at either team's home gym, or with a long trip, keeps its home team.
+    const mayTurn = (p: Placed): boolean =>
+      travel === null ||
+      (travel.homeVenue(p.homeTeamId) === null &&
+        travel.homeVenue(p.awayTeamId) === null &&
+        Math.max(
+          travel.tripTo(p.homeTeamId, p) ?? 0,
+          travel.tripTo(p.awayTeamId, p) ?? 0,
+          travel.expectedTrip(p.awayTeamId, p.homeTeamId) ?? 0,
+        ) <= travel.longTripMiles);
+    alive = balanceHomeAndAway(alive, locked, mayTurn);
+  }
   const schedule = build(alive);
   return { ok: true, ...schedule, unplaced, report: reportOf(schedule) };
 }
@@ -318,6 +372,7 @@ class Board {
   private readonly rules: FairnessRules;
   private readonly unavailable: ReadonlyMap<string, ReadonlySet<string>>;
   private readonly newId: () => string;
+  private readonly travel: TravelPlan | null;
 
   constructor(
     weeks: readonly SeasonWeek[],
@@ -326,7 +381,9 @@ class Board {
     rules: FairnessRules,
     unavailable: ReadonlyMap<string, ReadonlySet<string>>,
     newId: () => string,
+    travel: TravelPlan | null,
   ) {
+    this.travel = travel;
     this.weeks = weeks;
     this.times = times;
     this.courts = courts;
@@ -376,28 +433,110 @@ class Board {
       else choices.push({ entry: e, allowed });
     }
 
-    // The most constrained games choose first; each takes the date least full so far.
-    choices.sort((a, b) => a.allowed.length - b.allowed.length || a.entry.rank - b.entry.rank);
+    // The most constrained games choose first; each takes the date least full so far. With
+    // travel, a game kept off school nights chooses before the rest and tries other nights first.
+    const travel = this.travel;
+    const offNights = (e: Entry): boolean => travel?.avoidsSchoolNight(e) ?? false;
+    choices.sort(
+      (a, b) =>
+        Number(offNights(b.entry)) - Number(offNights(a.entry)) ||
+        a.allowed.length - b.allowed.length ||
+        a.entry.rank - b.entry.rank,
+    );
     const onDate = new Map<string, Entry[]>(dates.map((d) => [d, []]));
     for (const { entry, allowed } of choices) {
-      let best: string | undefined;
-      let bestLoad = Infinity;
-      for (const d of allowed) {
-        const there = onDate.get(d) ?? [];
-        const room = this.freeSlots(d).length;
-        if (there.length >= room) continue;
-        if (this.rules.noTeamTwiceInOneDay && there.some((o) => sharesTeam(o, entry))) continue;
-        const load = there.length / room;
-        if (load < bestLoad) {
-          best = d;
-          bestLoad = load;
+      const pick = (candidates: readonly string[]): string | undefined => {
+        let best: string | undefined;
+        let bestLoad = Infinity;
+        for (const d of candidates) {
+          const there = onDate.get(d) ?? [];
+          const room = this.freeSlots(d).length;
+          if (there.length >= room) continue;
+          if (this.rules.noTeamTwiceInOneDay && there.some((o) => sharesTeam(o, entry))) continue;
+          const load = there.length / room;
+          if (load < bestLoad) {
+            best = d;
+            bestLoad = load;
+          }
         }
-      }
+        return best;
+      };
+      const best =
+        (travel && offNights(entry)
+          ? pick(allowed.filter((d) => !travel.isSchoolNight(d)))
+          : undefined) ?? pick(allowed);
       if (best === undefined) failed.push(entry);
       else onDate.get(best)?.push(entry);
     }
     for (const [date, list] of onDate) {
-      if (list.length > 0) failed.push(...this.placeOnDate(week, date, list));
+      if (list.length === 0) continue;
+      failed.push(
+        ...(travel
+          ? this.placeOnDateTravel(week, date, list, travel)
+          : this.placeOnDate(week, date, list)),
+      );
+    }
+    return failed;
+  }
+
+  /**
+   * With travel: each game, in the seeded order, takes the earliest free slot at its home
+   * team's home gym (S-412); those with none free then take the earliest free slot, a venue
+   * that is nobody's home gym first. Early and late are counted as `placeOnDate` counts them.
+   */
+  private placeOnDateTravel(
+    week: number,
+    date: string,
+    list: readonly Entry[],
+    travel: TravelPlan,
+  ): Entry[] {
+    const homeGyms = new Set(
+      [...list]
+        .flatMap((e) => [e.homeTeamId, e.awayTeamId])
+        .flatMap((t) => travel.homeVenue(t) ?? []),
+    );
+    const picks: { entry: Entry; slot: Slot }[] = [];
+    const taken = new Set<string>();
+    const fits = (e: Entry, s: Slot): boolean =>
+      !taken.has(slotKey(date, s)) &&
+      this.canPlay(e, date, s.time) &&
+      picks.every((p) => p.slot.time !== s.time || !sharesTeam(p.entry, e));
+    const ordered = [...list].sort((a, b) => a.rank - b.rank);
+    const waiting: Entry[] = [];
+    for (const e of ordered) {
+      const gym = travel.homeVenue(e.homeTeamId);
+      const slot =
+        gym === null
+          ? undefined
+          : this.freeSlots(date).find((s) => s.venueId === gym && fits(e, s));
+      if (slot) {
+        picks.push({ entry: e, slot });
+        taken.add(slotKey(date, slot));
+      } else waiting.push(e);
+    }
+    const failed: Entry[] = [];
+    for (const e of waiting) {
+      const open = this.freeSlots(date).filter((s) => fits(e, s));
+      const slot = open.find((s) => s.venueId === null || !homeGyms.has(s.venueId)) ?? open[0];
+      if (!slot) failed.push(e);
+      else {
+        picks.push({ entry: e, slot });
+        taken.add(slotKey(date, slot));
+      }
+    }
+    const used = [...picks.map((p) => p.slot.time), ...this.timesOn(date)].sort();
+    const earliest = used[0];
+    const latest = used[used.length - 1];
+    for (const { entry, slot } of picks) {
+      const kind =
+        earliest === latest
+          ? 'middle'
+          : slot.time === earliest
+            ? 'early'
+            : slot.time === latest
+              ? 'late'
+              : 'middle';
+      this.add(entry, week, date, slot, kind);
     }
     return failed;
   }
@@ -577,9 +716,14 @@ class Board {
  * "More evenly" is the sum over teams of (early² + late²) ÷ games, which is smallest when each
  * team's early and late slots are in proportion to its games, as the fairness report compares
  * them. Every swap kept lowers it, so it ends. Which times are early and late on a date does
- * not change, since the same times stay in use.
+ * not change, since the same times stay in use. With `keepVenues` (travel), a game never
+ * moves to another venue's slot.
  */
-function spreadEarlyAndLate(alive: readonly Placed[], locked: readonly ScheduleGame[]): Placed[] {
+function spreadEarlyAndLate(
+  alive: readonly Placed[],
+  locked: readonly ScheduleGame[],
+  keepVenues: boolean,
+): Placed[] {
   const out = alive.map((p) => ({ ...p }));
   const all: (Pairing & { date: string; time: string | null })[] = [
     ...locked.filter((g) => g.status !== 'postponed' && g.status !== 'cancelled'),
@@ -637,6 +781,7 @@ function spreadEarlyAndLate(alive: readonly Placed[], locked: readonly ScheduleG
     const slots = ring.map((p) => ({ time: p.time, venueId: p.venueId, court: p.court }));
     const next = (i: number): (typeof slots)[number] =>
       slots[(i + 1) % ring.length] ?? { time: '', venueId: null, court: '' };
+    if (keepVenues && ring.some((p, i) => p.venueId !== next(i).venueId)) return false;
     const teams = ring.flatMap((p) => [p.homeTeamId, p.awayTeamId]);
     const before = costOf(teams);
     ring.forEach((p) => book(p, p.time, -1));
@@ -688,7 +833,11 @@ function spreadEarlyAndLate(alive: readonly Placed[], locked: readonly ScheduleG
  * towards even, without pushing the other team further off. Each swap evens out both teams,
  * so it ends.
  */
-function balanceHomeAndAway(alive: readonly Placed[], locked: readonly ScheduleGame[]): Placed[] {
+function balanceHomeAndAway(
+  alive: readonly Placed[],
+  locked: readonly ScheduleGame[],
+  mayTurn: (p: Placed) => boolean,
+): Placed[] {
   const out = [...alive];
   const lean = new Map<string, number>(); // home games less away games
   const count = (g: Pairing, by: number): void => {
@@ -704,7 +853,7 @@ function balanceHomeAndAway(alive: readonly Placed[], locked: readonly ScheduleG
       const away = lean.get(p.awayTeamId) ?? 0;
       // Swapping moves home down two and away up two: the sum of the squares of every team's
       // lean falls exactly when home leans more than two further than away, so this ends.
-      if (home - away > 2) {
+      if (home - away > 2 && mayTurn(p)) {
         count(p, -1);
         const swapped = { ...p, homeTeamId: p.awayTeamId, awayTeamId: p.homeTeamId };
         count(swapped, 1);
