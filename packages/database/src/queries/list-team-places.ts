@@ -39,6 +39,7 @@ export async function listTeamPlaces(
       'v.place_lon as venue_lon',
       'c.id as club_id',
       'c.name as club_name',
+      'c.deleted_at as club_deleted_at',
       'c.place_text as club_text',
       'c.place_lat as club_lat',
       'c.place_lon as club_lon',
@@ -73,6 +74,7 @@ export async function listTeamPlaces(
         : {
             id: row.club_id,
             name: row.club_name,
+            binned: row.club_deleted_at !== null,
             place:
               row.club_text === null
                 ? null

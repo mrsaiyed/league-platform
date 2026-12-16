@@ -57,6 +57,12 @@ registerIsolationCase({
 });
 
 registerIsolationCase({
+  subject: findClub,
+  name: "hold the target's school shared (fix 2)",
+  run: (scope, target) => findClub(scope, target.clubId, 'share'),
+});
+
+registerIsolationCase({
   subject: setClubPlace,
   name: "move the target's school",
   run: (scope, target) =>

@@ -4,6 +4,7 @@ import type { PGlite } from '@electric-sql/pglite';
 import {
   createClub,
   createVenue,
+  emptyBin,
   getTeam,
   removeVenue,
   setClubPlace,
@@ -23,6 +24,7 @@ import type { DatabaseHandle } from '../db/database-handle.ts';
 import { freshSchema, newLeague, newSeason, newTeam } from '../schema/schema.test-helper.ts';
 import { accessStore } from './access-store.ts';
 import { activityLogStore } from './activity-log-store.ts';
+import { binStore } from './bin-store.ts';
 import { divisionsStore } from './divisions-store.ts';
 import { leaguesStore } from './leagues-store.ts';
 import { madeUpPlacesTx, madeUpPoints } from './made-up-places.test-helper.ts';
@@ -46,6 +48,7 @@ beforeAll(async () => {
       ...madeUpPlacesTx(scope),
       access: accessStore(scope),
       activity: activityLogStore(scope),
+      bin: binStore(scope),
     })),
     events: [],
     log: () => {},
@@ -151,6 +154,69 @@ describe('a team given a ZIP code or its home gym (S-404, T-1093)', () => {
     ).toEqual({ ok: false, error: { code: 'venue-not-found' } });
   });
 
+  it('leaves its teams with no home gym once the gym is purged, and the purge goes through', async () => {
+    const l = await league();
+    const other = await league();
+    const typed = await newTeam(pglite, l.leagueId, l.seasonId);
+    const schooled = await newTeam(pglite, l.leagueId, l.seasonId);
+    const theirs = await newTeam(pglite, other.leagueId, other.seasonId);
+    const { venueId } = value(
+      await createVenue(l.as, { name: 'Old gym', postalCode: '76503' }, deps),
+    );
+    const { venueId: theirGym } = value(
+      await createVenue(other.as, { name: 'Their gym', postalCode: '76503' }, deps),
+    );
+    const { clubId } = value(
+      await createClub(l.as, { name: 'Hollowmere', shortName: 'hollowmere' }, deps),
+    );
+    value(await setClubPlace(l.as, { clubId, version: 1, placeText: '76504' }, deps));
+    const home = (
+      as: typeof l.as,
+      teamId: string,
+      version: number,
+      venue: string,
+      text: string | null,
+    ) => setTeamPlace(as, { teamId, version, homeVenueId: venue, placeText: text }, deps);
+    value(await home(l.as, typed, 1, venueId, '76501'));
+    value(await setTeamClub(l.as, { teamId: schooled, version: 1, clubId }, deps));
+    value(await home(l.as, schooled, 2, venueId, null));
+    value(await home(other.as, theirs, 1, theirGym, null));
+    value(await removeVenue(l.as, { venueId, version: 1 }, deps));
+    value(await removeVenue(other.as, { venueId: theirGym, version: 1 }, deps));
+    await pglite.query(
+      `update public.venues set deleted_at = now() - interval '31 days' where id in ($1, $2)`,
+      [venueId, theirGym],
+    );
+    const job = { leagueId: l.leagueId, accountId: null, requestId: 'job-1' };
+    const purged = await deps.transaction(job, (tx) => emptyBin(tx as never, job, new Date()));
+    expect(purged).toMatchObject({ venues: 1 });
+    const venues = await pglite.query<{ id: string }>(
+      'select id from public.venues where id in ($1, $2)',
+      [venueId, theirGym],
+    );
+    expect(venues.rows).toEqual([{ id: theirGym }]);
+    const teams = await pglite.query<{ id: string; home_venue_id: string | null }>(
+      'select id, home_venue_id from public.teams where id in ($1, $2, $3) order by id',
+      [typed, schooled, theirs],
+    );
+    expect(Object.fromEntries(teams.rows.map((t) => [t.id, t.home_venue_id]))).toEqual({
+      [typed]: null,
+      [schooled]: null,
+      [theirs]: theirGym,
+    });
+    expect(await placeOf(l.as, typed)).toMatchObject({
+      from: 'team',
+      point: madeUpPoints['76501'],
+      homeVenueId: null,
+      homeVenueBinned: false,
+    });
+    expect(await placeOf(l.as, schooled)).toMatchObject({
+      from: 'club',
+      point: madeUpPoints['76504'],
+      homeVenueId: null,
+    });
+  });
+
   it('is carried over to a new season with the team', async () => {
     const l = await league();
     const team = await newTeam(pglite, l.leagueId, l.seasonId);
@@ -222,6 +288,10 @@ describe("a school's place, given once (S-415)", () => {
       ok: false,
       error: { code: 'place-not-found', text: '12345' },
     });
+    // A school in the bin gives its place to none of its teams (fix 2).
+    await pglite.query('update public.clubs set deleted_at = now() where id = $1', [clubId]);
+    expect(await placeOf(l.as, teams[1] ?? '')).toMatchObject({ from: null, point: null });
+    expect(await placeOf(l.as, own)).toMatchObject({ from: 'team', point: madeUpPoints['76504'] });
   });
 });
 

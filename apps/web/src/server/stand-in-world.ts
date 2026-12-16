@@ -219,6 +219,7 @@ export function madeUpWorld(options: WorldOptions): World {
         setTeamPlace: async () => undefined,
         lockVenueShared: async () => undefined,
         findClub: async () => undefined,
+        lockClubShared: async () => undefined,
         setClubPlace: async () => undefined,
         createClub: async () => 'slug-taken',
         setTeamClub: async () => undefined,

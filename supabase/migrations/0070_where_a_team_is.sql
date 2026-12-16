@@ -66,8 +66,11 @@ alter table public.teams
 alter table public.teams
   add constraint teams_club foreign key (league_id, club_id)
     references public.clubs (league_id, id),
+  -- A home gym purged from the bin (30 days on, purge-binned.ts) leaves the team with no
+  -- home gym, never refuses the purge: only the gym column is cleared, never the league's
+  -- (0055's form). The team's typed or school place is then its place (S-427).
   add constraint teams_home_venue foreign key (league_id, home_venue_id)
-    references public.venues (league_id, id),
+    references public.venues (league_id, id) on delete set null (home_venue_id),
   add constraint teams_place_text_length check (
     place_text is null or length(btrim(place_text)) between 1 and 80
   ),

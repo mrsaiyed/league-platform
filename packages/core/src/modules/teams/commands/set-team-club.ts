@@ -32,7 +32,8 @@ export const setTeamClub = defineCommand({
     if (team === undefined || team.binned) return fail({ code: 'team-not-found' });
     if (team.version !== input.version) return fail({ code: 'changed-since-read' });
     if (input.clubId !== null) {
-      const club = await tx.teamPlaces.findClub(input.clubId);
+      // Held shared: a bin of the school waits for this, or is seen here (fix 2).
+      const club = await tx.teamPlaces.lockClubShared(input.clubId);
       if (club === undefined || club.binned) return fail({ code: 'club-not-found' });
     }
     const version = await tx.teamPlaces.setTeamClub(team.id, input.clubId, team.version);

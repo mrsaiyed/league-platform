@@ -50,6 +50,10 @@ const config: NextConfig = {
   // Database drivers run as they are on the server, never bundled. The database
   // package itself is loaded at run time, not bundled (container.ts).
   serverExternalPackages: ['pg', 'pg-boss', 'kysely', '@electric-sql/pglite'],
+  // The bundled ZIP-code and town tables the place finder reads at run time (step 2.353,
+  // T-1092): no import names them, so the server's file trace is told of them, and a
+  // server started from its traced files finds them too.
+  outputFileTracingIncludes: { '/**': ['../../packages/providers/src/travel/data/*.csv'] },
   // The gate type-checks everything with the repository's own TypeScript (npm run
   // typecheck). Next.js's own check needs TypeScript's older JavaScript interface,
   // which TypeScript 7 does not have, so it is not run twice here.

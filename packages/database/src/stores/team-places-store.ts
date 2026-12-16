@@ -23,6 +23,8 @@ export function teamPlacesStore(scope: LeagueScope): TeamPlacesStore {
       return venue === undefined ? undefined : { binned: venue.binned };
     },
     findClub: (clubId) => findClub(scope, clubId),
+    // Held shared (fix 2 of 2.353): a later bin of the school waits for this team's save.
+    lockClubShared: (clubId) => findClub(scope, clubId, 'share'),
     setClubPlace: (clubId, place, version) => setClubPlace(scope, clubId, place, version),
     createClub: (club) => insertClub(scope, club),
     setTeamClub: (teamId, clubId, version) => setTeamClub(scope, teamId, clubId, version),

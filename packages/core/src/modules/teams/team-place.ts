@@ -1,7 +1,7 @@
 // Where a team is (step 2.353; S-404, S-405, S-415; T-1093, T-1094). A team's place is, in
 // this order: its home venue's point, when that venue has one and is not in the bin; else
 // its own typed place (a ZIP code or "Town, ST"); else its club's (a school's) place, given
-// once for every team of the school; else none. The point of each was found when it was
+// once for every team of the school and not in the bin; else none. The point of each was found when it was
 // saved and is never looked up again on reading (T-1092). Staff only: no public read has it.
 import { z } from 'zod';
 import type { PlaceFinder, PlacePoint, TravelEstimator } from '../scheduling/index.ts';
@@ -26,6 +26,8 @@ export type TeamPlaceRow = {
   readonly club: {
     readonly id: string;
     readonly name: string;
+    /** The school is in the bin: its place is no longer the team's (fix 2). */
+    readonly binned: boolean;
     readonly place: KeptPlace | null;
   } | null;
 };
@@ -45,7 +47,7 @@ export function resolveTeamPlace(row: TeamPlaceRow): ResolvedPlace {
     return { from: 'venue', point: venue.point };
   }
   if (row.own?.point != null) return { from: 'team', point: row.own.point };
-  const club = row.club?.place?.point;
+  const club = row.club?.binned === false ? row.club.place?.point : null;
   if (club != null) return { from: 'club', point: club };
   return { from: null, point: null };
 }
@@ -166,6 +168,8 @@ export type TeamPlacesStore = {
   /** A venue of the league, held shared so a bin waits; undefined when there is none. */
   readonly lockVenueShared: (venueId: string) => Promise<{ readonly binned: boolean } | undefined>;
   readonly findClub: (clubId: string) => Promise<ClubRecord | undefined>;
+  /** The same club held shared until the transaction ends, so a bin of it waits. */
+  readonly lockClubShared: (clubId: string) => Promise<ClubRecord | undefined>;
   readonly setClubPlace: (
     clubId: string,
     place: { readonly text: string; readonly point: PlacePoint } | null,
