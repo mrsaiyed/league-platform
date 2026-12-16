@@ -19,6 +19,7 @@ import { pgliteDriver } from '../migrations/pglite-driver.ts';
 import { seedLeaguesInto } from './seed-leagues.ts';
 import { putSeedSeasonsUnderWay } from './seed-season-under-way.ts';
 import { seedDemoLeagueInto } from './seed-demo-league.ts';
+import { addSeedSchools } from './seed-schools.ts';
 import { addSeedTrackedGames } from './seed-tracked-games.ts';
 import type { SimulationOptions } from './simulate-league-plan.ts';
 import { checkSimulatedLeague, type SimulationReport } from './simulate-league-check.ts';
@@ -111,6 +112,8 @@ export type MadeUpOptions = {
    * 'website', which never holds it (checkLoginRole).
    */
   readonly as?: 'website' | 'worker';
+  /** That many made-up schools, each with a team, in every current season (step 2.354). */
+  readonly schools?: number;
 };
 
 /** Opens a new made-up database in memory. Close it when done. */
@@ -123,6 +126,7 @@ export async function madeUpDatabase(options: MadeUpOptions = {}): Promise<MadeU
     if (options.underWay === true) await putSeedSeasonsUnderWay(pglite);
     if (options.underWay === true && options.tracked === true) await addSeedTrackedGames(pglite);
     if (options.demo === true) await seedDemoLeagueInto(pglite);
+    if (options.schools !== undefined) await addSeedSchools(pglite, options.schools);
     const simulated =
       options.simulate === undefined
         ? undefined

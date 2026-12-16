@@ -80,6 +80,38 @@ function refusalSaid(error: Refusal): string {
 const choicesOf = (error: Refusal): readonly string[] =>
   error.code === 'place-has-choices' && 'choices' in error ? error.choices : [];
 
+/** "Temple, TX", "temple tx" and " Temple,TX " read as the same place. */
+const sameText = (a: string | null, b: string | null): boolean =>
+  (a ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '') ===
+  (b ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+
+/**
+ * A second tap of the same save (fix of 2.354, part 2): the first one moved the version on,
+ * so the second is refused as changed. When what is kept now is what was typed (and, for a
+ * team, the same home gym), the second tap changed nothing and is answered as saved.
+ */
+async function alreadyKept(
+  context: CommandContext,
+  deps: CommandDeps<AdminTeamsTx>,
+  seasonId: string,
+  target: Target,
+  placeText: string | null,
+): Promise<boolean> {
+  if (seasonId === '') return false;
+  const listed = await listSchoolPlaces(context, { seasonId }, deps);
+  if (!listed.ok) return false;
+  if (target.kind === 'club') {
+    const school = listed.value.schools.find((one) => one.clubId === target.id);
+    return school !== undefined && sameText(school.place?.text ?? null, placeText);
+  }
+  const team = listed.value.loneTeams.find((one) => one.teamId === target.id);
+  return (
+    team !== undefined &&
+    team.homeVenueId === target.homeVenueId &&
+    sameText(team.own?.text ?? null, placeText)
+  );
+}
+
 function targetOf(fields: Record<string, string>): Target | undefined {
   const kind = fields['kind'];
   const id = fields['id'] ?? '';
@@ -103,7 +135,14 @@ export async function saveSchoolPlaceAction(
   if (target === undefined) {
     return { kind: 'refused', said: t('adminTeams.places.refused'), typed, choices: [] };
   }
-  const saved = await savePlace(context, deps, target, typed === '' ? null : typed);
+  const placeText = typed === '' ? null : typed;
+  const first = await savePlace(context, deps, target, placeText);
+  const saved: Saved =
+    !first.ok &&
+    first.error.code === 'changed-since-read' &&
+    (await alreadyKept(context, deps, fields['seasonId'] ?? '', target, placeText))
+      ? { ok: true, version: target.version + 1 }
+      : first;
   if (!saved.ok) {
     if (saved.error.code !== 'invalid-input') refresh();
     return {

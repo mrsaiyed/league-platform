@@ -19,6 +19,8 @@ export type PlaceFormWords = {
 
 type Hidden = {
   readonly league: string;
+  /** The season the page lists, so a second tap of a save can be read back (fix of 2.354). */
+  readonly seasonId: string;
   readonly kind: 'club' | 'team';
   readonly id: string;
   readonly version: string;
@@ -29,6 +31,7 @@ function HiddenFields({ hidden }: { readonly hidden: Hidden }) {
   return (
     <>
       <input type="hidden" name="league" value={hidden.league} />
+      <input type="hidden" name="seasonId" value={hidden.seasonId} />
       <input type="hidden" name="kind" value={hidden.kind} />
       <input type="hidden" name="id" value={hidden.id} />
       <input type="hidden" name="version" value={hidden.version} />
@@ -175,7 +178,7 @@ export function PasteForm({
                     <q>{line.line}</q> {line.said}
                     {line.ask === undefined ? null : (
                       <PickTown
-                        hidden={{ league, ...line.ask }}
+                        hidden={{ league, seasonId, ...line.ask }}
                         choices={line.ask.choices}
                         words={words}
                       />

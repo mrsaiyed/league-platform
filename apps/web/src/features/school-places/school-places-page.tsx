@@ -87,6 +87,7 @@ export async function SchoolPlacesPage({
                           <PlaceRowForm
                             hidden={{
                               league: here.slug,
+                              seasonId: season?.id ?? '',
                               kind: 'club',
                               id: school.clubId,
                               version: String(school.version),
@@ -125,6 +126,7 @@ export async function SchoolPlacesPage({
                           <PlaceRowForm
                             hidden={{
                               league: here.slug,
+                              seasonId: season?.id ?? '',
                               kind: 'team',
                               id: team.teamId,
                               version: String(team.version),
