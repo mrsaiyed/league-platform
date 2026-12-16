@@ -15,3 +15,4 @@ export * from './src/game-copy.ts';
 export * from './src/league-wording.ts';
 export * from './src/league-type-presets.ts';
 export * from './src/sports.ts';
+export * from './src/travel-words.ts';
