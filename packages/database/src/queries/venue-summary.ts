@@ -6,6 +6,8 @@ export type VenueSummary = {
   name: string;
   address: string | null;
   mapLink: string | null;
+  /** Its ZIP code (0070); the point beside it is never read here. */
+  postalCode: string | null;
   /** In the bin (A-5). */
   binned: boolean;
   version: number;
@@ -26,6 +28,7 @@ export const venueSummaryColumns = [
   'name',
   'address',
   'map_link',
+  'postal_code',
   'deleted_at',
   'version',
 ] as const;
@@ -44,6 +47,7 @@ type VenueRow = {
   name: string;
   address: string | null;
   map_link: string | null;
+  postal_code: string | null;
   deleted_at: Date | null;
   version: number;
 };
@@ -63,6 +67,7 @@ export function venueSummary(row: VenueRow): VenueSummary {
     name: row.name,
     address: row.address,
     mapLink: row.map_link,
+    postalCode: row.postal_code,
     binned: row.deleted_at !== null,
     version: row.version,
   };

@@ -112,6 +112,12 @@ export async function copySeasonSetup(
         'stats_visibility',
         'roster_visibility',
         'lineage_id',
+        // Step 2.353 (T-1093): a carried team keeps its school, home venue and place.
+        'club_id',
+        'home_venue_id',
+        'place_text',
+        'place_lat',
+        'place_lon',
         // T-892 (fixes 3 and 5 of step 2.219): the lineage's setting, staff when any team of it
         // says so, whichever season is copied from (S-259).
         lineageRosterVisibilitySql(leagueId).as('lineage_roster_visibility'),
@@ -157,6 +163,11 @@ export async function copySeasonSetup(
           stats_visibility: team.stats_visibility,
           roster_visibility: team.lineage_roster_visibility ?? team.roster_visibility,
           lineage_id: team.lineage_id,
+          club_id: team.club_id,
+          home_venue_id: team.home_venue_id,
+          place_text: team.place_text,
+          place_lat: team.place_lat === null ? null : Number(team.place_lat),
+          place_lon: team.place_lon === null ? null : Number(team.place_lon),
         })
         .returning('id')
         .executeTakeFirstOrThrow();

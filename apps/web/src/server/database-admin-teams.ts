@@ -33,6 +33,7 @@ import type { DatabaseHandle, LeagueScope } from '@srleagues/database';
 import { mayListSeasonTeams, type AdminTeamsPorts, type AdminTeamsTx } from './admin-teams.ts';
 import { coreEventHandlers } from './database-event-handlers.ts';
 import { isDatabaseId } from './database-id.ts';
+import { placeFinder, travelEstimator } from './place-services.ts';
 
 /** What these ports use of packages/database. */
 export type AdminTeamsQueries = Pick<
@@ -41,6 +42,7 @@ export type AdminTeamsQueries = Pick<
   | 'commandTransaction'
   | 'jobsStore'
   | 'teamsStore'
+  | 'teamPlacesStore'
   | 'peopleStore'
   | 'accessStore'
   | 'activityLogStore'
@@ -67,6 +69,9 @@ export function databaseAdminTeams(
       transaction: database.commandTransaction(db, (scope: LeagueScope) => ({
         jobs: database.jobsStore(scope),
         teams: database.teamsStore(scope),
+        teamPlaces: database.teamPlacesStore(scope),
+        places: placeFinder,
+        travel: travelEstimator,
         people: database.peopleStore(scope),
         access: database.accessStore(scope),
         activity: database.activityLogStore(scope),

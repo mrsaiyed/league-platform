@@ -384,3 +384,7 @@ export { dropFormAnswer } from './drop-form-answer.ts';
 export { finishFormAnswer } from './finish-form-answer.ts';
 export { leaveFormNotice } from './leave-form-notice.ts';
 export { takeFormNotice } from './take-form-notice.ts';
+export { listTeamPlaces } from './list-team-places.ts';
+export { setTeamPlace } from './set-team-place.ts';
+export { findClub } from './find-club.ts';
+export { setClubPlace } from './set-club-place.ts';

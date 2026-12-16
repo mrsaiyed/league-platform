@@ -18,7 +18,9 @@ import type {
   NewScheduleRevision,
   PlacePublishedGames,
   PublishedGameChange,
+  PlaceFinder,
   SchedulingTx,
+  VenuePlacesTx,
   VenueRecord,
 } from './ports.ts';
 import type { ScheduleState } from './rules/schedule-types.ts';
@@ -96,12 +98,28 @@ export const venueUuid = (n: number) =>
 export const courtUuid = (n: number) =>
   `01900000-0000-7000-8000-0000000f${String(n).padStart(4, '0')}`;
 
+/** A made-up place finder for tests: two ZIP codes and one town, nothing else. */
+export const madeUpPlaces: PlaceFinder = {
+  find: (text) => {
+    const points: Record<string, { lat: number; lon: number }> = {
+      '76501': { lat: 31.1, lon: -96.7 },
+      '76502': { lat: 31.2159, lon: -96.0919 },
+      'Rushfennel, TX': { lat: 31.071, lon: -97.3757 },
+    };
+    const point = points[text.trim()];
+    return point === undefined
+      ? { kind: 'not-found' }
+      : { kind: 'found', place: { name: text.trim(), state: null, point } };
+  },
+};
+
 export function venue(n: number, fields: Partial<VenueRecord> = {}): VenueRecord {
   return {
     id: venueUuid(n),
     name: `Venue ${n}`,
     address: null,
     mapLink: null,
+    postalCode: null,
     binned: false,
     version: 1,
     ...fields,
@@ -167,7 +185,7 @@ export function memoryScheduling(state: Partial<MemoryScheduling> = {}) {
     revisions: [],
     ...state,
   });
-  const transaction = memoryTransaction(db, (s, jobs): SchedulingTx => {
+  const transaction = memoryTransaction(db, (s, jobs): VenuePlacesTx => {
     const venueNameTaken = (name: string, except?: string) =>
       s.venues.some((v) => v.id !== except && !v.binned && sameName(v.name, name));
     const courtNameTaken = (venueId: string, name: string, except?: string) =>
@@ -176,6 +194,7 @@ export function memoryScheduling(state: Partial<MemoryScheduling> = {}) {
       );
     return {
       jobs,
+      places: madeUpPlaces,
       access: {
         ownerAccountId: async () => ownerId,
         leagueStatus: async () => s.status,
@@ -314,7 +333,14 @@ export function memoryScheduling(state: Partial<MemoryScheduling> = {}) {
         createVenue: async (v) => {
           if (venueNameTaken(v.name)) return 'name-taken';
           const id = venueUuid(s.venues.length + 1);
-          s.venues.push({ id, ...v, binned: false, version: 1 });
+          const { place, ...rest } = v;
+          s.venues.push({
+            id,
+            ...rest,
+            postalCode: place?.postalCode ?? null,
+            binned: false,
+            version: 1,
+          });
           return id;
         },
         updateVenue: async (id, change, version) => {
@@ -322,7 +348,13 @@ export function memoryScheduling(state: Partial<MemoryScheduling> = {}) {
           const found = s.venues[at];
           if (found === undefined || found.binned || found.version !== version) return undefined;
           if (change.name !== undefined && venueNameTaken(change.name, id)) return 'name-taken';
-          s.venues[at] = { ...found, ...change, version: found.version + 1 };
+          const { place, ...rest } = change;
+          s.venues[at] = {
+            ...found,
+            ...rest,
+            ...(place === undefined ? {} : { postalCode: place?.postalCode ?? null }),
+            version: found.version + 1,
+          };
           return found.version + 1;
         },
         setVenueBinned: async (id, binned) => {

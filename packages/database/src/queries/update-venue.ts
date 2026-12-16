@@ -8,6 +8,8 @@ export type VenueChangeRow = {
   name?: string;
   address?: string | null;
   mapLink?: string | null;
+  /** Its ZIP code and point (0070, T-1093); null takes both away. */
+  place?: { postalCode: string; point: { lat: number; lon: number } } | null;
 };
 
 /** The new version, 'name-taken', or undefined if it is not there, is in the bin or moved on. */
@@ -24,6 +26,13 @@ export async function updateVenue(
         ...(change.name === undefined ? {} : { name: change.name }),
         ...(change.address === undefined ? {} : { address: change.address }),
         ...(change.mapLink === undefined ? {} : { map_link: change.mapLink }),
+        ...(change.place === undefined
+          ? {}
+          : {
+              postal_code: change.place?.postalCode ?? null,
+              place_lat: change.place?.point.lat ?? null,
+              place_lon: change.place?.point.lon ?? null,
+            }),
       })
       .where('league_id', '=', scope.leagueId)
       .where('id', '=', venueId)

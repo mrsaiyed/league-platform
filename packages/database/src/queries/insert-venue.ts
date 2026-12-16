@@ -4,7 +4,13 @@
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
 import { constraintOf } from './constraint-of.ts';
 
-export type NewVenueRow = { name: string; address: string | null; mapLink: string | null };
+export type NewVenueRow = {
+  name: string;
+  address: string | null;
+  mapLink: string | null;
+  /** Its ZIP code and the point found when saved (0070, T-1093). */
+  place: { postalCode: string; point: { lat: number; lon: number } } | null;
+};
 
 /** The new venue's id, or 'name-taken'. */
 export async function insertVenue(
@@ -19,6 +25,9 @@ export async function insertVenue(
         name: venue.name,
         address: venue.address,
         map_link: venue.mapLink,
+        postal_code: venue.place?.postalCode ?? null,
+        place_lat: venue.place?.point.lat ?? null,
+        place_lon: venue.place?.point.lon ?? null,
       })
       .returning('id')
       .executeTakeFirstOrThrow();

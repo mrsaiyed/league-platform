@@ -166,6 +166,8 @@ export type {
   TravelEstimate,
   TravelEstimator,
   TravelPair,
+  VenuePlace,
+  VenuePlacesTx,
   VenueChange,
   VenueRecord,
   VenueWithCourts,

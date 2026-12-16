@@ -4,7 +4,7 @@
 // seasons, the ones not public yet among them, since a season is scheduled before it is
 // shown (step 2.160). The made-up stand-in fills it (stand-in-schedule.ts), and so does
 // the database (database-schedule-admin.ts, step 2.93 part 4).
-import type { AccessHolder, CommandDeps, SchedulingTx } from '@srleagues/core';
+import type { AccessHolder, CommandDeps, VenuePlacesTx } from '@srleagues/core';
 import type { PublicSeason } from './public-stats.ts';
 
 /**
@@ -44,7 +44,7 @@ export type PlayoffRound = {
 
 export type ScheduleAdminPorts = {
   /** Deps for the scheduling commands; the transaction follows the context's league. */
-  readonly deps: CommandDeps<SchedulingTx>;
+  readonly deps: CommandDeps<VenuePlacesTx>;
   /** The season's teams by name, those in the bin too, marked `removed`. */
   readonly teamsOf: (leagueId: string, seasonId: string) => Promise<readonly ScheduleTeam[]>;
   /** The season's rounds that hold published games, each marked or not "Playoffs". */

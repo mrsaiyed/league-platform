@@ -24,6 +24,7 @@ import {
   type CommandDeps,
   type Result,
   type SchedulingTx,
+  type VenuePlacesTx,
 } from '@srleagues/core';
 import { parsePlace } from './build-grid.ts';
 
@@ -208,7 +209,7 @@ type Moved = { draftId: string; version: number; basedOnRevision: number | null 
 async function publishedSince(
   context: CommandContext,
   basis: Basis,
-  deps: CommandDeps<SchedulingTx>,
+  deps: CommandDeps<VenuePlacesTx>,
 ): Promise<boolean> {
   const now = await getScheduleDraft(context, { seasonId: basis.seasonId }, deps);
   if (!now.ok || now.value.draft !== null || now.value.latestRevision === null) return false;
@@ -219,7 +220,7 @@ export async function runScheduleAction(
   kind: ScheduleActionKind,
   form: FormData,
   context: CommandContext,
-  deps: CommandDeps<SchedulingTx>,
+  deps: CommandDeps<VenuePlacesTx>,
 ): Promise<ScheduleActionOutcome> {
   const basis: Basis = {
     seasonId: text(form, 'seasonId'),
@@ -469,7 +470,7 @@ async function putBackGame(
   gameId: string,
   seasonId: string,
   context: CommandContext,
-  deps: CommandDeps<SchedulingTx>,
+  deps: CommandDeps<VenuePlacesTx>,
 ): Promise<ScheduleActionOutcome> {
   const read = await getScheduleDraft(context, { seasonId }, deps);
   if (!read.ok) return refusal(read);
@@ -527,7 +528,7 @@ async function moveGames(
   form: FormData,
   basis: Basis,
   context: CommandContext,
-  deps: CommandDeps<SchedulingTx>,
+  deps: CommandDeps<VenuePlacesTx>,
 ): Promise<ScheduleActionOutcome> {
   const gameIds = [
     ...new Set(

@@ -236,6 +236,7 @@ export function memoryImports(state: Partial<MemoryImports> = {}) {
                 name: venue.name,
                 address: null,
                 mapLink: null,
+                postalCode: null,
                 binned: s.binnedVenueIds.includes(id),
                 version: 1,
               };

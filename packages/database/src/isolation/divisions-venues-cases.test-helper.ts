@@ -146,7 +146,8 @@ registerIsolationCase({
 registerIsolationCase({
   subject: insertVenue,
   name: "add a venue to the scope's league",
-  run: (scope) => insertVenue(scope, { name: 'Harness venue', address: null, mapLink: null }),
+  run: (scope) =>
+    insertVenue(scope, { name: 'Harness venue', address: null, mapLink: null, place: null }),
 });
 
 registerIsolationCase({

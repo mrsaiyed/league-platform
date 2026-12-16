@@ -141,6 +141,7 @@ const guarded: Readonly<Record<string, Reads>> = {
   'teams.set_stats_visibility': 'team',
   'teams.undo_team_left': 'team',
   'teams.update_team': 'team',
+  'teams.set_team_place': 'team',
 };
 
 /**
@@ -175,6 +176,9 @@ const allowedInArchivedSeason: readonly string[] = [
   'content.update_sponsor',
   'imports.bring_old_site_plays',
   'teams.set_roster_visibility',
+  // Step 2.353 (S-415): a school is of no season, so its place is said in any; a team of an
+  // archived season reads it, as it reads a renamed venue, never a result.
+  'teams.set_club_place',
 ];
 
 type GuardedCommand = {

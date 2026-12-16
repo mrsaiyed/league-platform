@@ -313,7 +313,11 @@ export function worldSchedulingStore(s: LeagueWorld): SchedulingStore {
     createVenue: async (venue) => {
       if (venueNameTaken(venue.name)) return 'name-taken';
       const id = newId();
-      s.venues = [...s.venues, { id, ...venue, binned: false, version: 1 }];
+      const { place, ...rest } = venue;
+      s.venues = [
+        ...s.venues,
+        { id, ...rest, postalCode: place?.postalCode ?? null, binned: false, version: 1 },
+      ];
       return id;
     },
     updateVenue: async (venueId, change, version) => {
@@ -321,7 +325,13 @@ export function worldSchedulingStore(s: LeagueWorld): SchedulingStore {
       const found = s.venues[at];
       if (found === undefined || found.binned || found.version !== version) return undefined;
       if (change.name !== undefined && venueNameTaken(change.name, venueId)) return 'name-taken';
-      const next: VenueRecord = { ...found, ...change, version: found.version + 1 };
+      const { place, ...rest } = change;
+      const next: VenueRecord = {
+        ...found,
+        ...rest,
+        ...(place === undefined ? {} : { postalCode: place?.postalCode ?? null }),
+        version: found.version + 1,
+      };
       s.venues = replacedAt(s.venues, at, next);
       return next.version;
     },

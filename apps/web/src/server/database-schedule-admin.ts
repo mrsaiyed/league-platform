@@ -20,12 +20,14 @@ import {
   type CommandContext,
   type CommandDeps,
   type SchedulingTx,
+  type VenuePlacesTx,
 } from '@srleagues/core';
 import type * as DatabaseModule from '@srleagues/database';
 import type { DatabaseHandle } from '@srleagues/database';
 import { randomUUID } from 'node:crypto';
 import { coreEventHandlers } from './database-event-handlers.ts';
 import { isDatabaseId } from './database-id.ts';
+import { placeFinder } from './place-services.ts';
 import type { ScheduleAdminPorts, ScheduleSeason } from './schedule-admin.ts';
 
 /** What these ports use of packages/database. */
@@ -48,7 +50,7 @@ export type ScheduleAdminQueries = Pick<
 export function databaseScheduleAdmin(
   database: ScheduleAdminQueries,
   db: DatabaseHandle,
-  log: CommandDeps<SchedulingTx>['log'],
+  log: CommandDeps<VenuePlacesTx>['log'],
   /** What an account holds in a league, read fresh (the web ports' own accessOf). */
   accessOf: (context: CommandContext) => Promise<AccessHolder | undefined>,
 ): ScheduleAdminPorts {
@@ -57,6 +59,7 @@ export function databaseScheduleAdmin(
       transaction: database.commandTransaction(db, (scope) => ({
         jobs: database.jobsStore(scope),
         scheduling: database.schedulingStore(scope),
+        places: placeFinder,
         access: database.accessStore(scope),
         activity: database.activityLogStore(scope),
         standings: database.standingsStore(scope),

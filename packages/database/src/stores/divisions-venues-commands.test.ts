@@ -25,6 +25,7 @@ import {
   type Job,
   type LeaguesTx,
   type SchedulingTx,
+  type VenuePlacesTx,
 } from '@srleagues/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { commandTransaction } from '../db/command-transaction.ts';
@@ -44,12 +45,13 @@ import { accessStore } from './access-store.ts';
 import { activityLogStore } from './activity-log-store.ts';
 import { divisionsStore } from './divisions-store.ts';
 import { leaguesStore } from './leagues-store.ts';
+import { madeUpPlacesTx } from './made-up-places.test-helper.ts';
 import { schedulingStore } from './scheduling-store.ts';
 
 let pglite: PGlite;
 let db: DatabaseHandle;
 let deps: CommandDeps<LeaguesTx>;
-let venueDeps: CommandDeps<SchedulingTx>;
+let venueDeps: CommandDeps<VenuePlacesTx>;
 beforeAll(async () => {
   pglite = await freshSchema();
   db = createDatabase({ kind: 'pglite', pglite });
@@ -58,6 +60,7 @@ beforeAll(async () => {
     leagues: leaguesStore(scope),
     divisions: divisionsStore(scope),
     scheduling: schedulingStore(scope),
+    ...madeUpPlacesTx(scope),
     access: accessStore(scope),
     activity: activityLogStore(scope),
   }));

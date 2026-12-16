@@ -33,6 +33,7 @@ export const migrationCatalog: MigrationCatalog = {
     { name: 'public.award_types', kind: 'r', owner: 'postgres', definition: null },
     { name: 'public.awards', kind: 'r', owner: 'postgres', definition: null },
     { name: 'public.bracket_slots', kind: 'r', owner: 'postgres', definition: null },
+    { name: 'public.clubs', kind: 'r', owner: 'postgres', definition: null },
     { name: 'public.command_receipts', kind: 'r', owner: 'postgres', definition: null },
     { name: 'public.courts', kind: 'r', owner: 'postgres', definition: null },
     { name: 'public.divisions', kind: 'r', owner: 'postgres', definition: null },
@@ -95,6 +96,7 @@ export const migrationCatalog: MigrationCatalog = {
     { table: 'public.award_types', column: 'league_id', place: 2 },
     { table: 'public.awards', column: 'league_id', place: 2 },
     { table: 'public.bracket_slots', column: 'league_id', place: 2 },
+    { table: 'public.clubs', column: 'league_id', place: 2 },
     { table: 'public.command_receipts', column: 'league_id', place: 2 },
     { table: 'public.courts', column: 'league_id', place: 2 },
     { table: 'public.divisions', column: 'league_id', place: 2 },
@@ -168,6 +170,15 @@ export const migrationCatalog: MigrationCatalog = {
     {
       table: 'public.bracket_slots',
       name: 'bracket_slots_league_fence',
+      permissive: true,
+      command: 'all',
+      roles: 'public',
+      using: '(league_id = ( SELECT public.current_league_id() AS current_league_id))',
+      check: '(league_id = ( SELECT public.current_league_id() AS current_league_id))',
+    },
+    {
+      table: 'public.clubs',
+      name: 'clubs_league_fence',
       permissive: true,
       command: 'all',
       roles: 'public',
@@ -1071,7 +1082,7 @@ export const migrationCatalog: MigrationCatalog = {
     },
     {
       signature: 'public.league_rows(wanted uuid)',
-      body: '6e45432af58134b3e8c5fa888eec61e189bfcf867a0ecfe417763e5b06e35bad',
+      body: '3ea881fd98e3253a120925dcc95e9066be083078f4446a94d5d2a2bebae19879',
       settings: ['search_path=pg_catalog, pg_temp'],
       owner: 'postgres',
       language: 'plpgsql',
@@ -1161,7 +1172,7 @@ export const migrationCatalog: MigrationCatalog = {
     },
     {
       signature: 'public.purge_deleted_league(cutoff timestamp with time zone)',
-      body: '6c1b7c6ed4c595982c8b467ceec05457b5c4e012c801741ff6a876ea6a67ec14',
+      body: '09be33ed950a54cee3d034b4caab98359b0438b2a25fef44f9f3522f0991f8a4',
       settings: ['search_path=pg_catalog, pg_temp'],
       owner: 'postgres',
       language: 'plpgsql',
@@ -1386,6 +1397,12 @@ export const migrationCatalog: MigrationCatalog = {
       table: 'public.awards',
       name: 'awards_on_update',
       definition: 'eee967b5d2cd9bc66a42b93ad3351608a7d3d461246862c18d734fe65140cf76',
+      enabled: 'O',
+    },
+    {
+      table: 'public.clubs',
+      name: 'clubs_on_update',
+      definition: '2a0bc12b3f257d5e5f68955dc05c2acc47541acf6d38f28a0835492d7aab18c9',
       enabled: 'O',
     },
     {

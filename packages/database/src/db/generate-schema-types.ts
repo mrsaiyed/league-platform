@@ -29,6 +29,9 @@ const columnTypes: Record<string, { read: string; write: string }> = {
   bool: { read: 'boolean', write: 'boolean' },
   int2: { read: 'number', write: 'number' },
   int4: { read: 'number', write: 'number' },
+  // A place's latitude and longitude (0070, T-1093, T-1114): pg reads numeric as text,
+  // PGlite may read a number; a query reads it through Number() and writes a number.
+  numeric: { read: 'string | number', write: 'number' },
   date: { read: 'string', write: 'string' },
   timestamptz: { read: 'Date', write: 'Date | string' },
   jsonb: { read: 'JsonValue', write: 'JsonObject' },

@@ -24,6 +24,7 @@ const venue: VenueWithCourts = {
   name: 'Hall',
   address: null,
   mapLink: null,
+  postalCode: null,
   binned: false,
   version: 1,
   courts: [{ id: id(11), venueId: id(10), name: 'Court 1', sort: 1, binned: false, version: 1 }],

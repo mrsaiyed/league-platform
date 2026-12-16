@@ -6,7 +6,23 @@ export {
 } from './commands/add-to-roster.ts';
 export { changeRosterEntry, type ChangeRosterEntryError } from './commands/change-roster-entry.ts';
 export { countTeamGames, type CountTeamGamesError } from './commands/count-team-games.ts';
-export { getTeam, type GetTeamError } from './commands/get-team.ts';
+export { getTeam, type GetTeamError, type TeamWithPlace } from './commands/get-team.ts';
+export { setTeamPlace, type SetTeamPlaceError } from './commands/set-team-place.ts';
+export { setClubPlace, type SetClubPlaceError } from './commands/set-club-place.ts';
+export {
+  resolveTeamPlace,
+  teamPlace,
+  type ClubRecord,
+  type KeptPlace,
+  type PlaceSource,
+  type PlacesTx,
+  type ResolvedPlace,
+  type TeamAway,
+  type TeamPlace,
+  type TeamPlaceChange,
+  type TeamPlaceRow,
+  type TeamPlacesStore,
+} from './team-place.ts';
 export { listRoster, type ListRosterError } from './commands/list-roster.ts';
 export { markLeft, type MarkLeftError } from './commands/mark-left.ts';
 export {

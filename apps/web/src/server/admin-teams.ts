@@ -13,12 +13,14 @@ import {
   type CommandContext,
   type CommandDeps,
   type PeopleTx,
+  type PlacesTx,
   type TeamRecord,
   type TeamsTx,
 } from '@srleagues/core';
 
 /** The transaction the Teams screens' commands run in: the teams and people stores. */
-export type AdminTeamsTx = TeamsTx & PeopleTx;
+// Since step 2.353 with the place finder and the travel estimator (a team's place, S-404).
+export type AdminTeamsTx = TeamsTx & PeopleTx & PlacesTx;
 
 /** The season the screens work on: the league's current one. */
 export type AdminSeason = {

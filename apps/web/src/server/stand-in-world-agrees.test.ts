@@ -72,6 +72,7 @@ import {
 } from '@srleagues/core';
 import {
   accessStore,
+  teamPlacesStore,
   activityLogStore,
   binStore,
   nameSearchStore,
@@ -110,6 +111,7 @@ import {
 } from './stand-in-world-reads.ts';
 import { worldStandingsRead } from './stand-in-world-standings.ts';
 import { emptyLeagueWorld } from './stand-in-world-state.ts';
+import { placeFinder, travelEstimator } from './place-services.ts';
 import { madeUpWorld, type World, type WorldTx } from './stand-in-world.ts';
 
 const zone = 'America/Chicago';
@@ -157,6 +159,9 @@ beforeAll(async () => {
       teams: teamsStore(scope),
       people: peopleStore(scope),
       scheduling: schedulingStore(scope),
+      places: placeFinder,
+      travel: travelEstimator,
+      teamPlaces: teamPlacesStore(scope),
       imports: importsStore(scope),
       peopleImport: peopleImportStore(scope),
       leagues: leaguesStore(scope),
