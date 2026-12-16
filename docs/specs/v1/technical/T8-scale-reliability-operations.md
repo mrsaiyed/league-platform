@@ -110,6 +110,8 @@ There are three different kinds of "undo", for three different mistakes.
 | Code sent to the browser for a public page        | Under about 200 KB (the 3D trophy excepted, T-102; T-732) |
 | Tracker and live pages                            | As in [T6](T6-live-stats-and-realtime.md) section 10      |
 
+**T-1092:** the bundled ZIP and town tables (about 2 MB of text) are read only by the server, once per process, into a few MB of memory; they are never part of a page's code, and the page-size check above proves it. Mile figures are worked out on each request (T-1098): a 200-team level is under 20,000 pairs, well inside the admin screens' 1-second budget.
+
 **T-161:** these are checked automatically on every change for a set of sample pages; a change that breaks a budget fails its checks.
 
 **T-275: a page's title and other metadata are never streamed** ([record 071](../../../architecture/decisions/071-page-titles-are-never-streamed.md)): every page sends them in the head of its first bytes, so a page's first byte waits for its metadata. Metadata therefore never reads slow data; a title that needs data reads it through the same cached read the page itself uses.

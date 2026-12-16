@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Mock: the schedule's travel</title>
+    <link rel="stylesheet" href="mock.css" />
+    <link rel="stylesheet" href="place.css" />
+  </head>
+  <body>
+    <header class="bar">
+      <div class="brand">
+        <svg class="crest" viewBox="0 0 40 44" aria-hidden="true">
+          <path d="M20 2 37 8v12c0 11-7 19-17 22C10 39 3 31 3 20V8z" fill="#ffffff" />
+          <text
+            x="20"
+            y="28"
+            font-size="16"
+            font-weight="800"
+            text-anchor="middle"
+            fill="var(--team)"
+            font-family="system-ui,sans-serif"
+          >
+            L
+          </text>
+        </svg>
+        <div>
+          <div class="name">Larkvale Association</div>
+          <div class="sub">Admin · Basketball · 2026–27</div>
+        </div>
+      </div>
+    </header>
+    <main>
+      <div class="crumb">Schedule ›</div>
+      <h1>Generate the schedule</h1>
+      <p class="lead">
+        Showing District 3 · each school plays each other once · Tuesdays and Fridays
+      </p>
+
+      <h2>Travel</h2>
+      <div class="card">
+        <ul class="rows">
+          <li>
+            <div class="what">
+              Share long trips fairly<small>Nobody always makes the long drive</small>
+            </div>
+            <span class="toggle on"></span>
+          </li>
+          <li>
+            <div class="what">No long trips on school nights<small>A league setting</small></div>
+            <div class="val">Mon–Thu</div>
+            <span class="chev">›</span>
+          </li>
+          <li>
+            <div class="what">Offer a gym in between<small>For a long trip</small></div>
+            <span class="toggle on"></span>
+          </li>
+        </ul>
+      </div>
+      <p class="note">
+        Travel is weighed beside your other rules. A schedule always comes out; what could not be
+        kept is listed.
+      </p>
+
+      <h2>Each school's travel</h2>
+      <div class="card">
+        <table>
+          <thead>
+            <tr>
+              <th>School</th>
+              <th class="n">Home–away</th>
+              <th class="n">Long trips</th>
+              <th class="n">Miles</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Amberwick Collegiate</td>
+              <td class="n">2–3</td>
+              <td class="n">1</td>
+              <td class="n">125</td>
+            </tr>
+            <tr>
+              <td>Cobaltine Academy</td>
+              <td class="n">3–2</td>
+              <td class="n">1</td>
+              <td class="n">85</td>
+            </tr>
+            <tr>
+              <td>Fernquill Collegiate</td>
+              <td class="n">2–3</td>
+              <td class="n">0</td>
+              <td class="n">125</td>
+            </tr>
+            <tr>
+              <td>Pebblewick Charter</td>
+              <td class="n">3–2</td>
+              <td class="n">0</td>
+              <td class="n">35</td>
+            </tr>
+            <tr>
+              <td>Rushfennel STEM<span class="sub">Hosts 2 of its 3 long ones</span></td>
+              <td class="n">3–2</td>
+              <td class="n">1</td>
+              <td class="n">120</td>
+            </tr>
+            <tr>
+              <td>Umberfell Prep</td>
+              <td class="n">2–3</td>
+              <td class="n">0</td>
+              <td class="n">90</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="note">
+        Miles: the season's away games, there and back, in a straight line. A long trip is over 30
+        miles.
+      </p>
+      <div class="card" style="margin-top: 12px; padding: 12px 16px">
+        ✓ All 3 long trips are on Fridays.
+      </div>
+
+      <h2>A gym in between?</h2>
+      <div class="card" style="padding: 12px 16px">
+        <b>Pebblewick Charter v Rushfennel STEM</b>
+        <div class="note" style="margin: 2px 0 8px">
+          Fri, Jan 15, 6:00 PM · about 35 miles for Rushfennel
+        </div>
+        Umberfell Prep Gym is about 25 miles from Rushfennel and about 15 from Pebblewick.
+        <div class="actions" style="margin-top: 12px">
+          <a class="btn main" href="#">Play it there</a><a class="btn" href="#">Keep it</a>
+        </div>
+      </div>
+
+      <div class="actions">
+        <a class="btn main" href="#">See it in the grid</a
+        ><a class="skip" href="#">Generate again</a>
+      </div>
+    </main>
+  </body>
+</html>
