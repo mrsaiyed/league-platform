@@ -30,6 +30,7 @@ import {
   type CommandDeps,
   type LeaguesTx,
   type SchedulingTx,
+  type VenuePlacesTx,
   type StandingsTx,
   type TeamsTx,
   type TrackerTx,
@@ -50,11 +51,12 @@ import {
   scoringSessionsStore,
   standingsStore,
   teamsStore,
+  noPlaceFinder,
 } from '../stores/index.ts';
 import { seedLeagues } from './seed-data.ts';
 import { seedVenues, trackedGameDaysAgo } from './seed-tracked-games-data.ts';
 
-type SeedTx = LeaguesTx & SchedulingTx & TrackerTx & StandingsTx & TeamsTx;
+type SeedTx = LeaguesTx & VenuePlacesTx & TrackerTx & StandingsTx & TeamsTx;
 
 /** The device the seed scores on, as a scoring session names it. */
 const seedDevice = 'seed-tracker';
@@ -168,6 +170,7 @@ export async function addSeedTrackedGames(
         leagues: leaguesStore(scope),
         divisions: divisionsStore(scope),
         scheduling: schedulingStore(scope),
+        places: noPlaceFinder,
         games: gamesStore(scope),
         scoringSessions: scoringSessionsStore(scope),
         liveGames: liveGamesStore(scope),

@@ -77,6 +77,7 @@ import {
   type LeaguesTx,
   type PeopleTx,
   type SchedulingTx,
+  type VenuePlacesTx,
   type StandingsTx,
   type TeamsTx,
   type TrackerTx,
@@ -98,6 +99,7 @@ import {
   scoringSessionsStore,
   standingsStore,
   teamsStore,
+  noPlaceFinder,
 } from '../stores/index.ts';
 import { seedStaff } from './seed-data.ts';
 import { putInRounds } from './seed-demo-league.ts';
@@ -116,7 +118,7 @@ type SimulationTx = LeaguesTx &
   TeamsTx &
   PeopleTx &
   AccessTx &
-  SchedulingTx &
+  VenuePlacesTx &
   ImportScoresTx &
   StandingsTx &
   GamesTx &
@@ -185,6 +187,7 @@ function simulationDeps(
     teams: teamsStore(scope),
     people: peopleStore(scope),
     scheduling: schedulingStore(scope),
+    places: noPlaceFinder,
     imports: importsStore(scope),
     games: gamesStore(scope),
     scoringSessions: scoringSessionsStore(scope),

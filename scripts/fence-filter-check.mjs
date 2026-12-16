@@ -296,6 +296,7 @@ const excused = new Map([
     'an insert writes the league as a value, not a filter, and the fence (with check' +
       ' league_id = current_league_id(), 0005 and on) refuses a row of any other league',
     'insert-activity.ts',
+    'insert-club.ts',
     'insert-court.ts',
     'insert-division.ts',
     'insert-email-delivery.ts',
@@ -455,7 +456,8 @@ const excused = new Map([
 // only through given-award-select.ts, whose filter is caught): 171 after the merge. Step
 // 2.323 added put-sponsor-logo.ts (an insert as put-logo.ts; its delete goes through
 // remove-sponsor-logo.ts, whose filter is caught): 172.
-const mostExcused = 174;
+// Step 2.353 fix 1 added insert-club.ts (a plain insert of the scope's own league id): 175.
+const mostExcused = 175;
 
 /** Whole-file excuses: each file name with the one reason. */
 function wholeFiles(reason, ...files) {

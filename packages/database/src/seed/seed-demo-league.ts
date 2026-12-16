@@ -62,6 +62,7 @@ import {
   type ImportScoresTx,
   type LeaguesTx,
   type SchedulingTx,
+  type VenuePlacesTx,
   type StandingsTx,
   type TeamsTx,
 } from '@srleagues/core';
@@ -81,6 +82,7 @@ import {
   scoringSessionsStore,
   standingsStore,
   teamsStore,
+  noPlaceFinder,
 } from '../stores/index.ts';
 import { transferTrackerGames } from '../transfers/index.ts';
 import { demoLeague, type DemoLeague } from './demo-league-data.ts';
@@ -92,7 +94,7 @@ import { SeedPartlyLoaded } from './seed-partly-loaded.ts';
 /** This repository's root, where the data's files are named from. */
 const repositoryRoot = fileURLToPath(new URL('../../../../', import.meta.url));
 
-type DemoTx = LeaguesTx & TeamsTx & AccessTx & SchedulingTx & ImportScoresTx & StandingsTx;
+type DemoTx = LeaguesTx & TeamsTx & AccessTx & VenuePlacesTx & ImportScoresTx & StandingsTx;
 
 function must<T>(what: string, result: { ok: true; value: T } | { ok: false; error: unknown }): T {
   if (!result.ok) throw new Error(`Seeding failed at ${what}: ${JSON.stringify(result.error)}`);
@@ -199,6 +201,7 @@ export async function seedDemoLeagueInto(
       activity: activityLogStore(scope),
       teams: teamsStore(scope),
       scheduling: schedulingStore(scope),
+      places: noPlaceFinder,
       imports: importsStore(scope),
       games: gamesStore(scope),
       standings: standingsStore(scope),

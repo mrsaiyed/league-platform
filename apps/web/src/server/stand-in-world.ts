@@ -47,9 +47,12 @@ import {
   type ScorekeepersTx,
   type TrackerTx,
   type TransactionRunner,
+  type PlacesTx,
+  type VenuePlacesTx,
 } from '@srleagues/core';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomUUID } from 'node:crypto';
+import { placeFinder, travelEstimator } from './place-services.ts';
 import { worldBinStore } from './stand-in-world-bin.ts';
 import { worldGamesStore, worldLiveGames, worldScoringSessions } from './stand-in-world-games.ts';
 import { deepFreeze } from './stand-in-world-rows.ts';
@@ -74,7 +77,9 @@ export type WorldTx = TrackerTx &
   PeopleImportTx &
   LeaguesTx &
   NameSearchTx &
-  BinTx;
+  BinTx &
+  VenuePlacesTx &
+  PlacesTx;
 
 /** What every area's transaction has: the core handlers find the rest of the world from it. */
 type AnyAreaTx = CommandTx & { readonly activity: ActivityLog };
@@ -198,6 +203,27 @@ export function madeUpWorld(options: WorldOptions): World {
       people: worldPeopleStore(s, now),
       bin: worldBinStore(s, now),
       scheduling: worldSchedulingStore(s),
+      places: placeFinder,
+      travel: travelEstimator,
+      // The stand-in keeps no place (step 2.353): every team has none, and saving one is
+      // refused as changed; places are tried against the database.
+      teamPlaces: {
+        list: async (where) =>
+          s.teams
+            .filter((t) =>
+              'teamId' in where
+                ? t.id === where.teamId
+                : t.seasonId === where.seasonId && !t.binned,
+            )
+            .map((t) => ({ teamId: t.id, name: t.name, homeVenue: null, own: null, club: null })),
+        setTeamPlace: async () => undefined,
+        lockVenueShared: async () => undefined,
+        findClub: async () => undefined,
+        lockClubShared: async () => undefined,
+        setClubPlace: async () => undefined,
+        createClub: async () => 'slug-taken',
+        setTeamClub: async () => undefined,
+      },
       imports: worldImportsStore(s, now),
       peopleImport: worldPeopleImportStore(s),
       search: worldNameSearchStore(s),

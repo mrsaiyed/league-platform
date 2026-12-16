@@ -55,10 +55,12 @@ import {
   type PeopleTx,
   type Permission,
   type SchedulingTx,
+  type VenuePlacesTx,
   type ScoringTx,
   type SettingRegistry,
   type StandingsTx,
   type TeamsTx,
+  type PlacesTx,
   type LogosTx,
   type TrackerTx,
   acceptInvitation,
@@ -263,6 +265,10 @@ import {
   setSeasonRules,
   setSettingFor,
   setTeamRosterVisibility,
+  setTeamPlace,
+  setClubPlace,
+  createClub,
+  setTeamClub,
   setTeamStatsVisibility,
   setTeamLogo,
   removeTeamLogo,
@@ -327,6 +333,7 @@ import { peopleImportStore } from './people-import-store.ts';
 import { leaguesStore } from './leagues-store.ts';
 import { liveGamesStore } from './live-games-store.ts';
 import { peopleStore } from './people-store.ts';
+import { madeUpPlacesTx } from './made-up-places.test-helper.ts';
 import { schedulingStore } from './scheduling-store.ts';
 import { scoringSessionsStore } from './scoring-sessions-store.ts';
 import { readFields } from './role-matrix-fields.test-helper.ts';
@@ -385,12 +392,12 @@ let db: DatabaseHandle;
 let staffId: string;
 let accessDeps: CommandDeps<OwnershipTx>;
 let leaguesDeps: CommandDeps<LeaguesTx & StandingsTx>;
-let schedulingDeps: CommandDeps<SchedulingTx>;
+let schedulingDeps: CommandDeps<VenuePlacesTx>;
 let gamesDeps: CommandDeps<ScorekeepersTx>;
 let scoringDeps: CommandDeps<ScoringTx>;
 let trackerDeps: CommandDeps<TrackerTx>;
 let peopleDeps: CommandDeps<PeopleTx>;
-let teamsDeps: CommandDeps<TeamsTx>;
+let teamsDeps: CommandDeps<TeamsTx & PlacesTx>;
 let binDeps: CommandDeps<RestoreGameTx>;
 let searchDeps: CommandDeps<NameSearchTx>;
 let standingsDeps: CommandDeps<StandingsTx>;
@@ -412,6 +419,7 @@ beforeAll(async () => {
     divisions: divisionsStore(scope),
     exports: exportsStore(scope),
     scheduling: schedulingStore(scope),
+    ...madeUpPlacesTx(scope),
     imports: importsStore(scope),
     peopleImport: peopleImportStore(scope),
     games: gamesStore(scope),
@@ -849,6 +857,56 @@ const teamCommandRows: readonly Row[] = [
       statsVisibility: 'staff',
     }),
     (c, i) => setTeamStatsVisibility(c, i, teamsDeps),
+  ),
+  // Where a team is (step 2.353, S-404, T-1094): those who manage the season's teams.
+  ...teamRows(
+    'teams.set_team_place',
+    'say where a team is',
+    async (league, program) => ({
+      teamId: await teamIn(league, program),
+      version: 1,
+      homeVenueId: null,
+      placeText: '76501',
+    }),
+    (c, i) => setTeamPlace(c, i, teamsDeps),
+  ),
+  // Where a school is (S-415): a club is the whole league's, so the league's admins only.
+  {
+    command: 'teams.set_club_place',
+    name: 'say where a school is',
+    needs: 'teams.manage',
+    prepare: async (league) => {
+      const made = await pglite.query<{ id: string }>(
+        `insert into public.clubs (league_id, slug, name) values ($1, 'school', 'School')
+         returning id`,
+        [league.leagueId],
+      );
+      return { input: { clubId: made.rows[0]?.id, version: 1, placeText: '76502' } };
+    },
+    run: (c, i) => setClubPlace(c, i, teamsDeps),
+  },
+  // Making a school (fix 1 of step 2.353, S-428): the whole league's, so its admins only.
+  {
+    command: 'teams.create_club',
+    name: 'make a school',
+    needs: 'teams.manage',
+    prepare: async () => ({
+      input: { name: 'School', shortName: `school-${randomUUID().slice(0, 8)}` },
+    }),
+    run: (c, i) => createClub(c, i, teamsDeps),
+  },
+  // Putting a team in a school (S-428): those who manage the season's teams.
+  ...teamRows(
+    'teams.set_team_club',
+    'put a team in a school',
+    async (league, program) => {
+      const made = await pglite.query<{ id: string }>(
+        `insert into public.clubs (league_id, slug, name) values ($1, $2, 'School') returning id`,
+        [league.leagueId, `school-${randomUUID().slice(0, 8)}`],
+      );
+      return { teamId: await teamIn(league, program), version: 1, clubId: made.rows[0]?.id };
+    },
+    (c, i) => setTeamClub(c, i, teamsDeps),
   ),
   // Whether a team's roster is public (S-259, T-889): the league's admins only, so an admin
   // limited to one program is refused even for a team of its own program (no scope).

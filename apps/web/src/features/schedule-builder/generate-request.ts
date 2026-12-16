@@ -8,6 +8,7 @@ import {
   type CommandDeps,
   type GenerationRequest,
   type SchedulingTx,
+  type VenuePlacesTx,
 } from '@srleagues/core';
 import { parsePlace } from './build-grid.ts';
 import type { GenerateTyped, ScheduleActionOutcome } from './run-schedule-action.ts';
@@ -146,7 +147,7 @@ export async function runGenerateSchedule(
   form: FormData,
   teamIds: readonly string[],
   context: CommandContext,
-  deps: CommandDeps<SchedulingTx>,
+  deps: CommandDeps<VenuePlacesTx>,
 ): Promise<ScheduleActionOutcome> {
   // Refused here, before any job starts, with the form kept as typed (S-264): the panel names
   // the time beside its box, and says teams come first.

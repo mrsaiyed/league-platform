@@ -46,6 +46,8 @@ export type LeagueRecords = MadeLeague & {
   teamId: string;
   /** The team's short name, so a case can ask for it without reading it through a fence. */
   teamSlug: string;
+  /** A school (a club, step 2.353) with a place, the team in it. */
+  clubId: string;
   personId: string;
   /** A person who left the team (so not on a roster now): the child of the shared account. */
   formerPlayerId: string;
@@ -321,15 +323,22 @@ export async function seededLeague(
       [leagueId, level, programPlace, seasonPlace, JSON.stringify({ version: 1, value: m })],
     );
   }
+  // A school with its place (step 2.353, S-415), the team in it: a made-up ZIP and point.
+  const clubId = await id(
+    pglite,
+    `insert into clubs (league_id, slug, name, place_text, place_lat, place_lon)
+     values ($1, $2, $3, '76501', 31.129, -96.6831)`,
+    [leagueId, unique(`${m}-school`), `School ${m}`],
+  );
   // A team in the division with a player on its roster, the member as its coach and
   // an invitation to captain it. The shared account's child is a person in both
   // leagues, each league's own record of them (R-3).
   const teamSlug = unique(`${m}-team`);
   const teamId = await id(
     pglite,
-    `insert into teams (league_id, season_id, division_id, slug, name, color, stats_visibility)
-     values ($1, $2, $3, $4, $5, '#1a2b3c', 'staff')`,
-    [leagueId, seasonId, divisionId, teamSlug, `Team ${m}`],
+    `insert into teams (league_id, season_id, division_id, slug, name, color, stats_visibility, club_id)
+     values ($1, $2, $3, $4, $5, '#1a2b3c', 'staff', $6)`,
+    [leagueId, seasonId, divisionId, teamSlug, `Team ${m}`, clubId],
   );
   const personId = await id(
     pglite,
@@ -846,6 +855,7 @@ export async function seededLeague(
     emptyVenueId,
     teamId,
     teamSlug,
+    clubId,
     personId,
     formerPlayerId: childPersonId,
     formerRosterEntryId,

@@ -9,6 +9,7 @@ import {
 import type { ActivityEntry, Grant } from '../access/index.ts';
 import type { StoredSetting } from '../leagues/index.ts';
 import type { RosterEntryRecord, TeamRecord, TeamsTx } from './ports.ts';
+import type { PlacesTx } from './team-place.ts';
 
 export type MemoryTeams = {
   status: string;
@@ -177,7 +178,7 @@ export function memoryTeams(state: Partial<MemoryTeams> = {}) {
     activity: [],
     ...state,
   });
-  const transaction = memoryTransaction(db, (s, jobs): TeamsTx => {
+  const transaction = memoryTransaction(db, (s, jobs): TeamsTx & PlacesTx => {
     const clash = (t: { seasonId: string; slug: string; name: string }, except?: string) => {
       const others = s.teams.filter(
         (o) => o.id !== except && !o.binned && o.seasonId === t.seasonId,
@@ -190,6 +191,29 @@ export function memoryTeams(state: Partial<MemoryTeams> = {}) {
     };
     return {
       jobs,
+      // No team has a place here: the places are tried against the real database.
+      places: { find: () => ({ kind: 'not-found' }) },
+      travel: {
+        estimate: (pairs) =>
+          pairs.map(() => ({ miles: 0, minutes: null, kind: 'straight-line' as const })),
+      },
+      teamPlaces: {
+        list: async (where) =>
+          s.teams
+            .filter((t) =>
+              'teamId' in where
+                ? t.id === where.teamId
+                : t.seasonId === where.seasonId && !t.binned,
+            )
+            .map((t) => ({ teamId: t.id, name: t.name, homeVenue: null, own: null, club: null })),
+        setTeamPlace: async () => undefined,
+        lockVenueShared: async () => undefined,
+        findClub: async () => undefined,
+        lockClubShared: async () => undefined,
+        setClubPlace: async () => undefined,
+        createClub: async () => 'slug-taken',
+        setTeamClub: async () => undefined,
+      },
       access: {
         ownerAccountId: async () => ownerId,
         leagueStatus: async () => s.status,

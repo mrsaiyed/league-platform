@@ -18,6 +18,7 @@ export { schedulingStore } from './scheduling-store.ts';
 export { scoringSessionsStore } from './scoring-sessions-store.ts';
 export { standingsStore } from './standings-store.ts';
 export { teamsStore } from './teams-store.ts';
+export { noPlaceFinder, teamPlacesStore } from './team-places-store.ts';
 export { emailDeliveriesStore } from './email-deliveries-store.ts';
 export { logosStore } from './logos-store.ts';
 export { gamesReadStore } from './games-read-store.ts';

@@ -44,6 +44,8 @@ import {
   type ScoringTx,
   type StandingsTx,
   type TeamsTx,
+  type PlacesTx,
+  type VenuePlacesTx,
   type LogosTx,
   type TrackerTx,
   type TransactionRunner,
@@ -74,6 +76,7 @@ import {
   nameSearchStore,
   oldSitePlaysStore,
 } from '../stores/index.ts';
+import { madeUpPlacesTx } from '../stores/made-up-places.test-helper.ts';
 import { registerIsolationCase } from './isolation-registry.test-helper.ts';
 import { harnessNow, type LeagueRecords } from './two-leagues.test-helper.ts';
 
@@ -94,7 +97,9 @@ export type HarnessTx = BinTx &
   StandingsTx &
   ContentTx &
   OldSitePlaysTx &
-  NameSearchTx;
+  NameSearchTx &
+  VenuePlacesTx &
+  PlacesTx;
 
 /** Every module's stores, bound to the run's scope. Grows with each module. */
 export function harnessTx(scope: LeagueScope, jobs: JobQueue): HarnessTx {
@@ -107,6 +112,7 @@ export function harnessTx(scope: LeagueScope, jobs: JobQueue): HarnessTx {
     divisions: divisionsStore(scope),
     exports: exportsStore(scope),
     scheduling: schedulingStore(scope),
+    ...madeUpPlacesTx(scope),
     games: gamesStore(scope),
     scoringSessions: scoringSessionsStore(scope),
     liveGames: liveGamesStore(scope),

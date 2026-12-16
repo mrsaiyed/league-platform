@@ -14,6 +14,8 @@ export type VenueRecord = {
   readonly address: string | null;
   /** A web address (https) that opens a map. */
   readonly mapLink: string | null;
+  /** Five digits, or null (0070, T-1093): its point is staff only and not read here. */
+  readonly postalCode: string | null;
   readonly binned: boolean;
   readonly version: number;
 };
@@ -56,13 +58,19 @@ export type NewVenue = {
   readonly name: string;
   readonly address: string | null;
   readonly mapLink: string | null;
+  readonly place: VenuePlace | null;
 };
+
+/** A venue's ZIP code and the point it was found at when saved (T-1093). */
+export type VenuePlace = { readonly postalCode: string; readonly point: PlacePoint };
 
 /** What a venue change sets; a field left out stays as it is, null clears. */
 export type VenueChange = {
   readonly name?: string;
   readonly address?: string | null;
   readonly mapLink?: string | null;
+  /** null takes the ZIP code and its point away. */
+  readonly place?: VenuePlace | null;
 };
 
 export type NewCourt = { readonly venueId: string; readonly name: string; readonly sort: number };
@@ -340,6 +348,9 @@ export type PlaceFound =
 export type PlaceFinder = {
   readonly find: (text: string) => PlaceFound;
 };
+
+/** What the venue commands need beside the scheduling store, to find a ZIP code's point. */
+export type VenuePlacesTx = SchedulingTx & { readonly places: PlaceFinder };
 
 /** Two places to measure between. */
 export type TravelPair = { readonly from: PlacePoint; readonly to: PlacePoint };

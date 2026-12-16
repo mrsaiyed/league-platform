@@ -4,12 +4,18 @@ import { z } from 'zod';
 import { recordActivity } from '../../access/index.ts';
 import { defineCommand, fail, ok, type Result } from '../../../command/index.ts';
 import { mayChangeSchedule } from '../policy.ts';
-import type { SchedulingTx, VenueChange } from '../ports.ts';
-import { venueAddress, venueMapLink, venueName } from '../venue-fields.ts';
+import type { VenueChange, VenuePlacesTx } from '../ports.ts';
+import {
+  venueAddress,
+  venueMapLink,
+  venueName,
+  venuePostalCode,
+  zipPoint,
+} from '../venue-fields.ts';
 
-export type UpdateVenueError = {
-  readonly code: 'venue-not-found' | 'venue-name-taken' | 'changed-since-read';
-};
+export type UpdateVenueError =
+  | { readonly code: 'venue-not-found' | 'venue-name-taken' | 'changed-since-read' }
+  | { readonly code: 'place-not-found'; readonly text: string };
 
 export const updateVenue = defineCommand({
   name: 'scheduling.update_venue',
@@ -21,16 +27,31 @@ export const updateVenue = defineCommand({
       name: venueName.optional(),
       address: venueAddress.nullable().optional(),
       mapLink: venueMapLink.nullable().optional(),
+      /** Its ZIP code (step 2.353), or null to take it away. */
+      postalCode: venuePostalCode.nullable().optional(),
     })
-    .refine((v) => v.name !== undefined || v.address !== undefined || v.mapLink !== undefined, {
-      path: ['name'],
-    }),
-  allowed: (context, _input, tx: SchedulingTx) => mayChangeSchedule(context, tx, 'venues.manage'),
+    .refine(
+      (v) =>
+        v.name !== undefined ||
+        v.address !== undefined ||
+        v.mapLink !== undefined ||
+        v.postalCode !== undefined,
+      { path: ['name'] },
+    ),
+  allowed: (context, _input, tx: VenuePlacesTx) => mayChangeSchedule(context, tx, 'venues.manage'),
   run: async ({ context, input, tx }): Promise<Result<{ version: number }, UpdateVenueError>> => {
     const venue = await tx.scheduling.findVenue(input.venueId);
     if (venue === undefined || venue.binned) return fail({ code: 'venue-not-found' });
     if (venue.version !== input.version) return fail({ code: 'changed-since-read' });
+    let place: VenueChange['place'];
+    if (input.postalCode !== undefined && input.postalCode !== venue.postalCode) {
+      place = input.postalCode === null ? null : zipPoint(tx.places, input.postalCode);
+      if (input.postalCode !== null && place === null) {
+        return fail({ code: 'place-not-found', text: input.postalCode });
+      }
+    }
     const change: VenueChange = {
+      ...(place === undefined ? {} : { place }),
       ...(input.name !== undefined && input.name !== venue.name ? { name: input.name } : {}),
       ...(input.address !== undefined && input.address !== venue.address
         ? { address: input.address }

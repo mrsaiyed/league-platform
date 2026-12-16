@@ -1241,6 +1241,7 @@ function leagueOf(
     name: v.name,
     address: v.address,
     mapLink: null,
+    postalCode: null,
     binned: false,
     version: 1,
   }));

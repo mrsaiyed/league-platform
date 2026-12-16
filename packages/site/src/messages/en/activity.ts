@@ -161,6 +161,7 @@ export const enActivity = {
   'activity.teams.add_to_roster': 'Added a person to a roster',
   'activity.teams.bin_table_player': 'Sent a player added at the scorer’s table to the bin',
   'activity.teams.change_roster_entry': "Changed a player's number or role",
+  'activity.teams.create_club': 'Made a school',
   'activity.teams.create_team': 'Added a team',
   'activity.teams.mark_left': 'Marked a person as having left a team',
   'activity.teams.mark_team_left': 'Marked a team as having left the league',
@@ -169,9 +170,12 @@ export const enActivity = {
   'activity.teams.remove_team': 'Moved a team to the bin',
   'activity.teams.reorder_roster': 'Changed the order of a roster',
   'activity.teams.review_table_player': 'Reviewed a player added at the scorer’s table',
+  'activity.teams.set_club_place': 'Said where a school is',
   'activity.teams.set_logo': "Changed a team's logo",
   'activity.teams.set_roster_visibility': "Changed who sees a team's roster",
   'activity.teams.set_stats_visibility': "Changed who sees a team's players' statistics",
+  'activity.teams.set_team_club': 'Put a team in a school or took it out',
+  'activity.teams.set_team_place': 'Said where a team is',
   'activity.teams.undo_team_left': 'Took off a team’s mark of having left the league',
   'activity.teams.update_team': 'Changed a team',
   // An entry whose details name a `change` the command's own sentence does not fit (step
@@ -258,6 +262,8 @@ export const enActivity = {
   'activityNamed.teams.set_roster_visibility': 'Changed who sees the roster of the team {name}',
   'activityNamed.teams.set_stats_visibility':
     "Changed who sees the players' statistics of the team {name}",
+  'activityNamed.teams.set_team_club': 'Put the team {name} in a school or took it out',
+  'activityNamed.teams.set_team_place': 'Said where the team {name} is',
   'activityNamed.teams.undo_team_left':
     'Took off the mark of the team {name} having left the league',
   'activityNamed.teams.update_team': 'Changed the team {name}',
