@@ -348,6 +348,25 @@ export {
 } from './rules/admin-area-access.ts';
 export { platformPages, platformUrl, type PlatformPage } from './rules/platform-url.ts';
 export {
+  divisionTrips,
+  type DivisionTrips,
+  type LongestTrip,
+  type MilesBetween,
+  type PlacedTeam,
+  type PlacePoint,
+} from './rules/division-trips.ts';
+export {
+  newGroupKey,
+  proposeDivisions,
+  type DivisionSuggestion,
+  type DivisionSuggestionInput,
+  type DivisionSuggestionProblem,
+  type DivisionSuggestionResult,
+  type LeftOutTeam,
+  type SuggestedGroup,
+  type SuggestionTeam,
+} from './rules/propose-divisions.ts';
+export {
   hiddenLeagueStatuses,
   isLeagueHidden,
   mayOpenLeague,
