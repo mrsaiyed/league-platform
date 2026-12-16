@@ -91,6 +91,7 @@ import {
   countPlaceGames,
   countTeamGames,
   getTeam,
+  listSchoolPlaces,
   createCourt,
   correctTrackedBoxScore,
   createDivision,
@@ -841,6 +842,13 @@ const teamCommandRows: readonly Row[] = [
     'see a team with its own season',
     async (league, program) => ({ teamId: await teamIn(league, program) }),
     (c, i) => getTeam(c, i, teamsDeps),
+  ),
+  // Where the season's schools are (step 2.354, S-416): staff who manage its teams.
+  ...teamRows(
+    'teams.list_school_places',
+    "see where a season's schools are",
+    async (league, program) => ({ seasonId: await seasonIn(league, program) }),
+    (c, i) => listSchoolPlaces(c, i, teamsDeps),
   ),
   ...teamRows(
     'teams.remove_team',
@@ -4901,6 +4909,7 @@ const readCommands: ReadonlySet<string> = new Set([
   'scheduling.preview_schedule_publish',
   'teams.count_team_games',
   'teams.get_team',
+  'teams.list_school_places',
   'teams.list_roster',
   'teams.list_table_players',
 ]);

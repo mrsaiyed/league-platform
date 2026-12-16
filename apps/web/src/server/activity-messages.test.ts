@@ -63,6 +63,8 @@ const reads = new Set([
   'teams.count_team_games',
   // One team with its own season, for a team's page (step 2.293): a read.
   'teams.get_team',
+  // Where the season's schools are (step 2.354): a read.
+  'teams.list_school_places',
   'games.get_box_score_sheet',
   // The grid of a tracked game, to correct it (step 2.65): a read.
   'games.read_tracked_box_score',

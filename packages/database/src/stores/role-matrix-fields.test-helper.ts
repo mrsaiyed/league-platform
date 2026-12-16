@@ -1166,6 +1166,23 @@ export const readFields: Readonly<Record<string, ReadFields>> = {
       'version',
     ],
   },
+  // Where the season's schools are (step 2.354, S-416): places are staff only (S-405).
+  'teams.list_school_places': {
+    all: [
+      'loneTeams[].from',
+      'loneTeams[].homeVenueId',
+      'loneTeams[].homeVenueName',
+      'loneTeams[].name',
+      'loneTeams[].own',
+      'loneTeams[].teamId',
+      'loneTeams[].version',
+      'schools[].clubId',
+      'schools[].name',
+      'schools[].place',
+      'schools[].teams[]',
+      'schools[].version',
+    ],
+  },
   // A roster line has no private field (R-16): those are on the person's own record.
   // The review list (step 2.71): who, their number, team and game; no private field (R-16).
   'teams.list_table_players': {

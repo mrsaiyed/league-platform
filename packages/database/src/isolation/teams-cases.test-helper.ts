@@ -8,6 +8,7 @@ import {
   countTeamGames,
   createTeam,
   getTeam as getTeamCommand,
+  listSchoolPlaces as listSchoolPlacesCommand,
   listRoster as listRosterCommand,
   listTablePlayers as listTablePlayersCommand,
   markLeft,
@@ -295,6 +296,11 @@ registerCommandCase(putBackOnRoster, harnessTx, {
 registerCommandCase(getTeamCommand, harnessTx, {
   name: "read the target's team with its season",
   input: (target) => ({ teamId: target.teamId }),
+});
+
+registerCommandCase(listSchoolPlacesCommand, harnessTx, {
+  name: "list where the target season's schools are",
+  input: (target) => ({ seasonId: target.seasonId }),
 });
 
 registerCommandCase(listRosterCommand, harnessTx, {

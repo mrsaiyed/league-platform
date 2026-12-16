@@ -161,6 +161,8 @@ const FIELDS = {
     sportName: "the set-up's sport",
   },
   '/[league]/admin/teams': { name: 'a team is added', shortName: 'a team is added' },
+  // Step 2.354 (S-416): a place typed, refused naming it; a pasted list, its lines given back.
+  '/[league]/admin/teams/places': { place: POSTED, list: POSTED },
   '/[league]/admin/teams/[team]': {
     name: "a team's own page",
     shortName: "a team's own page",

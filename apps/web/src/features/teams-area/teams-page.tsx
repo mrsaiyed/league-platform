@@ -10,6 +10,7 @@ import { webPorts } from '../../server/container.ts';
 import { commandContextOf } from '../../server/context.ts';
 import { holdsAcrossLeague, loadLeaguePage } from '../../server/load-league-page.ts';
 import { binLinkFor } from '../bin-area/index.ts';
+import { schoolPlacesUrl } from '../school-places/index.ts';
 import { startSeasonAddress } from '../season-settings/index.ts';
 import { chooseSeason } from '../stats-pages/index.ts';
 import { ArchivedSeasonNotice } from '../staff/index.ts';
@@ -71,6 +72,11 @@ export async function TeamsPage({
           </a>
         )}
       </PageHead>
+      {season === undefined ? null : (
+        <p>
+          <a href={schoolPlacesUrl(here, season.slug)}>{t('adminTeams.places.link')}</a>
+        </p>
+      )}
       {binLink === undefined ? null : (
         <p>
           <a href={binLink}>{t('admin.bin.link.teamsPeople')}</a>
