@@ -397,7 +397,11 @@ if (built) {
       rosterFacts.join(' | '),
     );
     await page.goto(`${origin}/north-valley/admin/teams`);
-    await tap(page, page.locator('main a[href*="/admin/teams/"]').first(), /\/admin\/teams\/./);
+    await tap(
+      page,
+      page.locator('main [data-team-row] a[href*="/admin/teams/"]').first(),
+      /\/admin\/teams\/./,
+    );
     const teamAddress = page.url().split('#')[0].split('?')[0];
     const onRoster = await page.locator('ol.admin-roster > li').count();
     note('the team has someone on its roster', onRoster >= 1, String(onRoster));
