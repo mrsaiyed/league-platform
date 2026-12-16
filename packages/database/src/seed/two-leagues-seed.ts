@@ -262,8 +262,11 @@ export async function seededLeague(
   for (const [text, params] of rows) await pglite.query(text, params);
   const memberGrantId = await id(
     pglite,
-    `insert into role_grants (league_id, account_id, role, granted_by_account_id)
-     values ($1, $2, 'editor', $3)`,
+    // Dated before the harness's fixed clock (harnessNow): a grant ended "now" in the harness
+    // must not end before it began (role_grants_revoked_after_granted). Left to the column's
+    // default, it took the real time and failed once the real clock passed harnessNow.
+    `insert into role_grants (league_id, account_id, role, granted_by_account_id, created_at, updated_at)
+     values ($1, $2, 'editor', $3, '2026-11-01T00:00:00Z', '2026-11-01T00:00:00Z')`,
     [leagueId, member.accountId, ownerId],
   );
   const invitationToken = randomBytes(32).toString('base64url');
