@@ -2,10 +2,12 @@
 // a school's place given once (S-415), carrying a team over, and the staff-only read.
 import type { PGlite } from '@electric-sql/pglite';
 import {
+  createClub,
   createVenue,
   getTeam,
   removeVenue,
   setClubPlace,
+  setTeamClub,
   setTeamPlace,
   type CommandDeps,
   type Job,
@@ -21,6 +23,7 @@ import type { DatabaseHandle } from '../db/database-handle.ts';
 import { freshSchema, newLeague, newSeason, newTeam } from '../schema/schema.test-helper.ts';
 import { accessStore } from './access-store.ts';
 import { activityLogStore } from './activity-log-store.ts';
+import { divisionsStore } from './divisions-store.ts';
 import { leaguesStore } from './leagues-store.ts';
 import { madeUpPlacesTx, madeUpPoints } from './made-up-places.test-helper.ts';
 import { schedulingStore } from './scheduling-store.ts';
@@ -39,6 +42,7 @@ beforeAll(async () => {
       teams: teamsStore(scope),
       scheduling: schedulingStore(scope),
       leagues: leaguesStore(scope),
+      divisions: divisionsStore(scope),
       ...madeUpPlacesTx(scope),
       access: accessStore(scope),
       activity: activityLogStore(scope),
@@ -181,28 +185,24 @@ describe('a team given a ZIP code or its home gym (S-404, T-1093)', () => {
 describe("a school's place, given once (S-415)", () => {
   it('places its three teams; a team with its own keeps it, whatever the school says', async () => {
     const l = await league();
-    const club = await pglite.query<{ id: string }>(
-      `insert into public.clubs (league_id, slug, name) values ($1, 'larkvale', 'Larkvale')
-       returning id`,
-      [l.leagueId],
+    const { clubId } = value(
+      await createClub(l.as, { name: 'Larkvale', shortName: 'larkvale' }, deps),
     );
-    const clubId = club.rows[0]?.id ?? '';
     const teams = [
       await newTeam(pglite, l.leagueId, l.seasonId),
       await newTeam(pglite, l.leagueId, l.seasonId),
       await newTeam(pglite, l.leagueId, l.seasonId),
     ];
     const loner = await newTeam(pglite, l.leagueId, l.seasonId);
-    await pglite.query('update public.teams set club_id = $1 where id = any($2::uuid[])', [
-      clubId,
-      teams,
-    ]);
+    for (const teamId of teams) {
+      value(await setTeamClub(l.as, { teamId, version: 1, clubId }, deps));
+    }
     value(await setClubPlace(l.as, { clubId, version: 1, placeText: '76501' }, deps));
     for (const id of teams) {
       expect(await placeOf(l.as, id)).toMatchObject({ from: 'club', point: madeUpPoints['76501'] });
     }
     const [own] = teams as [string];
-    // Version 2: the club_id update above counted as a change of the team (T-46).
+    // Version 2: putting it in the school counted as a change of the team (T-46).
     value(
       await setTeamPlace(
         l.as,
@@ -222,5 +222,76 @@ describe("a school's place, given once (S-415)", () => {
       ok: false,
       error: { code: 'place-not-found', text: '12345' },
     });
+  });
+});
+
+describe('making a school and putting a team in it or out (S-428)', () => {
+  it('makes a school once per short name, and a team takes its place until taken out', async () => {
+    const l = await league();
+    const { clubId } = value(
+      await createClub(l.as, { name: 'Brookfield', shortName: 'Brookfield' }, deps),
+    );
+    expect(await createClub(l.as, { name: 'Other', shortName: 'brookfield' }, deps)).toEqual({
+      ok: false,
+      error: { code: 'club-short-name-taken' },
+    });
+    const made = await pglite.query<{ name: string; slug: string }>(
+      'select name, slug from public.clubs where id = $1',
+      [clubId],
+    );
+    expect(made.rows).toEqual([{ name: 'Brookfield', slug: 'brookfield' }]);
+    value(await setClubPlace(l.as, { clubId, version: 1, placeText: '76502' }, deps));
+    const teamId = await newTeam(pglite, l.leagueId, l.seasonId);
+    value(await setTeamClub(l.as, { teamId, version: 1, clubId }, deps));
+    expect(await placeOf(l.as, teamId)).toMatchObject({
+      from: 'club',
+      clubId,
+      clubName: 'Brookfield',
+      point: madeUpPoints['76502'],
+    });
+    expect(await setTeamClub(l.as, { teamId, version: 1, clubId: null }, deps)).toEqual({
+      ok: false,
+      error: { code: 'changed-since-read' },
+    });
+    value(await setTeamClub(l.as, { teamId, version: 2, clubId: null }, deps));
+    expect(await placeOf(l.as, teamId)).toMatchObject({ from: null, clubId: null });
+    const written = await pglite.query<{ action: string }>(
+      `select action from public.activity_log where league_id = $1
+       and action in ('teams.create_club', 'teams.set_team_club') order by action`,
+      [l.leagueId],
+    );
+    expect(written.rows.map((r) => r.action)).toEqual([
+      'teams.create_club',
+      'teams.set_team_club',
+      'teams.set_team_club',
+    ]);
+  });
+
+  it("refuses another league's school, and a team of an archived season", async () => {
+    const l = await league();
+    const other = await league();
+    const { clubId: theirs } = value(
+      await createClub(other.as, { name: 'Theirs', shortName: 'theirs' }, deps),
+    );
+    const teamId = await newTeam(pglite, l.leagueId, l.seasonId);
+    expect(await setTeamClub(l.as, { teamId, version: 1, clubId: theirs }, deps)).toEqual({
+      ok: false,
+      error: { code: 'club-not-found' },
+    });
+    const { clubId } = value(await createClub(l.as, { name: 'Ours', shortName: 'ours' }, deps));
+    await pglite.query(`update public.seasons set status = 'completed' where id = $1`, [
+      l.seasonId,
+    ]);
+    expect(await setTeamClub(l.as, { teamId, version: 1, clubId }, deps)).toMatchObject({
+      ok: false,
+      error: { code: 'season-archived' },
+    });
+    // A school is of no season: making one is not refused for an archived season.
+    value(await createClub(l.as, { name: 'Later', shortName: 'later' }, deps));
+    const team = await pglite.query<{ club_id: string | null }>(
+      'select club_id from public.teams where id = $1',
+      [teamId],
+    );
+    expect(team.rows).toEqual([{ club_id: null }]);
   });
 });

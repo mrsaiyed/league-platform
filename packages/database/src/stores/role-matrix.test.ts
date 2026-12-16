@@ -267,6 +267,8 @@ import {
   setTeamRosterVisibility,
   setTeamPlace,
   setClubPlace,
+  createClub,
+  setTeamClub,
   setTeamStatsVisibility,
   setTeamLogo,
   removeTeamLogo,
@@ -883,6 +885,29 @@ const teamCommandRows: readonly Row[] = [
     },
     run: (c, i) => setClubPlace(c, i, teamsDeps),
   },
+  // Making a school (fix 1 of step 2.353, S-428): the whole league's, so its admins only.
+  {
+    command: 'teams.create_club',
+    name: 'make a school',
+    needs: 'teams.manage',
+    prepare: async () => ({
+      input: { name: 'School', shortName: `school-${randomUUID().slice(0, 8)}` },
+    }),
+    run: (c, i) => createClub(c, i, teamsDeps),
+  },
+  // Putting a team in a school (S-428): those who manage the season's teams.
+  ...teamRows(
+    'teams.set_team_club',
+    'put a team in a school',
+    async (league, program) => {
+      const made = await pglite.query<{ id: string }>(
+        `insert into public.clubs (league_id, slug, name) values ($1, $2, 'School') returning id`,
+        [league.leagueId, `school-${randomUUID().slice(0, 8)}`],
+      );
+      return { teamId: await teamIn(league, program), version: 1, clubId: made.rows[0]?.id };
+    },
+    (c, i) => setTeamClub(c, i, teamsDeps),
+  ),
   // Whether a team's roster is public (S-259, T-889): the league's admins only, so an admin
   // limited to one program is refused even for a team of its own program (no scope).
   ...[false, true].map(

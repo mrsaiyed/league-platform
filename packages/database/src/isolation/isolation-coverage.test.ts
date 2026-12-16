@@ -30,6 +30,7 @@ import {
   walkUpOfUnknownAgeSql,
 } from '../queries/minor-by-age-sql.ts';
 import { divisionSummary } from '../queries/division-summary.ts';
+import { pointOf } from '../queries/list-team-places.ts';
 import { gameSummary } from '../queries/game-summary.ts';
 import { gameInList, gamesForLists, inReachOf } from '../queries/games-for-lists.ts';
 import { statCounts } from '../queries/list-decided-game-lines.ts';
@@ -82,6 +83,11 @@ const reachNoLeagueData = new Map<unknown, string>([
   [venueSummary, 'turns a row already read into the returned shape; runs no SQL'],
   [courtSummary, 'turns a row already read into the returned shape; runs no SQL'],
   [teamSummary, 'turns a row already read into the returned shape; runs no SQL'],
+  [pointOf, 'turns two columns already read into a point, or none; runs no SQL'],
+  [
+    databasePackage.noPlaceFinder.find,
+    "the seeds' place finder (step 2.353): finds nothing and runs no SQL",
+  ],
   // Step 2.128: the account's own name. Both run in a transaction opened for an account,
   // on its personal tables only (profiles, profile_access, accounts), each fenced to that
   // account (0005); tested in read-own-name.test.ts.
@@ -105,6 +111,10 @@ const reachNoLeagueData = new Map<unknown, string>([
   [databasePackage.binStore, 'binds the bin queries (own cases) to a scope'],
   [databasePackage.nameSearchStore, 'binds the search box query (own case) to a scope'],
   [databasePackage.teamsStore, 'binds the team queries, each with its own cases, to a scope'],
+  [
+    databasePackage.teamPlacesStore,
+    'binds the team and school place queries (own cases, team-places-cases) to a scope',
+  ],
   [
     databasePackage.divisionsStore,
     'binds the division queries, each with its own cases, to a scope',

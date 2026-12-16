@@ -171,6 +171,17 @@ export type TeamPlacesStore = {
     place: { readonly text: string; readonly point: PlacePoint } | null,
     version: number,
   ) => Promise<number | undefined>;
+  /** Makes a school (fix 1 of step 2.353); 'slug-taken' when its short name is in use. */
+  readonly createClub: (club: {
+    readonly name: string;
+    readonly slug: string;
+  }) => Promise<string | 'slug-taken'>;
+  /** Puts the team in the school or none, at its version; undefined when it changed. */
+  readonly setTeamClub: (
+    teamId: string,
+    clubId: string | null,
+    version: number,
+  ) => Promise<number | undefined>;
 };
 
 /** What the place commands and the team read need beside the teams store (T-1092). */

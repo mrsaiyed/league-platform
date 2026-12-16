@@ -210,6 +210,8 @@ export function memoryTeams(state: Partial<MemoryTeams> = {}) {
         lockVenueShared: async () => undefined,
         findClub: async () => undefined,
         setClubPlace: async () => undefined,
+        createClub: async () => 'slug-taken',
+        setTeamClub: async () => undefined,
       },
       access: {
         ownerAccountId: async () => ownerId,

@@ -388,3 +388,5 @@ export { listTeamPlaces } from './list-team-places.ts';
 export { setTeamPlace } from './set-team-place.ts';
 export { findClub } from './find-club.ts';
 export { setClubPlace } from './set-club-place.ts';
+export { insertClub } from './insert-club.ts';
+export { setTeamClub } from './set-team-club.ts';

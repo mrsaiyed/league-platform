@@ -1063,6 +1063,7 @@ export const readFields: Readonly<Record<string, ReadFields>> = {
       '[].id',
       '[].mapLink',
       '[].name',
+      '[].postalCode',
       '[].version',
     ],
   },
@@ -1136,7 +1137,8 @@ export const readFields: Readonly<Record<string, ReadFields>> = {
   'teams.count_team_games': {
     all: ['played', 'removedInDraft', 'toPlay', 'which[].date', 'which[].round'],
   },
-  // A team as the teams module keeps it (step 2.293): no person in it.
+  // A team as the teams module keeps it (step 2.293): no person in it. Since step 2.353 its
+  // place, and its nearest and farthest teams: staff only (S-405), as the read is.
   'teams.get_team': {
     all: [
       'binned',
@@ -1146,6 +1148,17 @@ export const readFields: Readonly<Record<string, ReadFields>> = {
       'left',
       'lineageId',
       'name',
+      'place.clubId',
+      'place.clubName',
+      'place.clubPlace',
+      'place.farthest',
+      'place.from',
+      'place.homeVenueBinned',
+      'place.homeVenueId',
+      'place.homeVenueName',
+      'place.nearest',
+      'place.own',
+      'place.point',
       'rosterVisibility',
       'seasonId',
       'slug',

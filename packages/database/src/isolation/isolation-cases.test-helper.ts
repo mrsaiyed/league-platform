@@ -128,6 +128,7 @@ import './schedule-draft-cases.test-helper.ts';
 import './seasons-cases.test-helper.ts';
 import './site-cases.test-helper.ts';
 import './standings-cases.test-helper.ts';
+import './team-places-cases.test-helper.ts';
 import './teams-cases.test-helper.ts';
 
 registerIsolationCase({

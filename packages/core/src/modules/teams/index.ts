@@ -9,6 +9,8 @@ export { countTeamGames, type CountTeamGamesError } from './commands/count-team-
 export { getTeam, type GetTeamError, type TeamWithPlace } from './commands/get-team.ts';
 export { setTeamPlace, type SetTeamPlaceError } from './commands/set-team-place.ts';
 export { setClubPlace, type SetClubPlaceError } from './commands/set-club-place.ts';
+export { setTeamClub, type SetTeamClubError } from './commands/set-team-club.ts';
+export { clubName, createClub, type CreateClubError } from './commands/create-club.ts';
 export {
   resolveTeamPlace,
   teamPlace,

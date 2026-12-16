@@ -4,9 +4,11 @@ import type { LeagueScope } from '../db/transaction-scope.ts';
 import {
   findClub,
   findVenue,
+  insertClub,
   listTeamPlaces,
   lockRowsShared,
   setClubPlace,
+  setTeamClub,
   setTeamPlace,
 } from '../queries/index.ts';
 
@@ -22,6 +24,8 @@ export function teamPlacesStore(scope: LeagueScope): TeamPlacesStore {
     },
     findClub: (clubId) => findClub(scope, clubId),
     setClubPlace: (clubId, place, version) => setClubPlace(scope, clubId, place, version),
+    createClub: (club) => insertClub(scope, club),
+    setTeamClub: (teamId, clubId, version) => setTeamClub(scope, teamId, clubId, version),
   };
 }
 
