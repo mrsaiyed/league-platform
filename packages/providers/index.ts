@@ -27,3 +27,4 @@ export * from './src/sign-in/index.ts';
 export * from './src/live-updates/index.ts';
 export * from './src/platform-database/index.ts';
 export * from './src/page-cache/index.ts';
+export * from './src/travel/index.ts';
