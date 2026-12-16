@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Mock: a team's place</title>
+    <link rel="stylesheet" href="mock.css" />
+    <link rel="stylesheet" href="place.css" />
+  </head>
+  <body>
+    <header class="bar">
+      <div class="brand">
+        <svg class="crest" viewBox="0 0 40 44" aria-hidden="true">
+          <path d="M20 2 37 8v12c0 11-7 19-17 22C10 39 3 31 3 20V8z" fill="#ffffff" />
+          <text
+            x="20"
+            y="28"
+            font-size="16"
+            font-weight="800"
+            text-anchor="middle"
+            fill="var(--team)"
+            font-family="system-ui,sans-serif"
+          >
+            L
+          </text>
+        </svg>
+        <div>
+          <div class="name">Larkvale Association</div>
+          <div class="sub">Admin · Basketball · 2026–27</div>
+        </div>
+      </div>
+    </header>
+    <main>
+      <div class="crumb">Teams ›</div>
+      <h1>Rushfennel STEM</h1>
+      <div class="card">
+        <ul class="rows">
+          <li>
+            <div class="what">Name</div>
+            <div class="val">Rushfennel STEM</div>
+            <span class="chev">›</span>
+          </li>
+          <li>
+            <div class="what">District</div>
+            <div class="val">District 4</div>
+            <span class="chev">›</span>
+          </li>
+          <li>
+            <div class="what">Color and logo</div>
+            <div class="val">Rust</div>
+            <span class="chev">›</span>
+          </li>
+        </ul>
+      </div>
+
+      <h2>Where the team is <span class="staff">Staff only</span></h2>
+      <div class="choices">
+        <div class="choice on small">
+          <span class="dot"></span>
+          <div style="flex: 1">
+            <b>Its home gym</b>
+            <select class="field" style="margin-top: 8px" aria-label="Home gym">
+              <option>Rushfennel STEM Gym</option>
+            </select>
+            <div class="found">✓ Found: Rushfennel, TX</div>
+          </div>
+        </div>
+        <div class="choice small">
+          <span class="dot"></span>
+          <div><b>A ZIP code or a town</b><span>When it has no gym of its own</span></div>
+        </div>
+        <div class="choice small">
+          <span class="dot"></span>
+          <div><b>No place yet</b><span>Left out of distances</span></div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top: 16px">
+        <ul class="rows">
+          <li>
+            <div class="what">Nearest<small>Fernquill Collegiate, Umberfell Prep</small></div>
+            <div class="val">about 20 and 25 miles</div>
+          </li>
+          <li>
+            <div class="what">Farthest<small>Vantmesa Collegiate</small></div>
+            <div class="val">about 75 miles</div>
+          </li>
+        </ul>
+      </div>
+      <p class="note">
+        Only your league's staff see where a team is. It is used to suggest districts and to weigh
+        travel in the schedule. Miles are in a straight line; driving is longer.
+      </p>
+
+      <div class="actions"><a class="btn main" href="#">Save</a></div>
+    </main>
+  </body>
+</html>

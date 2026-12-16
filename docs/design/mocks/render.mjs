@@ -1,4 +1,4 @@
-// Renders the mock screens of step 2.270 to small PNGs in ./pictures.
+// Renders the mock screens of steps 2.270 and 2.351 to small PNGs in ./pictures.
 // Run from the repository: node docs/design/mocks/render.mjs
 // Opens only these local files; no server, no network.
 import path from 'node:path';
@@ -16,6 +16,11 @@ const shots = [
   ['comparison', 1280],
   ['association-home', 390],
   ['association-home', 1280],
+  ['team-place', 390],
+  ['divisions-proposal', 390],
+  ['divisions-proposal', 1280],
+  ['division-check', 390],
+  ['schedule-travel', 390],
 ];
 const browser = await chromium.launch({
   executablePath: process.env.BROWSER_EXECUTABLE || undefined,

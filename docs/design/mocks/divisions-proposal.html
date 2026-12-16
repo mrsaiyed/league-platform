@@ -1,0 +1,606 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Mock: suggest districts by distance</title>
+    <link rel="stylesheet" href="mock.css" />
+    <link rel="stylesheet" href="place.css" />
+  </head>
+  <body>
+    <header class="bar">
+      <div class="brand">
+        <svg class="crest" viewBox="0 0 40 44" aria-hidden="true">
+          <path d="M20 2 37 8v12c0 11-7 19-17 22C10 39 3 31 3 20V8z" fill="#ffffff" />
+          <text
+            x="20"
+            y="28"
+            font-size="16"
+            font-weight="800"
+            text-anchor="middle"
+            fill="var(--team)"
+            font-family="system-ui,sans-serif"
+          >
+            L
+          </text>
+        </svg>
+        <div>
+          <div class="name">Larkvale Association</div>
+          <div class="sub">Admin · Basketball · 2026–27</div>
+        </div>
+      </div>
+    </header>
+    <main>
+      <div class="crumb">Season › Districts ›</div>
+      <h1>Suggest districts by distance</h1>
+      <p class="lead">Near schools together. You decide.</p>
+      <div class="wide">
+        <div class="pic">
+          <div class="card">
+            <ul class="rows">
+              <li>
+                <div class="what">Districts</div>
+                <div class="stepper"><i>−</i><b>4</b><i>+</i></div>
+              </li>
+              <li>
+                <div class="what">Keep sizes even<small>6 schools in each</small></div>
+                <span class="toggle on"></span>
+              </li>
+              <li>
+                <div class="what">A long trip is over</div>
+                <div class="val">30 miles</div>
+                <span class="chev">›</span>
+              </li>
+            </ul>
+          </div>
+          <div class="card" style="margin-top: 16px; padding: 12px 16px">
+            <b>Longest trip: about 75 miles today, about 40 suggested.</b>
+            <div class="note" style="margin: 4px 0 0">
+              Today Vantmesa Collegiate and Rushfennel STEM are both in District 4.
+            </div>
+          </div>
+          <h2>Where the schools are <span class="staff">Staff only</span></h2>
+          <svg
+            class="dots"
+            viewBox="0 0 358 290"
+            width="358"
+            height="290"
+            role="img"
+            aria-label="Where the schools are, coloured by suggested district"
+          >
+            <rect
+              x="0.5"
+              y="0.5"
+              width="357"
+              height="289"
+              rx="10"
+              fill="#ffffff"
+              stroke="#e2e0da"
+            />
+            <g>
+              <circle cx="230.1" cy="255.7" r="10" fill="#6b3d8c" />
+              <text
+                x="230.1"
+                y="259.2"
+                font-size="9"
+                font-weight="700"
+                text-anchor="middle"
+                fill="#fff"
+                font-family="system-ui,sans-serif"
+              >
+                OC
+              </text>
+            </g>
+            <g>
+              <circle cx="213.1" cy="217.4" r="10" fill="#6b3d8c" />
+              <text
+                x="213.1"
+                y="220.9"
+                font-size="9"
+                font-weight="700"
+                text-anchor="middle"
+                fill="#fff"
+                font-family="system-ui,sans-serif"
+              >
+                QC
+              </text>
+            </g>
+            <g>
+              <circle cx="179.0" cy="272.8" r="10" fill="#6b3d8c" />
+              <text
+                x="179.0"
+                y="276.3"
+                font-size="9"
+                font-weight="700"
+                text-anchor="middle"
+                fill="#fff"
+                font-family="system-ui,sans-serif"
+              >
+                WP
+              </text>
+            </g>
+            <g>
+              <circle cx="204.8" cy="153.7" r="10" fill="#6b3d8c" />
+              <text
+                x="204.8"
+                y="157.2"
+                font-size="9"
+                font-weight="700"
+                text-anchor="middle"
+                fill="#fff"
+                font-family="system-ui,sans-serif"
+              >
+                HC
+              </text>
+            </g>
+            <g>
+              <circle cx="166.2" cy="234.4" r="10" fill="#6b3d8c" />
+              <text
+                x="166.2"
+                y="237.9"
+                font-size="9"
+                font-weight="700"
+                text-anchor="middle"
+                fill="#fff"
+                font-family="system-ui,sans-serif"
+              >
+                EP
+              </text>
+            </g>
+            <g>
+              <circle cx="189.7" cy="175.9" r="10" fill="#6b3d8c" />
+              <text
+                x="189.7"
+                y="179.4"
+                font-size="9"
+                font-weight="700"
+                text-anchor="middle"
+                fill="#fff"
+                font-family="system-ui,sans-serif"
+              >
+                LA
+              </text>
+            </g>
+            <g>
+              <circle cx="341.0" cy="110.8" r="10" fill="#b4542a" />
+              <text
+                x="341.0"
+                y="114.3"
+                font-size="9"
+                font-weight="700"
+                text-anchor="middle"
+                fill="#fff"
+                font-family="system-ui,sans-serif"
+              >
+                VC
+              </text>
+            </g>
+            <g>
+              <circle cx="255.7" cy="127.9" r="10" fill="#b4542a" />
+              <text
+                x="255.7"
+                y="131.4"
+                font-size="9"
+                font-weight="700"
+                text-anchor="middle"
+                fill="#fff"
+                font-family="system-ui,sans-serif"
+              >
+                BA
+              </text>
+            </g>
+            <g>
+              <circle cx="268.5" cy="98.0" r="10" fill="#b4542a" />
+              <text
+                x="268.5"
+                y="101.5"
+                font-size="9"
+                font-weight="700"
+                text-anchor="middle"
+                fill="#fff"
+                font-family="system-ui,sans-serif"
+              >
+                IA
+              </text>
+            </g>
+            <g>
+              <circle cx="192.1" cy="135.9" r="10" fill="#b4542a" />
+              <text
+                x="192.1"
+                y="139.4"
+                font-size="9"
+                font-weight="700"
+                text-anchor="middle"
+                fill="#fff"
+                font-family="system-ui,sans-serif"
+              >
+                NC
+              </text>
+            </g>
+            <g>
+              <circle cx="281.3" cy="162.0" r="10" fill="#b4542a" />
+              <text
+                x="281.3"
+                y="165.5"
+                font-size="9"
+                font-weight="700"
+                text-anchor="middle"
+                fill="#fff"
+                font-family="system-ui,sans-serif"
+              >
+                YC
+              </text>
+            </g>
+            <g>
+              <circle cx="213.3" cy="132.3" r="10" fill="#b4542a" />
+              <text
+                x="213.3"
+                y="135.8"
+                font-size="9"
+                font-weight="700"
+                text-anchor="middle"
+                fill="#fff"
+                font-family="system-ui,sans-serif"
+              >
+                JS
+              </text>
+            </g>
+            <g>
+              <circle cx="17.0" cy="153.4" r="10" fill="#3c7a2a" />
+              <text
+                x="17.0"
+                y="156.9"
+                font-size="9"
+                font-weight="700"
+                text-anchor="middle"
+                fill="#fff"
+                font-family="system-ui,sans-serif"
+              >
+                RS
+              </text>
+            </g>
+            <g>
+              <circle cx="161.6" cy="155.3" r="10" fill="#3c7a2a" />
+              <text
+                x="161.6"
+                y="158.8"
+                font-size="9"
+                font-weight="700"
+                text-anchor="middle"
+                fill="#fff"
+                font-family="system-ui,sans-serif"
+              >
+                PC
+              </text>
+            </g>
+            <g>
+              <circle cx="170.6" cy="135.7" r="10" fill="#3c7a2a" />
+              <text
+                x="170.6"
+                y="139.2"
+                font-size="9"
+                font-weight="700"
+                text-anchor="middle"
+                fill="#fff"
+                font-family="system-ui,sans-serif"
+              >
+                AC
+              </text>
+            </g>
+            <g>
+              <circle cx="119.3" cy="166.2" r="10" fill="#3c7a2a" />
+              <text
+                x="119.3"
+                y="169.7"
+                font-size="9"
+                font-weight="700"
+                text-anchor="middle"
+                fill="#fff"
+                font-family="system-ui,sans-serif"
+              >
+                UP
+              </text>
+            </g>
+            <g>
+              <circle cx="93.8" cy="115.1" r="10" fill="#3c7a2a" />
+              <text
+                x="93.8"
+                y="118.6"
+                font-size="9"
+                font-weight="700"
+                text-anchor="middle"
+                fill="#fff"
+                font-family="system-ui,sans-serif"
+              >
+                FC
+              </text>
+            </g>
+            <g>
+              <circle cx="183.1" cy="155.4" r="10" fill="#3c7a2a" />
+              <text
+                x="183.1"
+                y="158.9"
+                font-size="9"
+                font-weight="700"
+                text-anchor="middle"
+                fill="#fff"
+                font-family="system-ui,sans-serif"
+              >
+                CA
+              </text>
+            </g>
+            <g>
+              <circle cx="196.0" cy="17.0" r="10" fill="#1e5a7a" />
+              <text
+                x="196.0"
+                y="20.5"
+                font-size="9"
+                font-weight="700"
+                text-anchor="middle"
+                fill="#fff"
+                font-family="system-ui,sans-serif"
+              >
+                TS
+              </text>
+            </g>
+            <g>
+              <circle cx="174.7" cy="85.2" r="10" fill="#1e5a7a" />
+              <text
+                x="174.7"
+                y="88.7"
+                font-size="9"
+                font-weight="700"
+                text-anchor="middle"
+                fill="#fff"
+                font-family="system-ui,sans-serif"
+              >
+                SP
+              </text>
+            </g>
+            <g>
+              <circle cx="225.9" cy="42.6" r="10" fill="#1e5a7a" />
+              <text
+                x="225.9"
+                y="46.1"
+                font-size="9"
+                font-weight="700"
+                text-anchor="middle"
+                fill="#fff"
+                font-family="system-ui,sans-serif"
+              >
+                MP
+              </text>
+            </g>
+            <g>
+              <circle cx="197.8" cy="115.1" r="10" fill="#1e5a7a" />
+              <text
+                x="197.8"
+                y="118.6"
+                font-size="9"
+                font-weight="700"
+                text-anchor="middle"
+                fill="#fff"
+                font-family="system-ui,sans-serif"
+              >
+                DA
+              </text>
+            </g>
+            <g>
+              <circle cx="157.7" cy="55.4" r="10" fill="#1e5a7a" />
+              <text
+                x="157.7"
+                y="58.9"
+                font-size="9"
+                font-weight="700"
+                text-anchor="middle"
+                fill="#fff"
+                font-family="system-ui,sans-serif"
+              >
+                GA
+              </text>
+            </g>
+            <g>
+              <circle cx="208.8" cy="68.2" r="10" fill="#1e5a7a" />
+              <text
+                x="208.8"
+                y="71.7"
+                font-size="9"
+                font-weight="700"
+                text-anchor="middle"
+                fill="#fff"
+                font-family="system-ui,sans-serif"
+              >
+                KS
+              </text>
+            </g>
+            <line x1="12" y1="276" x2="54.6" y2="276" stroke="#5f6670" stroke-width="2" />
+            <text x="12" y="270" font-size="11" fill="#5f6670" font-family="system-ui,sans-serif">
+              10 miles
+            </text>
+          </svg>
+          <div class="legend">
+            <span><span class="swatch" style="background: var(--d1)"></span>District 1</span
+            ><span><span class="swatch" style="background: var(--d2)"></span>District 2</span
+            ><span><span class="swatch" style="background: var(--d3)"></span>District 3</span
+            ><span><span class="swatch" style="background: var(--d4)"></span>District 4</span>
+          </div>
+          <p class="note">
+            A sketch of where each school is, not a map. Miles are in a straight line.
+          </p>
+        </div>
+        <div>
+          <h2>The suggestion</h2>
+          <div class="cols">
+            <section class="card">
+              <div class="div-head">
+                <span class="swatch" style="background: var(--d1)"></span>
+                <h3>District 1</h3>
+                <span class="pill">6 schools</span>
+              </div>
+              <div class="trip">Longest trip about 25 miles · usual about 15</div>
+              <ul class="rows">
+                <li>
+                  <div class="what">Dunmorrow Academy</div>
+                  <span class="move">Move</span>
+                </li>
+                <li>
+                  <div class="what">
+                    Glimmerstone Academy<span class="from">From District 2</span>
+                  </div>
+                  <span class="move">Move</span>
+                </li>
+                <li>
+                  <div class="what">Kestrelmark STEM</div>
+                  <span class="move">Move</span>
+                </li>
+                <li>
+                  <div class="what">Marrowbrook Prep<span class="from">From District 3</span></div>
+                  <span class="move">Move</span>
+                </li>
+                <li>
+                  <div class="what">Sablewynd Prep</div>
+                  <span class="move">Move</span>
+                </li>
+                <li>
+                  <div class="what">Tamblewick STEM<span class="from">From District 3</span></div>
+                  <span class="move">Move</span>
+                </li>
+              </ul>
+            </section>
+            <section class="card">
+              <div class="div-head">
+                <span class="swatch" style="background: var(--d2)"></span>
+                <h3>District 2</h3>
+                <span class="pill">6 schools</span>
+              </div>
+              <div class="trip">
+                Longest trip about 35 miles · usual about 20
+                <div class="warn">
+                  <b>Past your 30 miles:</b> Vantmesa Collegiate to Nettlewyn Charter.
+                </div>
+              </div>
+              <ul class="rows">
+                <li>
+                  <div class="what">Briarquill Academy</div>
+                  <span class="move">Move</span>
+                </li>
+                <li>
+                  <div class="what">
+                    Ironwhistle Academy<span class="from">From District 3</span>
+                  </div>
+                  <span class="move">Move</span>
+                </li>
+                <li>
+                  <div class="what">Junipine STEM</div>
+                  <span class="move">Move</span>
+                </li>
+                <li>
+                  <div class="what">Nettlewyn Charter<span class="from">From District 1</span></div>
+                  <span class="move">Move</span>
+                </li>
+                <li>
+                  <div class="what">
+                    Vantmesa Collegiate<span class="from">From District 4</span>
+                  </div>
+                  <span class="move">Move</span>
+                </li>
+                <li>
+                  <div class="what">
+                    Yarrowmere Charter<span class="from">From District 3</span>
+                  </div>
+                  <span class="move">Move</span>
+                </li>
+              </ul>
+            </section>
+            <section class="card">
+              <div class="div-head">
+                <span class="swatch" style="background: var(--d3)"></span>
+                <h3>District 3</h3>
+                <span class="pill">6 schools</span>
+              </div>
+              <div class="trip">
+                Longest trip about 40 miles · usual about 20
+                <div class="warn">
+                  <b>Past your 30 miles:</b> Rushfennel STEM to Cobaltine Academy.
+                </div>
+              </div>
+              <ul class="rows">
+                <li>
+                  <div class="what">
+                    Amberwick Collegiate<span class="from">From District 1</span>
+                  </div>
+                  <span class="move">Move</span>
+                </li>
+                <li>
+                  <div class="what">Cobaltine Academy</div>
+                  <span class="move">Move</span>
+                </li>
+                <li>
+                  <div class="what">Fernquill Collegiate</div>
+                  <span class="move">Move</span>
+                </li>
+                <li>
+                  <div class="what">
+                    Pebblewick Charter<span class="from">From District 2</span>
+                  </div>
+                  <span class="move">Move</span>
+                </li>
+                <li>
+                  <div class="what">Rushfennel STEM<span class="from">From District 4</span></div>
+                  <span class="move">Move</span>
+                </li>
+                <li>
+                  <div class="what">Umberfell Prep<span class="from">From District 2</span></div>
+                  <span class="move">Move</span>
+                </li>
+              </ul>
+            </section>
+            <section class="card">
+              <div class="div-head">
+                <span class="swatch" style="background: var(--d4)"></span>
+                <h3>District 4</h3>
+                <span class="pill">6 schools</span>
+              </div>
+              <div class="trip">Longest trip about 30 miles · usual about 15</div>
+              <ul class="rows">
+                <li>
+                  <div class="what">Elderfen Prep</div>
+                  <span class="move">Move</span>
+                </li>
+                <li>
+                  <div class="what">
+                    Hazelmoor Collegiate<span class="from">From District 2</span>
+                  </div>
+                  <span class="move">Move</span>
+                </li>
+                <li>
+                  <div class="what">Lindenquay Academy</div>
+                  <span class="move">Move</span>
+                </li>
+                <li>
+                  <div class="what">Oakmistle Charter</div>
+                  <span class="move">Move</span>
+                </li>
+                <li>
+                  <div class="what">Quarrymoor Charter</div>
+                  <span class="move">Move</span>
+                </li>
+                <li>
+                  <div class="what">Willowquill Prep<span class="from">From District 1</span></div>
+                  <span class="move">Move</span>
+                </li>
+              </ul>
+            </section>
+          </div>
+          <div class="sticky">
+            <b>13 schools move.</b> Nothing changes until you press Use these districts.
+            <div class="actions">
+              <a class="btn main" href="#">Use these districts</a
+              ><a class="btn" href="#">Suggest again</a><a class="skip" href="#">Cancel</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </body>
+</html>

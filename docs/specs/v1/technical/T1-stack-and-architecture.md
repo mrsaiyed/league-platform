@@ -20,6 +20,7 @@ What the product is built from, how the pieces fit, and why. Written so a non-en
 | Email             | **Resend**; templates are plain TypeScript for now, React Email once the web app's React is in (record 023)                                                                                           | A service whose whole job is getting email delivered                                                                       |
 | Payments          | **Stripe**: Invoicing for what leagues pay us, Connect for leagues' fees, Checkout for card pages                                                                                                     | We never see or store a card number                                                                                        |
 | Hosting           | Two containers built from one image, **web** and **worker**, on **Render**. **Cloudflare** in front.                                                                                                  | Two programs, one codebase, one database, with a shield and a cache in front                                               |
+| Places and miles  | **Our own**: straight-line miles between places found in two bundled public US Census tables (ZIP codes and towns), on the server; no maps service yet (T-1091, T-1092)                               | How far apart teams are, with no vendor and no cost; driving times from a paid maps service wait for the founder           |
 | Input checking    | **Zod** schemas shared by browser and server                                                                                                                                                          | Every piece of incoming data is checked against a written shape                                                            |
 | Tests             | **Vitest** for logic and database tests, **Playwright** for real-browser tests                                                                                                                        | Already partly in use in this repository                                                                                   |
 | Monitoring        | **Sentry** for errors, an uptime checker, structured logs; logs and error reports go through our own `packages/observability`, with no logging library, and Sentry waits for its account (record 109) | We hear about a problem before a customer tells us                                                                         |
@@ -127,6 +128,8 @@ One database with a `league_id` on every row, not a database per league. A thous
 
 **T-14 (agreed, delegated): every outside service sits behind a small interface of our own.** The rest of the code says "send this email" or "publish this game update", not "call Resend" or "call Supabase Realtime". Replacing a vendor means rewriting one small adapter. The storage layer of the current tracker is already built this way.
 
+**T-1091:** the same holds for travel: rules ask a travel estimator "how far apart are these places", and today's answer is worked out by our own straight-line adapter. A maps service's driving minutes would be a second adapter (`docs/design/divisions-by-place.md` §10), chosen by the founder because it costs money.
+
 The hardest thing to move would be the database, and PostgreSQL runs everywhere.
 
 ## 8. What it costs to run (estimates, to be verified at build time)
@@ -140,7 +143,7 @@ The hardest thing to move would be the database, and PostgreSQL runs everywhere.
 | Sentry and uptime checks                  | $0 to $30         | $30 to $60              |
 | **Total**                                 | **under $150**    | **under $450**          |
 
-These are from my knowledge of typical pricing, not quotes. Stripe has no monthly cost; it takes a share of each payment.
+These are from my knowledge of typical pricing, not quotes. Not in the table: a maps service for driving times (S-406), roughly $0 to $50 a month for the first hundred leagues if the founder chooses one; the first cut needs none. Stripe has no monthly cost; it takes a share of each payment.
 
 ## 9. What happens to the code we already have
 

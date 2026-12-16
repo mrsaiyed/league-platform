@@ -179,7 +179,9 @@ The tracker, live game pages, schedule and season totals for Al-Hadi varsity, wi
 
 Fuller basketball statistics (S-17) · phone push notifications (N-14) · open chats where everyone can talk (N-15, step 2) · a league's own trophy (C-5) · live tracking for a second sport · written game recaps (N-6) · captains drafting from their phones (S-13) · double elimination, best-of series and pool play (S-4) · more languages.
 
-Also after stage 6 (the 2.105 audit, finding L11; step 2.141): referees and officials (S-14) · availability polls (S-15) · scheduling that thinks of travel between venues (S-19) · video attached to plays (S-20) · text messages and "live now" alerts (P8 line 112) · a league's own sending domain (P8 line 108) · a league's own code (P5 line 13) · sharing a design (P5 line 36) · club pages (P5 line 142) · eligibility records (P9 line 106) · roles a league builds itself (P4 line 50) · a second database region (T-168).
+Scheduling that thinks of travel (S-19) was here until the founder brought it forward on 2026-12-16: stage 2, section X, steps 2.351 to 2.362.
+
+Also after stage 6 (the 2.105 audit, finding L11; step 2.141): referees and officials (S-14) · availability polls (S-15) · video attached to plays (S-20) · text messages and "live now" alerts (P8 line 112) · a league's own sending domain (P8 line 108) · a league's own code (P5 line 13) · sharing a design (P5 line 36) · club pages (P5 line 142) · eligibility records (P9 line 106) · roles a league builds itself (P4 line 50) · a second database region (T-168).
 
 **A sport definition (L14).** Before a second sport, a sport becomes a "sport definition" declared as data, with its periods, statistics and standings defaults (B-6; P1 line 80; T5 lines 141 to 144); today a program carries a `sport_key` and basketball's lists live where each step needed them.
 
