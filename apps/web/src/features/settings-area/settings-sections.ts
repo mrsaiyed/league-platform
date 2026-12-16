@@ -131,6 +131,9 @@ export const settingPlaces: Readonly<Record<string, SettingPlace>> = {
     row: 'start-page',
     values: { leagueHome: 'leagueHome', myTeam: 'ownTeam' },
   },
+  // Season (step 2.356, T-1100): how far a long trip is, and the nights kept free of one.
+  'travel.longTripMiles': { section: 'season', row: 'long-trip', line: true },
+  'travel.schoolNights': { section: 'season', row: 'school-nights', line: true },
   // Features (step 2.174, P4 §6, S-331): the feature switches, each on or off.
   'site.playerPages': {
     section: 'features',
@@ -233,8 +236,10 @@ export type SeasonPanel = keyof typeof seasonPanelPlaces;
 /** The sections that have something on League settings, and on Season settings. */
 export const leaguePageSections: readonly SettingsSection[] = settingsSections.filter(
   (section) =>
-    Object.values(leaguePanelPlaces).some((place) => place === section) ||
-    Object.values(settingPlaces).some((place) => place.section === section),
+    // Season's own section holds league settings too (step 2.356), drawn on Season settings.
+    sectionHome(section) === 'settings' &&
+    (Object.values(leaguePanelPlaces).some((place) => place === section) ||
+      Object.values(settingPlaces).some((place) => place.section === section)),
 );
 export const seasonPageSections: readonly SettingsSection[] = settingsSections.filter((section) =>
   Object.values(seasonPanelPlaces).some((place) => place === section),
@@ -252,8 +257,11 @@ export const seasonPartsOf = <Part extends SeasonPanel>(
  * Standings on Season settings (`admin/season`), each at `?section=<id>`. The season's own
  * part of Scoring and stats is on Season settings at `?section=scoring`, linked from League's.
  */
-export const sectionHome = (section: SettingsSection): 'settings' | 'season' =>
-  section === 'season' || section === 'game' || section === 'standings' ? 'season' : 'settings';
+export function sectionHome(section: SettingsSection): 'settings' | 'season' {
+  return section === 'season' || section === 'game' || section === 'standings'
+    ? 'season'
+    : 'settings';
+}
 
 /** A section named in an address (`?section=`), or nothing when it names none. */
 export const sectionNamed = (value: unknown): SettingsSection | undefined =>

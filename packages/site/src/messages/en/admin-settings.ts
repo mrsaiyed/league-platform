@@ -11,6 +11,7 @@ export const enAdminSettings = {
   'adminSettings.area.site': 'Public site',
   'adminSettings.area.statistics': 'Statistics',
   'adminSettings.area.teams': 'Team statistics',
+  'adminSettings.area.travel': 'Travel',
   'adminSettings.awards.add': 'Add an award',
   'adminSettings.awards.award': 'Award',
   'adminSettings.awards.cadence': 'Given',
@@ -77,6 +78,14 @@ export const enAdminSettings = {
     'That picture is too large a file even made smaller: a logo can be at most 64 KB. Choose a simpler picture.',
   'adminSettings.crest.unreadable':
     'This browser cannot show that file as a picture. Choose another.',
+  'adminSettings.day.0': 'Sunday',
+  'adminSettings.day.1': 'Monday',
+  'adminSettings.day.2': 'Tuesday',
+  'adminSettings.day.3': 'Wednesday',
+  'adminSettings.day.4': 'Thursday',
+  'adminSettings.day.5': 'Friday',
+  'adminSettings.day.6': 'Saturday',
+  'adminSettings.days.none': 'No nights',
   'adminSettings.default': 'We start every league on: {value}.',
   'adminSettings.defaultMark': '{choice} (where every league starts)',
   'adminSettings.done.archived':
@@ -889,4 +898,12 @@ export const enAdminSettings = {
   'setting.teams.startingStatsLevel.name': "Who sees a new team's statistics",
   'setting.teams.startingStatsLevel.option.everyone': 'Everyone',
   'setting.teams.startingStatsLevel.option.staff': "Only the team's staff and the league's admins",
+  'setting.travel.longTripMiles.label':
+    'How far a trip must be, in miles, to count as a long one. Warnings about long trips and the schedule maker use it to flag long trips and to share them out.',
+  'setting.travel.longTripMiles.line': 'A trip over this many miles is long',
+  'setting.travel.longTripMiles.name': 'A long trip is over (miles)',
+  'setting.travel.schoolNights.label':
+    'The nights of the week when teams should not have a long trip, such as school nights. Tick none to keep no night free of long trips.',
+  'setting.travel.schoolNights.line': 'None ticked: no night is kept free',
+  'setting.travel.schoolNights.name': 'No long trips on school nights',
 } as const;
