@@ -316,3 +316,48 @@ export type SchedulingTx = CommandTx & {
   readonly access: AccessReader;
   readonly activity: ActivityLog;
 };
+
+/** A point on the earth in degrees (T-1091); a place's point is found when it is saved (T-1093). */
+export type PlacePoint = { readonly lat: number; readonly lon: number };
+
+/** One place the finder found: a ZIP code (no state), or a town with its state's two letters. */
+export type FoundPlace = {
+  readonly name: string;
+  readonly state: string | null;
+  readonly point: PlacePoint;
+};
+
+/** What `PlaceFinder.find` answers (T-1092): one place, several to choose from, or nothing. */
+export type PlaceFound =
+  | { readonly kind: 'found'; readonly place: FoundPlace }
+  | { readonly kind: 'choices'; readonly choices: readonly FoundPlace[] }
+  | { readonly kind: 'not-found' };
+
+/**
+ * Finds a place from what an admin typed: a ZIP code, or "Town, ST", or a town alone that
+ * only one state has (else the choices). The adapter lives in packages/providers.
+ */
+export type PlaceFinder = {
+  readonly find: (text: string) => PlaceFound;
+};
+
+/** Two places to measure between. */
+export type TravelPair = { readonly from: PlacePoint; readonly to: PlacePoint };
+
+/**
+ * How far and how long one trip is (T-1091): `minutes` is empty and `kind` is
+ * `straight-line` until a maps adapter exists.
+ */
+export type TravelEstimate = {
+  readonly miles: number;
+  readonly minutes: number | null;
+  readonly kind: 'straight-line' | 'road';
+};
+
+/**
+ * "How far apart are these places", for a list of pairs, so a paid distance-matrix service
+ * can fit later with one request for the list (T-1091). One answer for each pair, in order.
+ */
+export type TravelEstimator = {
+  readonly estimate: (pairs: readonly TravelPair[]) => readonly TravelEstimate[];
+};

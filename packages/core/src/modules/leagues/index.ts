@@ -351,7 +351,6 @@ export {
   type LongestTrip,
   type MilesBetween,
   type PlacedTeam,
-  type PlacePoint,
 } from './rules/division-trips.ts';
 export {
   newGroupKey,
