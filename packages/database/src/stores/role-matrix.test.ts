@@ -847,7 +847,21 @@ const teamCommandRows: readonly Row[] = [
   ...teamRows(
     'teams.list_school_places',
     "see where a season's schools are",
-    async (league, program) => ({ seasonId: await seasonIn(league, program) }),
+    // A school with a team of the season, so a school's fields are given and checked.
+    async (league, program) => {
+      const seasonId = await seasonIn(league, program);
+      const teamId = await newTeam(pglite, league.leagueId, seasonId);
+      const made = await pglite.query<{ id: string }>(
+        `insert into public.clubs (league_id, slug, name) values ($1, $2, 'School') returning id`,
+        [league.leagueId, `school-${randomUUID().slice(0, 8)}`],
+      );
+      await pglite.query(`update public.teams set club_id = $1 where league_id = $2 and id = $3`, [
+        made.rows[0]?.id,
+        league.leagueId,
+        teamId,
+      ]);
+      return { seasonId };
+    },
     (c, i) => listSchoolPlaces(c, i, teamsDeps),
   ),
   ...teamRows(
