@@ -1,16 +1,16 @@
 // Step 2.354, part 2: Admin → Teams → "Where schools are" (S-416), in a real browser at phone
 // width (390), against the web app on its made-up database (APP_ENV=test,
 // LOCAL_DATA=made-up-database) with 24 made-up schools made at start through the product's
-// own commands (LOCAL_SCHOOLS=24: `teams.create_club`, each with a team). Nothing leaves this
+// own commands (LOCAL_SCHOOLS=24: `teams.create_club`, the seed teams first). Nothing leaves this
 // computer; every league, school and person is made up. Builds the app first unless given
 // --no-build.
 //
 // The seed league's owner, signed in by the made-up people's page:
-// - reads "0 of 30 schools have a place" (24 schools and the 6 seed teams in no school);
+// - reads "0 of 24 schools have a place" (the seed season's 6 teams and 18 new ones, each in a school);
 // - pastes 23 lines (a school's name, then its ZIP code), one line naming no school and one
-//   school with a town of two ("Salado"): reads "23 of 30", the no-school line listed back
+//   school with a town of two ("Salado"): reads "23 of 24", the no-school line listed back
 //   unsaved with why, the list kept, and the two-choice town asked on the page;
-// - picks "Salado, TX" and reads "24 of 30 schools have a place";
+// - picks "Salado, TX" and reads "24 of 24 schools have a place";
 // - taps a school's save twice at once: the second tap says nothing of "changed".
 // A visitor (signed out) and a scorekeeper are shown none of it. Pictures of the page at the
 // four sizes go to test-results/. The page passes the accessibility checks and nothing
@@ -137,8 +137,8 @@ if (browser !== null) {
         String(response?.status()),
       );
       note(
-        'it says "0 of 30 schools have a place"',
-        (await countSaid(page)) === '0 of 30 schools have a place',
+        'it says "0 of 24 schools have a place"',
+        (await countSaid(page)) === '0 of 24 schools have a place',
         await countSaid(page),
       );
       const problems = await accessibilityProblems(page);
@@ -170,8 +170,8 @@ if (browser !== null) {
       );
       await page.reload();
       note(
-        'it says "23 of 30 schools have a place"',
-        (await countSaid(page)) === '23 of 30 schools have a place',
+        'it says "23 of 24 schools have a place"',
+        (await countSaid(page)) === '23 of 24 schools have a place',
         await countSaid(page),
       );
     });
@@ -186,8 +186,8 @@ if (browser !== null) {
         .waitFor();
       await page.reload();
       note(
-        'it says "24 of 30 schools have a place"',
-        (await countSaid(page)) === '24 of 30 schools have a place',
+        'it says "24 of 24 schools have a place"',
+        (await countSaid(page)) === '24 of 24 schools have a place',
         await countSaid(page),
       );
     });
@@ -200,6 +200,38 @@ if (browser !== null) {
         'the second tap says nothing of "changed"',
         !(await row.innerText()).includes('Someone changed this'),
       );
+    });
+    await step('with scripts off: the page draws and a pasted list saves', async () => {
+      const off = await browser.newContext({
+        viewport: phone,
+        javaScriptEnabled: false,
+        storageState: owner,
+      });
+      const plain = await off.newPage();
+      plain.setDefaultTimeout(60_000);
+      const response = await plain.goto(placesAt);
+      note('with scripts off, the page answers', response?.status() === 200);
+      note(
+        'with scripts off, it says "24 of 24 schools have a place"',
+        (await countSaid(plain)) === '24 of 24 schools have a place',
+        await countSaid(plain),
+      );
+      const typed = `${school(2)}, 76544\nNowhere Academy, 76544`;
+      await plain.getByLabel('The list').fill(typed);
+      await Promise.all([
+        plain.waitForLoadState('load'),
+        plain.getByRole('button', { name: 'Save the list' }).click(),
+      ]);
+      await plain.getByText('Saved 1 place.').waitFor();
+      note(
+        'with scripts off, the line naming no school is listed back unsaved',
+        (await plain.locator('main').innerText()).includes('Nowhere Academy, 76544'),
+      );
+      note(
+        'with scripts off, the list is kept in its box',
+        (await plain.getByLabel('The list').inputValue()) === typed,
+      );
+      await off.close();
     });
     mkdirSync('test-results', { recursive: true });
     for (const size of sizes) {

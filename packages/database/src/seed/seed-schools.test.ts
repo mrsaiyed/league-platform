@@ -21,21 +21,31 @@ describe('made-up schools (LOCAL_SCHOOLS)', () => {
     await expect(addSeedSchools(pglite, 61)).rejects.toThrow('1 to 60');
   });
 
-  it('gives each current season that many schools, each with one team and no place', async () => {
-    await addSeedSchools(pglite, 3);
-    const { rows } = await pglite.query<{ seasons: number; schools: number; placed: number }>(
-      `select count(distinct teams.season_id)::int as seasons,
-              count(distinct clubs.id)::int as schools,
+  it('gives each current season that many schools, its own teams first, none left out, no place', async () => {
+    await addSeedSchools(pglite, 24);
+    const { rows } = await pglite.query<{ season_id: string; schools: number; placed: number }>(
+      `select teams.season_id, count(distinct clubs.id)::int as schools,
               count(clubs.place_text)::int as placed
        from clubs join teams on teams.club_id = clubs.id and teams.league_id = clubs.league_id
-       where clubs.slug like 'made-up-school-%'`,
+       where clubs.slug like 'made-up-school-%' and teams.deleted_at is null
+       group by teams.season_id order by teams.season_id`,
     );
-    const current = await pglite.query<{ n: number }>(
-      `select count(*)::int as n from seasons join leagues on leagues.id = seasons.league_id
-       where seasons.is_current and seasons.deleted_at is null and leagues.deleted_at is null`,
+    const current = await pglite.query<{ id: string; own: number; lone: number }>(
+      `select seasons.id,
+              (select count(*)::int from teams where teams.season_id = seasons.id
+                 and teams.deleted_at is null and teams.name not like 'Made-up School %') as own,
+              (select count(*)::int from teams where teams.season_id = seasons.id
+                 and teams.deleted_at is null and teams.club_id is null) as lone
+       from seasons join leagues on leagues.id = seasons.league_id
+       where seasons.is_current and seasons.deleted_at is null and leagues.deleted_at is null
+       order by seasons.id`,
     );
-    const seasons = current.rows[0]?.n ?? 0;
-    expect(seasons).toBeGreaterThan(0);
-    expect(rows[0]).toEqual({ seasons, schools: 3 * seasons, placed: 0 });
+    expect(current.rows.length).toBeGreaterThan(0);
+    // The seed's own teams are in the made-up schools: at least one season has some.
+    expect(current.rows.some((season) => season.own > 0)).toBe(true);
+    expect(current.rows.map((season) => season.lone)).toEqual(current.rows.map(() => 0));
+    expect(rows).toEqual(
+      current.rows.map((season) => ({ season_id: season.id, schools: 24, placed: 0 })),
+    );
   });
 });

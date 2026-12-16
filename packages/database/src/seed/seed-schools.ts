@@ -1,9 +1,11 @@
 // Made-up schools for "Where schools are" (step 2.354, part 2, S-416): the seed has no
 // school (club) and no screen makes one, so a browser test asks for some at start
-// (LOCAL_SCHOOLS). Each seed league's current season gains that many teams, each in a school
-// of its own, made through the product's own commands (`teams.create_team`,
-// `teams.create_club`, `teams.set_team_club`) as the league's owner. No place is set: the
-// page under test sets them. Every name is made up.
+// (LOCAL_SCHOOLS). Each seed league's current season gets that many schools, made through the
+// product's own commands (`teams.create_team`, `teams.create_club`, `teams.set_team_club`) as
+// the league's owner: the season's own teams (in no school, by name) go first, one in each
+// school, and each school left gains a new team. So with as many schools as the season has
+// teams or more, no team is in no school (part 3: "24 of 24 schools have a place"). No place
+// is set: the page under test sets them. Every name is made up.
 import type { PGlite } from '@electric-sql/pglite';
 import {
   createClub,
@@ -37,7 +39,7 @@ function must<T>(what: string, result: { ok: true; value: T } | { ok: false; err
   return result.value;
 }
 
-/** "Made-up School 01" and its team "Made-up School 01 Team", in each current season. */
+/** "Made-up School 01" and on, each with a team of the season, in each current season. */
 export async function addSeedSchools(pglite: PGlite, count: number): Promise<void> {
   if (!Number.isInteger(count) || count < 1 || count > mostSeedSchools) {
     throw new Error(`Made-up schools: a count from 1 to ${mostSeedSchools} is needed.`);
@@ -75,27 +77,47 @@ export async function addSeedSchools(pglite: PGlite, count: number): Promise<voi
       accountId: row.owner_account_id,
       requestId: 'seed-schools',
     };
+    const own = await pglite.query<{ id: string; version: number }>(
+      `select id, version from teams
+       where league_id = $1 and season_id = $2 and deleted_at is null and club_id is null
+       order by name, id`,
+      [row.league_id, row.season_id],
+    );
     for (let n = 1; n <= count; n += 1) {
       const two = String(n).padStart(2, '0');
       const name = `Made-up School ${two}`;
-      const { teamId } = must(
-        'a team',
-        await createTeam(
-          owner,
-          {
-            seasonId: row.season_id,
-            name: `${name} Team`,
-            shortName: `made-up-school-${two}-team`,
-            statsVisibility: 'everyone',
-          },
-          deps,
-        ),
-      );
+      const ownTeam = own.rows[n - 1];
+      const { teamId, version } = ownTeam
+        ? { teamId: ownTeam.id, version: ownTeam.version }
+        : { ...(await newTeam(owner, row.season_id, name, two, deps)), version: 1 };
       const { clubId } = must(
         'a school',
         await createClub(owner, { name, shortName: `made-up-school-${two}` }, deps),
       );
-      must('a team in its school', await setTeamClub(owner, { teamId, version: 1, clubId }, deps));
+      must('a team in its school', await setTeamClub(owner, { teamId, version, clubId }, deps));
     }
   }
+}
+
+/** "Made-up School 01 Team": a new team of the season, for a school no seed team fills. */
+async function newTeam(
+  owner: CommandContext,
+  seasonId: string,
+  name: string,
+  two: string,
+  deps: CommandDeps<SchoolsTx>,
+): Promise<{ teamId: string }> {
+  return must(
+    'a team',
+    await createTeam(
+      owner,
+      {
+        seasonId,
+        name: `${name} Team`,
+        shortName: `made-up-school-${two}-team`,
+        statsVisibility: 'everyone',
+      },
+      deps,
+    ),
+  );
 }
