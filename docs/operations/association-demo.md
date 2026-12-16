@@ -172,6 +172,17 @@ The league has under-18s, so it cannot be published until its privacy choices ar
 
 Then look at a public page signed out (a private window): no full surname anywhere, no player page, and statistics only for Al-Hadi's school.
 
+## Places and travel (the seed has them; the screens come later)
+
+The practice run's made-up Larkvale league (`npm run seed`) has all its 24 schools placed: each school has an invented town (its first name word and “TX”, like “Rushfennel, TX”), its gym has an invented point and an invented ZIP code, and each team has its gym as its home. Nothing was looked up and no real town, ZIP code or street is used (design: `docs/design/divisions-by-place.md`, section 9). The seed counts 24 placed schools and refuses to load fewer. **The screens that show any of this are not built yet**: they come in steps 2.354 (Admin, Teams: where a team is, and “Where schools are”), 2.357 (the Districts page), 2.358 (Suggest and Use), 2.360 (the generate screen). Until then the points are only in the database; this is what the steps will show once those screens are in, and the words below are the design's, not yet on a screen:
+
+1. **Districts.** Season, Districts says under each district its longest trip. District 4 is the long one: Vantmesa Collegiate to Rushfennel STEM, about 75 miles, past the league's long-trip figure, with a warning. The other districts' longest trips are about 50, 35 and 45 miles.
+2. **Suggest.** Ask for 4 districts of even size. The page shows the longest trips of the suggestion (about 25, 35, 40 and 30 miles), beside today's, and that 13 of the 24 schools would move. Nothing changes yet.
+3. **Use.** Press the button that uses the suggestion: 13 schools move, and the longest trip of any district falls to about 40 miles. Only now is anything saved.
+4. **Generate.** Make a schedule for District 3 with travel on: each school's home games are at its own gym, the long trips are shared and kept off the school nights you choose, and a game between the two farthest schools is offered a gym in between.
+
+Miles are in a straight line; driving is longer. All of this is staff only: no public page shows a place.
+
 ## The practice run
 
 The whole chain is practised on the made-up association, Larkvale, and a made-up backup, by one test. In this project's folder:
