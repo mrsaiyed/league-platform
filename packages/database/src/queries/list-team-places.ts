@@ -18,11 +18,13 @@ export async function listTeamPlaces(
 ): Promise<readonly TeamPlaceRow[]> {
   let query = transactionOf(scope)
     .selectFrom('teams as t')
+    // Each join follows the composite key 0070 stores (league_id with the id), so a home
+    // venue or a school is always the team's own league's; the where keeps the team's.
     .leftJoin('venues as v', (join) =>
-      join.onRef('v.id', '=', 't.home_venue_id').on('v.league_id', '=', scope.leagueId),
+      join.onRef('v.id', '=', 't.home_venue_id').onRef('v.league_id', '=', 't.league_id'),
     )
     .leftJoin('clubs as c', (join) =>
-      join.onRef('c.id', '=', 't.club_id').on('c.league_id', '=', scope.leagueId),
+      join.onRef('c.id', '=', 't.club_id').onRef('c.league_id', '=', 't.league_id'),
     )
     .select([
       't.id as team_id',
@@ -46,6 +48,8 @@ export async function listTeamPlaces(
     'teamId' in where
       ? query.where('t.id', '=', where.teamId)
       : query.where('t.season_id', '=', where.seasonId).where('t.deleted_at', 'is', null);
+  // Bounded: one team by id, or the teams of one season not in the bin, which the nearest
+  // and farthest need whole (a season holds a league's teams of one program).
   const rows = await query.orderBy('t.name').orderBy('t.id').execute();
   return rows.map((row) => ({
     teamId: row.team_id,

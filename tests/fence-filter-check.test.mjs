@@ -89,9 +89,10 @@ const run = (...args) => execFileSync(process.execPath, [script, ...args], { enc
  * its own cases catch (171). Step 2.323 put-sponsor-logo.ts, an insert as put-logo.ts whose
  * delete goes through remove-sponsor-logo.ts, whose filter is caught (172).
  * Step 2.251 two form-answer queries keyed by the league and the holder together, whose
- * isolation cases catch a dropped filter (174; reviewed in the step's Opus review).
+ * isolation cases catch a dropped filter (174; reviewed in the step's Opus review). Step
+ * 2.353 fix 1 insert-club.ts, a plain insert of the scope's own league id, as insert-team.ts (175).
  */
-const reviewedExcused = 174;
+const reviewedExcused = 175;
 
 /** The audit's confirmed gaps, by name, each with the start of the filter it takes out. */
 const gaps = [
