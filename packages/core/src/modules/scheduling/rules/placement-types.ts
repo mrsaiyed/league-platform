@@ -8,6 +8,7 @@ import type {
   PairingsError,
   TeamUnavailableDate,
 } from './pairing-types.ts';
+import type { PlacePoint, TravelEstimator } from '../ports.ts';
 import type { PlannedRound, ScheduleGame, ScheduleState } from './schedule-types.ts';
 
 /** A court games can be played on. `court` is the canonical court name, compared exactly. */
@@ -60,6 +61,42 @@ export type PlacementInput = {
    * page calls it by the league's word and its number. Rounds kept from `current` keep theirs.
    */
   roundLabel?: (roundNumber: number) => string | null;
+  /**
+   * Travel (P7 §4.1 "Travel", T-1097; S-409 to S-412). Absent, generating is exactly as
+   * before. Present, it is weighed beside the fairness rules and never refuses a game.
+   */
+  travel?: PlacementTravel;
+};
+
+/** A team's place and home gym, as the schedule maker reads them (S-404, S-412). */
+export type TravelTeam = {
+  teamId: string;
+  /** Null: no place yet; the team is left out of every mile figure. */
+  point: PlacePoint | null;
+  /** The venue of its home gym, or null. Used only when one of its courts is ticked. */
+  homeVenueId: string | null;
+};
+
+/** A venue of the league and its place (from its ZIP code), or null. */
+export type TravelVenue = { venueId: string; point: PlacePoint | null };
+
+/** The travel part of `PlacementInput` (T-1097). */
+export type PlacementTravel = {
+  /** Teams not listed have no place and no home gym. */
+  teams: readonly TravelTeam[];
+  /** Every venue of the league, ticked or not: a gym in between may be one not ticked. */
+  venues: readonly TravelVenue[];
+  /** The league's "A long trip is over" figure in miles (S-408); a trip past it is long. */
+  longTripMiles: number;
+  /** "Share long trips fairly" (S-409). */
+  shareLongTripsFairly: boolean;
+  /** "No long trips on school nights" (S-410), with the nights the admin picked: 0 is Sunday. */
+  noLongTripsOnSchoolNights: boolean;
+  schoolNights: readonly number[];
+  /** "Offer a gym in between" (S-411). */
+  offerGymInBetween: boolean;
+  /** How far apart two places are (T-1091): asked once, for every pair at the start. */
+  estimator: TravelEstimator;
 };
 
 export type PlacementError =
