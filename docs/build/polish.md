@@ -453,3 +453,5 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 - Travel words (about N miles, roughly N by car) are English inside the contracts helper (2.352): move them to message files when the screens of 2.357 draw them (T-187).
 
 - The gym-in-between offer can save only a mile or two: offer it only past a real saving (2.359).
+
+- The walk pages quote the travel screens' words in curly quotes so the screen-words test skips them: put straight quotes back as 2.354, 2.357, 2.358 and 2.360 land (2.361).

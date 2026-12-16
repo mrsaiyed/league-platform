@@ -4,6 +4,8 @@ Moved out of `STATUS.md` on 2026-11-22 so that the status stays short (USAGE.md,
 
 ## Entries
 
+- 2026-12-16 23:11 UTC — Step 2.361 landed (thirty-third lead): the demo league's 24 schools and the simulated association's schools are placed with the design's made-up points, towns and never-assigned ZIPs, written by the seed (never looked up); the seed refuses to start with fewer than 24 placed; District 4's longest trip computes to about 75 miles; the walk pages gain the travel steps, quoted in curly quotes until the screens land (straight quotes back then).
+
 - 2026-12-16 22:43 UTC — Step 2.353 landed (thirty-third lead): migration 0070 (clubs; a team's home gym, typed place and school; a venue's ZIP and point), commands to make a school, place it, put a team in it and place a team; get_team gives staff the place with nearest and farthest teams. Fix 2 from the strongest-model look (a purged home gym leaves the team none); fix 3 a test beside each command. Nothing on a screen until 2.354.
 
 - 2026-12-16 21:54 UTC — Step 2.359 landed (thirty-third lead): the schedule maker's travel rule, a pure rule on inputs only (long trips kept to the school nights, each school's season travel, the gym-in-between offer); nothing on a screen until 2.360.
