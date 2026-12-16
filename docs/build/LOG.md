@@ -4,6 +4,8 @@ Moved out of `STATUS.md` on 2026-11-22 so that the status stays short (USAGE.md,
 
 ## Entries
 
+- 2026-12-16 19:50 UTC — Step 2.355 landed: proposeDivisions and divisionTrips in the leagues module (pure; the made-up association a test fixture); S-423 Decided for you (divisions shared among keep-apart groups by number of teams), T-1109. Districts 2 and 3 come out the other way round from the mock: 2.358 checks figures, not order.
+
 - 2026-12-16 19:12 UTC — Step 2.351 landed: the design (docs/design/divisions-by-place.md, five mock pictures), the spec changes (P7 §2.1 and §4.1, P4, T1, T2, T3, T8, T10), S-404 to S-413 Decided for you, T-1091 to T-1100, steps 2.352 to 2.362 in section X; S-19 folded Agreed on the founder's words by the lead (b029d3372).
 
 - 2026-12-07 19:33 UTC — Step 2.350 landed (lane/2.350-plaque-air, 5a1155d; by the lead): from the window's check of 2.349: with two lines on the trophy's plaque each is held to the old plaque's size (0.155 of its height), so the name's descenders no longer meet "Champions"; the walk's step 10 names League settings, League, "League logo" (an SVG is taken) and its F-1 row "Its logo" reads yes. No new picture taken: the window looks on the founder's export.
