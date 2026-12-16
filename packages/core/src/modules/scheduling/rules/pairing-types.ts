@@ -110,4 +110,60 @@ export type FairnessIssue =
   | { rule: 'games-per-team'; teamId: string; expected: number; actual: number }
   | { rule: 'team-unavailable-date'; teamId: string; date: string; gameId: string };
 
-export type FairnessReport = { teams: TeamFairness[]; issues: FairnessIssue[] };
+export type FairnessReport = {
+  teams: TeamFairness[];
+  issues: FairnessIssue[];
+  /** Only when the schedule was generated with travel (T-1097). */
+  travel?: TravelReport;
+};
+
+/** One team's travel for the season (P7 §4.2; staff only, S-405). */
+export type TeamTravel = {
+  teamId: string;
+  /** False: the team has no place; its figures are 0 and the screen names it. */
+  placed: boolean;
+  /** Games in which this team's own trip is past the long-trip figure. */
+  longTripsAway: number;
+  /** Its games in which either team's trip is past the long-trip figure. */
+  longPairings: number;
+  /** Its trips of the season, there and back, in straight-line miles, exact. */
+  seasonMiles: number;
+};
+
+/** A travel wish the schedule could not keep (S-409): listed, never a refusal. */
+export type TravelIssue =
+  /** A home game away from the home team's ticked home gym (S-412). */
+  | { rule: 'home-game-at-home-gym'; gameId: string; teamId: string; venueId: string | null }
+  /** A long trip on a school night: no other night was free (S-410). */
+  | { rule: 'no-long-trips-on-school-nights'; gameId: string; date: string }
+  /** A team that makes every long trip of its long pairings, two or more (S-409). */
+  | {
+      rule: 'share-long-trips-fairly';
+      teamId: string;
+      longTripsAway: number;
+      longPairings: number;
+    };
+
+/**
+ * A gym in between (S-411): a venue of the league where both teams' trips are shorter than
+ * the game's longer trip, the one with the least miles of the two together. Only offered.
+ */
+export type GymOffer = {
+  gameId: string;
+  venueId: string;
+  homeTeamMiles: number;
+  awayTeamMiles: number;
+  /** The game's longer trip as it is placed. */
+  longerMiles: number;
+};
+
+/** The fairness report's travel part (T-1097). Miles are exact; a screen rounds them (S-406). */
+export type TravelReport = {
+  longTripMiles: number;
+  teams: TeamTravel[];
+  /** Games with a long trip, and how many of them are on a school night (0 with the rule off). */
+  longTrips: number;
+  longTripsOnSchoolNights: number;
+  issues: TravelIssue[];
+  offers: GymOffer[];
+};
