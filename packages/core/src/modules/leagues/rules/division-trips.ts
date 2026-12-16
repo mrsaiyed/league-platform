@@ -6,6 +6,7 @@
 // out of every figure; a division with fewer than two placed teams has no trip at all.
 
 /** Where a team is: the point its place was found at when it was saved (S-404). */
+/** The same shape as scheduling's PlacePoint (the core index exports that one). */
 export type PlacePoint = { readonly lat: number; readonly lon: number };
 
 /** About how many miles between two places; the travel estimator answers it. */
