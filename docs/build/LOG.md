@@ -4,6 +4,8 @@ Moved out of `STATUS.md` on 2026-11-22 so that the status stays short (USAGE.md,
 
 ## Entries
 
+- 2026-12-16 22:43 UTC — Step 2.353 landed (thirty-third lead): migration 0070 (clubs; a team's home gym, typed place and school; a venue's ZIP and point), commands to make a school, place it, put a team in it and place a team; get_team gives staff the place with nearest and farthest teams. Fix 2 from the strongest-model look (a purged home gym leaves the team none); fix 3 a test beside each command. Nothing on a screen until 2.354.
+
 - 2026-12-16 21:54 UTC — Step 2.359 landed (thirty-third lead): the schedule maker's travel rule, a pure rule on inputs only (long trips kept to the school nights, each school's season travel, the gym-in-between offer); nothing on a screen until 2.360.
 
 - 2026-12-16 20:20 UTC — Step 2.352 landed: the Census 2026 Gazetteer ZIP (33,791) and town (32,363) tables in providers/travel with a fetch script and pinned hashes; PlaceFinder and TravelEstimator ports in scheduling, the straight-line adapter, the words helper in contracts (about N miles; roughly N by car, S-421 Decided for you); T-1106 to T-1108.
