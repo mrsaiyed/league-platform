@@ -1410,6 +1410,8 @@ const ROUTES = {
   '/[league]/admin/site': () => '/north-valley/admin/site',
   '/[league]/admin/standings': () => '/north-valley/admin/standings',
   '/[league]/admin/teams': () => '/north-valley/admin/teams',
+  // Step 2.354: Where schools are (each school's or lone team's place box, the pasted list).
+  '/[league]/admin/teams/places': () => '/north-valley/admin/teams/places',
   '/[league]/admin/teams/[team]': () => teamAdmin,
   '/[league]/games/[game]': () => `/north-valley/games/${liveGame}`,
   // The invitation's accept page (step 2.97): no link held, so the one "does not work" page.
