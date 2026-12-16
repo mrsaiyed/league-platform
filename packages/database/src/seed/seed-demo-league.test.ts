@@ -23,6 +23,7 @@ import { applyMigrations, pgliteDriver } from '../migrations/index.ts';
 import { listPublicSchedule, listPublicSeasons } from '../queries/index.ts';
 import { gamesStore, liveGamesStore, standingsReadStore } from '../stores/index.ts';
 import { demoLeague } from './demo-league-data.ts';
+import { countPlacedSchools, demoSchoolMiles, pointOfMiles, townOf } from './demo-places.ts';
 import { realNames, realNamesIn } from './real-names.test-helper.ts';
 import { seedLeagues } from './seed-data.ts';
 import { fixturesOf, loadedAt, seedDemoLeagueInto } from './seed-demo-league.ts';
@@ -444,6 +445,63 @@ describe('the demo-shaped league, loaded', () => {
     expect(await count('select count(*)::int as n from activity_log where league_id = $1')).toBe(
       before,
     );
+  });
+});
+
+describe('the demo-shaped league, placed (step 2.361)', () => {
+  it('holds 24 placed schools: each in a school of its own, its gym and teams at its made-up point', async () => {
+    expect(await countPlacedSchools(pglite, leagueId)).toBe(24);
+    expect(teams).toHaveLength(24);
+    const { rows } = await pglite.query<{
+      name: string;
+      town: string;
+      lat: string;
+      lon: string;
+      gym_lat: string;
+      gym_lon: string;
+    }>(
+      `select c.name, c.place_text as town, c.place_lat::text as lat, c.place_lon::text as lon,
+         v.place_lat::text as gym_lat, v.place_lon::text as gym_lon
+       from clubs c join teams t on t.league_id = c.league_id and t.club_id = c.id
+         join venues v on v.league_id = t.league_id and v.id = t.home_venue_id
+       where c.league_id = $1`,
+      [leagueId],
+    );
+    expect(rows).toHaveLength(24);
+    for (const row of rows) {
+      const point = pointOfMiles(demoSchoolMiles[row.name.split(' ')[0]!]!);
+      expect(Number(row.lat)).toBe(point.lat);
+      expect(Number(row.lon)).toBe(point.lon);
+      expect(Number(row.gym_lat)).toBe(point.lat);
+      expect(Number(row.gym_lon)).toBe(point.lon);
+      expect(row.town).toBe(townOf(row.name));
+      expect(row.town).toMatch(/^[A-Za-z]+, TX$/);
+    }
+  });
+
+  it("writes the design's points to 4 decimals", () => {
+    expect(pointOfMiles(demoSchoolMiles.Nettlewyn!)).toEqual({ lat: 31.129, lon: -96.6831 });
+    expect(pointOfMiles(demoSchoolMiles.Rushfennel!)).toEqual({ lat: 31.071, lon: -97.3757 });
+    expect(pointOfMiles(demoSchoolMiles.Vantmesa!)).toEqual({ lat: 31.2159, lon: -96.0919 });
+  });
+
+  it('refuses a load whose schools are not all placed, as only partly loaded', async () => {
+    await pglite.query('update clubs set place_lat = null, place_lon = null where league_id = $1', [
+      leagueId,
+    ]);
+    try {
+      expect(await countPlacedSchools(pglite, leagueId)).toBe(0);
+      await expect(seedDemoLeagueInto(pglite)).rejects.toThrow(SeedPartlyLoaded);
+    } finally {
+      for (const [word, miles] of Object.entries(demoSchoolMiles)) {
+        const point = pointOfMiles(miles);
+        await pglite.query(
+          'update clubs set place_lat = $2, place_lon = $3 where league_id = $1 and name like $4',
+          [leagueId, point.lat, point.lon, `${word} %`],
+        );
+      }
+    }
+    expect(await countPlacedSchools(pglite, leagueId)).toBe(24);
   });
 });
 
