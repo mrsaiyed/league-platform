@@ -4,6 +4,8 @@ Moved out of `STATUS.md` on 2026-11-22 so that the status stays short (USAGE.md,
 
 ## Entries
 
+- 2026-12-16 21:54 UTC — Step 2.359 landed (thirty-third lead): the schedule maker's travel rule, a pure rule on inputs only (long trips kept to the school nights, each school's season travel, the gym-in-between offer); nothing on a screen until 2.360.
+
 - 2026-12-16 20:20 UTC — Step 2.352 landed: the Census 2026 Gazetteer ZIP (33,791) and town (32,363) tables in providers/travel with a fetch script and pinned hashes; PlaceFinder and TravelEstimator ports in scheduling, the straight-line adapter, the words helper in contracts (about N miles; roughly N by car, S-421 Decided for you); T-1106 to T-1108.
 
 - 2026-12-16 19:50 UTC — Step 2.355 landed: proposeDivisions and divisionTrips in the leagues module (pure; the made-up association a test fixture); S-423 Decided for you (divisions shared among keep-apart groups by number of teams), T-1109. Districts 2 and 3 come out the other way round from the mock: 2.358 checks figures, not order.

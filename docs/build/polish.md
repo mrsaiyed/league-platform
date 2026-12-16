@@ -451,3 +451,5 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 - 2.349: a real league crest on the trophy plaque was never seen (an opaque crest may engrave as a dark box); game-states-test's scoring-screen step timed out once on Firefox (2026-12-07), passed on the next run.
 
 - Travel words (about N miles, roughly N by car) are English inside the contracts helper (2.352): move them to message files when the screens of 2.357 draw them (T-187).
+
+- The gym-in-between offer can save only a mile or two: offer it only past a real saving (2.359).
