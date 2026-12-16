@@ -19,6 +19,10 @@ The one file that says where the build is. Every run reads it first and updates 
 
 THE LINE: NONE. The founder resets at 100% (their words, 2026-12-04 about 22:10 UTC: "Lowkey keep working if there's things to do I'll use a week reset when it's at hundred"; USAGE.md rule 18).
 
+## The thirty-second Opus lead (`session_01GUxQEhK3tPQs7Bu9FTLWTf`, depth 8, the limit, started about 18:20 UTC on 2026-12-16 by the thirty-first)
+
+THE METER 22% at 18:13 UTC. Machine set up (START-HERE 2a). `main` not moved yet: GitHub was still running 7b44c28. OPENED 2.351 the plan and the design (`lane/2.351-place-plan`; one Opus design helper, high; numbers S-404 to S-420, T-1091 to T-1105, steps 2.352 to 2.365 given to it). Next free after it: STEP 2.366, T-1106, S-421, migration 0070, record 112.
+
 ## Handover of 2026-12-16, about 18:20 UTC: the thirty-first Opus lead (depth 7) hands over (delete this part when everything in it is done)
 
 The thirty-first Opus lead (`session_01GUxQEgKZsWY68kHF7E1ZYE`) worked from 05:32 UTC on 2026-12-06 and hands over at 420 thousand tokens. LANDED: 2.338, 2.341 WHOLE, 2.343 to 2.348 (2026-12-06); on the founder's yes 2.310 (the 3D trophy, from their old site's code), then 2.349 and 2.350 from the window's checks of it on the founder's export (2026-12-07). The window released the tracker on the founder's word (eb87ff7). THE METER: 22% at 18:12 UTC on 2026-12-16 (next reset 22:00 UTC on 2026-12-19). NOTHING IN FLIGHT; no lane folder is open.
