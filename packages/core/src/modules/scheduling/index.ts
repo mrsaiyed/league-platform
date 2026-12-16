@@ -74,8 +74,11 @@ export type {
   PlacementError,
   PlacementInput,
   PlacementResult,
+  PlacementTravel,
   SeasonCourt,
   StrictRule,
+  TravelTeam,
+  TravelVenue,
 } from './rules/placement-types.ts';
 export { maxSeasonDays } from './rules/season-weeks.ts';
 export type {
@@ -83,6 +86,7 @@ export type {
   FairnessIssue,
   FairnessReport,
   FairnessRules,
+  GymOffer,
   Pairing,
   PairingRound,
   PairingTeam,
@@ -90,7 +94,10 @@ export type {
   PairingsInput,
   PairingsResult,
   TeamFairness,
+  TeamTravel,
   TeamUnavailableDate,
+  TravelIssue,
+  TravelReport,
 } from './rules/pairing-types.ts';
 export { addDraftGame, type AddDraftGameError } from './commands/add-draft-game.ts';
 export { addDraftRound, type AddDraftRoundError } from './commands/add-draft-round.ts';
