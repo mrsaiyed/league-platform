@@ -80,12 +80,15 @@ function PickTown({
 export function PlaceRowForm({
   hidden,
   label,
+  shortLabel,
   current,
   words,
 }: {
   readonly hidden: Hidden;
   /** The box's label, naming the school or team. */
   readonly label: string;
+  /** The words seen beside the box; `label` stays its accessible name. */
+  readonly shortLabel: string;
   /** What is kept now, typed as it was. */
   readonly current: string;
   readonly words: PlaceFormWords;
@@ -96,11 +99,12 @@ export function PlaceRowForm({
   const fieldId = `place-${hidden.id}`;
   return (
     <div data-place-row={hidden.id}>
-      <form action={action}>
+      <form action={action} className="places-form">
         <HiddenFields hidden={hidden} />
-        <label htmlFor={fieldId}>{label}</label>
+        <label htmlFor={fieldId}>{shortLabel}</label>
         <input
           id={fieldId}
+          aria-label={label}
           name="place"
           maxLength={80}
           autoComplete="off"

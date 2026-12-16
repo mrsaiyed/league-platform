@@ -70,80 +70,65 @@ export async function SchoolPlacesPage({
         (() => {
           const { schools, loneTeams } = listed.value;
           const { placed, total } = placedCount(schools, loneTeams);
+          const byName = (a: string, b: string) => a.localeCompare(b);
+          const hasPlace = (school: SchoolPlace) => school.place?.point != null;
+          const schoolsNeeding = schools
+            .filter((s) => !hasPlace(s))
+            .sort((a, b) => byName(a.name, b.name));
+          const schoolsPlaced = schools.filter(hasPlace).sort((a, b) => byName(a.name, b.name));
+          const lonesSorted = [...loneTeams].sort(
+            (a, b) => Number(a.from !== null) - Number(b.from !== null) || byName(a.name, b.name),
+          );
+          const needing = [
+            ...schoolsNeeding.map((s) => s.name),
+            ...lonesSorted.filter((team) => team.from === null).map((team) => team.name),
+          ];
+          const schoolCard = (school: SchoolPlace) => (
+            <li
+              key={school.clubId}
+              className="staff-panel places-card"
+              data-place-school={school.name}
+            >
+              <h3>{school.name}</h3>
+              <p className="places-teams">
+                {t('adminTeams.places.itsTeams', { teams: school.teams.join(', ') })}
+              </p>
+              <p data-place-kept="" data-found={hasPlace(school) ? 'yes' : 'no'}>
+                {keptLine(school.place?.text ?? null, null, null)}
+              </p>
+              {readOnly ? null : (
+                <PlaceRowForm
+                  hidden={{
+                    league: here.slug,
+                    seasonId: season?.id ?? '',
+                    kind: 'club',
+                    id: school.clubId,
+                    version: String(school.version),
+                    homeVenueId: '',
+                  }}
+                  label={t('adminTeams.places.field', { name: school.name })}
+                  shortLabel={t('adminTeams.places.fieldShort')}
+                  current={school.place?.text ?? ''}
+                  words={words}
+                />
+              )}
+            </li>
+          );
           return (
             <>
-              <p data-places-count="">{t.plural('adminTeams.places.count', total, { placed })}</p>
+              <section className="staff-panel places-summary" aria-labelledby="places-count">
+                <h2 id="places-count" data-places-count="">
+                  {t.plural('adminTeams.places.count', total, { placed })}
+                </h2>
+                {needing.length === 0 ? null : (
+                  <p className="places-teams">
+                    {t('adminTeams.places.needing', { names: needing.join(', ') })}
+                  </p>
+                )}
+              </section>
               {total === 0 ? <EmptyPanel text={t('adminTeams.places.empty')} /> : null}
-              {schools.length === 0 ? null : (
-                <section aria-labelledby="places-schools">
-                  <h2 id="places-schools">{t('adminTeams.places.schools')}</h2>
-                  <ul className="school-places-list">
-                    {schools.map((school) => (
-                      <li key={school.clubId} data-place-school={school.name}>
-                        <h3>{school.name}</h3>
-                        <p>{t('adminTeams.places.itsTeams', { teams: school.teams.join(', ') })}</p>
-                        <p data-place-kept="">{keptLine(school.place?.text ?? null, null, null)}</p>
-                        {readOnly ? null : (
-                          <PlaceRowForm
-                            hidden={{
-                              league: here.slug,
-                              seasonId: season?.id ?? '',
-                              kind: 'club',
-                              id: school.clubId,
-                              version: String(school.version),
-                              homeVenueId: '',
-                            }}
-                            label={t('adminTeams.places.field', { name: school.name })}
-                            current={school.place?.text ?? ''}
-                            words={words}
-                          />
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              )}
-              {loneTeams.length === 0 ? null : (
-                <section aria-labelledby="places-lone">
-                  <h2 id="places-lone">{t('adminTeams.places.lone')}</h2>
-                  <ul className="school-places-list">
-                    {loneTeams.map((team) => (
-                      <li key={team.teamId} data-place-team={team.name}>
-                        <h3>
-                          <a
-                            href={leagueUrl(here, 'admin-area', {
-                              area: 'teams',
-                              subpath: [team.teamId],
-                            })}
-                          >
-                            {team.name}
-                          </a>
-                        </h3>
-                        <p data-place-kept="">
-                          {keptLine(team.own?.text ?? null, team.from, team.homeVenueName)}
-                        </p>
-                        {readOnly ? null : (
-                          <PlaceRowForm
-                            hidden={{
-                              league: here.slug,
-                              seasonId: season?.id ?? '',
-                              kind: 'team',
-                              id: team.teamId,
-                              version: String(team.version),
-                              homeVenueId: team.homeVenueId ?? '',
-                            }}
-                            label={t('adminTeams.places.field', { name: team.name })}
-                            current={team.own?.text ?? ''}
-                            words={words}
-                          />
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              )}
               {readOnly || total === 0 || season === undefined ? null : (
-                <section aria-labelledby="places-paste">
+                <section className="staff-panel" aria-labelledby="places-paste">
                   <h2 id="places-paste">{t('adminTeams.places.paste.title')}</h2>
                   <PasteForm
                     league={here.slug}
@@ -157,6 +142,62 @@ export async function SchoolPlacesPage({
                       pasteAction: pasteSchoolPlacesAction,
                     }}
                   />
+                </section>
+              )}
+              {schoolsNeeding.length === 0 ? null : (
+                <section aria-labelledby="places-needing">
+                  <h2 id="places-needing">{t('adminTeams.places.groupNeeding')}</h2>
+                  <ul className="school-places-list">{schoolsNeeding.map(schoolCard)}</ul>
+                </section>
+              )}
+              {schoolsPlaced.length === 0 ? null : (
+                <section aria-labelledby="places-placed">
+                  <h2 id="places-placed">{t('adminTeams.places.groupPlaced')}</h2>
+                  <ul className="school-places-list">{schoolsPlaced.map(schoolCard)}</ul>
+                </section>
+              )}
+              {lonesSorted.length === 0 ? null : (
+                <section aria-labelledby="places-lone">
+                  <h2 id="places-lone">{t('adminTeams.places.lone')}</h2>
+                  <ul className="school-places-list">
+                    {lonesSorted.map((team) => (
+                      <li
+                        key={team.teamId}
+                        className="staff-panel places-card"
+                        data-place-team={team.name}
+                      >
+                        <h3>
+                          <a
+                            href={leagueUrl(here, 'admin-area', {
+                              area: 'teams',
+                              subpath: [team.teamId],
+                            })}
+                          >
+                            {team.name}
+                          </a>
+                        </h3>
+                        <p data-place-kept="" data-found={team.from !== null ? 'yes' : 'no'}>
+                          {keptLine(team.own?.text ?? null, team.from, team.homeVenueName)}
+                        </p>
+                        {readOnly ? null : (
+                          <PlaceRowForm
+                            hidden={{
+                              league: here.slug,
+                              seasonId: season?.id ?? '',
+                              kind: 'team',
+                              id: team.teamId,
+                              version: String(team.version),
+                              homeVenueId: team.homeVenueId ?? '',
+                            }}
+                            label={t('adminTeams.places.field', { name: team.name })}
+                            shortLabel={t('adminTeams.places.fieldShort')}
+                            current={team.own?.text ?? ''}
+                            words={words}
+                          />
+                        )}
+                      </li>
+                    ))}
+                  </ul>
                 </section>
               )}
             </>

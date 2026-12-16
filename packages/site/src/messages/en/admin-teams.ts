@@ -155,10 +155,14 @@ export const enAdminTeams = {
   'adminTeams.places.count_other': '{placed} of {count} schools have a place',
   'adminTeams.places.empty': 'This season has no teams yet.',
   'adminTeams.places.field': 'ZIP code or town of {name} (Town, ST)',
+  'adminTeams.places.fieldShort': 'ZIP code or town',
   'adminTeams.places.found': 'Found: {text}',
+  'adminTeams.places.groupNeeding': 'No place yet',
+  'adminTeams.places.groupPlaced': 'Has a place',
   'adminTeams.places.itsTeams': 'Its teams: {teams}',
   'adminTeams.places.link': 'Where schools are',
   'adminTeams.places.lone': 'Teams in no school',
+  'adminTeams.places.needing': 'Still needing a place: {names}',
   'adminTeams.places.none': 'No place yet',
   'adminTeams.places.notFound':
     'We don’t know “{text}”. Try the gym’s ZIP code, or the town as Town, ST.',
@@ -178,7 +182,6 @@ export const enAdminTeams = {
     'Not saved: your role in this league does not include saying where its schools are.',
   'adminTeams.places.save': 'Save the place',
   'adminTeams.places.saved': 'Saved: {text}',
-  'adminTeams.places.schools': 'Schools',
   'adminTeams.places.sub':
     'Where each school plays, given once for all its teams, so {word:divisions} and schedules can keep trips short. Staff only: it is never on a public page.',
   'adminTeams.places.title': 'Where schools are',
