@@ -450,18 +450,6 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 
 - 2.349: a real league crest on the trophy plaque was never seen (an opaque crest may engrave as a dark box); game-states-test's scoring-screen step timed out once on Firefox (2026-12-07), passed on the next run.
 
-- Travel words (about N miles, roughly N by car) are English inside the contracts helper (2.352): move them to message files when the screens of 2.357 draw them (T-187).
-
-- The gym-in-between offer can save only a mile or two: offer it only past a real saving (2.359).
-
-- The walk pages quote the travel screens' words in curly quotes so the screen-words test skips them: put straight quotes back as 2.354, 2.357, 2.358 and 2.360 land (2.361).
-
-- After saving a Season setting the page returns to admin/season?section=season without season=: a league with several seasons may lose its pick (2.356).
-
 - Where schools are is about 5,900 px for 24 schools at 390: a denser card (2.354).
 
 - The team page's three place choices are plain radio rows; the mock draws each as a card with the gym list inside the chosen one, and No place yet as a choice (2.354).
-
-- Suggest districts says teams where the mock says schools: the league's words have no word for a team (2.358).
-
-- The generate screen's travel shows one table a district and says team where the mock says school (2.360).

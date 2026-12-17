@@ -1,7 +1,6 @@
 // The dot picture on Season → Divisions (step 2.357; design §7, T-1099): plain SVG drawn on
 // the server, no map, no outside request. Its label says what it shows, and the same facts
 // are in the lists beside it, so a screen reader loses nothing. Staff only (S-405).
-import { roughTimeNote, straightLineNote } from '@srleagues/contracts';
 import { t } from '../../server/messages.ts';
 import type { DotPicture } from './dot-picture.ts';
 
@@ -87,7 +86,7 @@ export function DivisionsPicture({
         </>
       )}
       <p className="staff-quiet" data-travel-note="">
-        {straightLineNote} {roughTimeNote}
+        {t('travel.straightLine')} {t('travel.roughNote')}
       </p>
     </section>
   );

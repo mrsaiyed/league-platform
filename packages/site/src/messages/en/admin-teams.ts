@@ -151,8 +151,8 @@ export const enAdminTeams = {
     'Someone changed this since the page was drawn. The page now shows what is saved; try again.',
   'adminTeams.places.choices': '“{text}” is the name of more than one town. Which one?',
   'adminTeams.places.cleared': 'Saved: no place yet.',
-  'adminTeams.places.count_one': '{placed} of {count} school has a place',
-  'adminTeams.places.count_other': '{placed} of {count} schools have a place',
+  'adminTeams.places.count_one': '{placed} of {count} {word:team} has a place',
+  'adminTeams.places.count_other': '{placed} of {count} {word:teams} have a place',
   'adminTeams.places.divisionsLink': '{Word:divisions}: check the trips, or suggest by distance',
   'adminTeams.places.empty': 'This season has no teams yet.',
   'adminTeams.places.field': 'ZIP code or town of {name} (Town, ST)',
@@ -161,7 +161,7 @@ export const enAdminTeams = {
   'adminTeams.places.groupNeeding': 'No place yet',
   'adminTeams.places.groupPlaced': 'Has a place',
   'adminTeams.places.itsTeams': 'Its teams: {teams}',
-  'adminTeams.places.link': 'Where schools are',
+  'adminTeams.places.link': 'Where {word:teams} are',
   'adminTeams.places.lone': 'Teams in no school',
   'adminTeams.places.needing': 'Still needing a place: {names}',
   'adminTeams.places.next': 'Next: check your {word:divisions}',
@@ -186,7 +186,7 @@ export const enAdminTeams = {
   'adminTeams.places.saved': 'Saved: {text}',
   'adminTeams.places.sub':
     'Where each school plays, given once for all its teams, so {word:divisions} and schedules can keep trips short. Staff only: it is never on a public page.',
-  'adminTeams.places.title': 'Where schools are',
+  'adminTeams.places.title': 'Where {word:teams} are',
   'adminTeams.places.tooLong': 'A place is at most 80 letters: a ZIP code, or a town as Town, ST.',
   'adminTeams.places.usePick': 'Use this town',
   // Step 2.293 (S-288): the program a season or team is of, said to someone who manages

@@ -189,7 +189,6 @@ if (browser) {
     await page.locator('[data-generation=done] [data-travel-result]').waitFor();
   });
 
-  let offerGame = '';
   await step("each school's travel, and where the long trips fell", async () => {
     const group = page
       .locator('[data-travel-group]')
@@ -211,50 +210,17 @@ if (browser) {
     );
     const line = (await group.locator('[data-travel-long-line]').innerText()).trim();
     note('"All 3 long trips are on Fridays."', line === 'All 3 long trips are on Fridays.', line);
-    const offer = page
-      .locator('[data-gym-offer]')
-      .filter({ hasText: 'Pebblewick Charter v Rushfennel STEM' })
-      .or(
-        page
-          .locator('[data-gym-offer]')
-          .filter({ hasText: 'Rushfennel STEM v Pebblewick Charter' }),
-      );
-    note('a gym in between is offered for Pebblewick v Rushfennel', (await offer.count()) === 1);
-    const text = await offer.innerText();
-    note('it is Umberfell Prep Gym', text.includes('Umberfell Prep Gym is about'), text);
-    offerGame = (await offer.getAttribute('data-gym-offer')) ?? '';
+    // Each school hosts at its own gym, so a gym in between would only share out the same
+    // drive (S-445, step 2.363): none is offered, and the heading is not drawn.
+    note('no gym in between is offered', (await page.locator('[data-gym-offer]').count()) === 0);
+    note(
+      'one card list holds every school',
+      (await page.locator('[data-travel-result] .travel-table').count()) === 1,
+    );
     note('390: nothing is wider than the screen', !(await sideways(page)));
     await page.locator('[data-travel-result]').screenshot({
       path: path.join(pictures, 'schedule-travel-390.png'),
     });
-  });
-
-  await step('Play it there moves that one game, and the grid shows it there', async () => {
-    const before = await page
-      .locator('[data-game]')
-      .evaluateAll((all) => all.map((g) => [g.getAttribute('data-game'), g.textContent]));
-    await page.locator(`[data-gym-offer="${offerGame}"] [data-play-there]`).click();
-    // Drawn again in the answer to the post: the offer goes once the game is there.
-    await page.locator(`[data-gym-offer="${offerGame}"]`).waitFor({ state: 'detached' });
-    const moved = page.locator(`[data-game="${offerGame}"]`);
-    await moved.waitFor();
-    note(
-      'the game is at Umberfell Prep Gym in the grid',
-      (await moved.innerText()).includes('Umberfell Prep Gym'),
-    );
-    const after = await page
-      .locator('[data-game]')
-      .evaluateAll((all) => all.map((g) => [g.getAttribute('data-game'), g.textContent]));
-    const changed = after.filter(([id, text]) => before.find(([was]) => was === id)?.[1] !== text);
-    note(
-      'no other game moved',
-      before.length === after.length && changed.every(([id]) => id === offerGame),
-      JSON.stringify(changed.map(([id]) => id)),
-    );
-    note(
-      'the offer is gone',
-      (await page.locator(`[data-gym-offer="${offerGame}"]`).count()) === 0,
-    );
   });
 
   for (const width of [768, 1024, 1440]) {

@@ -319,7 +319,7 @@ export async function SeasonSettingsPage({
                   ]}
                 />
                 {/* The league's travel settings (step 2.356, T-1100), under Season. */}
-                <SeasonLeagueSettings view={view} league={league} />
+                <SeasonLeagueSettings view={view} league={league} season={season?.slug} />
                 <p>
                   <a
                     className="ui-button"

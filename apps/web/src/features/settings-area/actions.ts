@@ -49,6 +49,9 @@ type SettingResult =
  * refused, every box as typed, the wrong one marked and the setting named; saved,
  * "Saved: …" beside the setting, once. The league and the person come from the session.
  */
+/** A season's short name as its address holds it; anything else is not sent back. */
+const seasonSlugPattern = /^[a-z0-9][a-z0-9-]{0,79}$/u;
+
 export async function saveSettingAction(_state: FormState, form: FormData): Promise<FormState> {
   const fields = typedOf(form);
   const view = await loadLeaguePage(fields['league'] ?? '', 'admin', 'settings');
@@ -117,7 +120,10 @@ export async function saveSettingAction(_state: FormState, form: FormData): Prom
     return refusedWith(result.code, fields, refusal.wrong, refusal.said, savedNow);
   }
   const notice = { screen: 'settings', thing: key, said: result.said } as const;
-  const at = sectionAddress(view.context.league, sectionOf(key));
+  // A setting saved on Season settings goes back to the season picked there (step 2.363).
+  const season = fields['season'] ?? '';
+  const keep = seasonSlugPattern.test(season) ? { season } : {};
+  const at = sectionAddress(view.context.league, sectionOf(key), keep);
   // Back to the section, scripts on or off (T-822, S-242): its row says "Saved" once.
   return await answerSavedAt(context, notice, `${at}#${settingPlace(key)}`);
 }

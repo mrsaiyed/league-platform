@@ -185,6 +185,12 @@ describe("the generator's travel (step 2.360)", () => {
       'Umberfell Prep Gym is about 25 miles from Rushfennel STEM and about 15 miles from Pebblewick Charter.',
     );
     expect(html).toContain('Fri, Jan 15, 6:00 PM · about 35 miles for Rushfennel STEM');
+    // The saving (S-445): the long trip's team, and the other's new drive.
+    expect(html).toContain(
+      'Saves Rushfennel STEM about 10 miles; Pebblewick Charter drives about 15 miles.',
+    );
+    // One card list (step 2.363): every group's rows in one table.
+    expect(html.match(/class="travel-table"/g)).toHaveLength(1);
     // Play it there moves that one game to the gym's court, from where it is now.
     expect(html).toContain(`name="place" value="${id(11)}|Court 1"`);
     expect(html).toContain(`name="wasSlot" value="${id(60)}~2027-01-15~18:00~${id(10)}|Court 1"`);

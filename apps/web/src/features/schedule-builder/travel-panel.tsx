@@ -4,7 +4,8 @@
 // "Play it there", which moves that one game in the draft. Staff only (S-405): drawn for
 // whoever may change the schedule, never on a public page. Miles are rounded (S-406), with a
 // rough time by car beside them (S-414). Server-drawn, with no script.
-import { aboutMiles, roughMinutesByCar, roughTimeNote } from '@srleagues/contracts';
+import { roughMinutesByCar } from '@srleagues/contracts';
+import { aboutMiles } from '@srleagues/site';
 import type { FairnessReport, GymOffer, SeasonTravel, TravelIssue } from '@srleagues/core';
 import type { ReactNode } from 'react';
 import { locale, t } from '../../server/messages.ts';
@@ -230,75 +231,83 @@ export function TravelResult({
   return (
     <section className="travel-result" data-travel-result="">
       <h3>{t('schedule.admin.generate.travel.report')}</h3>
-      {groups.map((group) => {
-        const rows = group.teamIds.flatMap((id) => travelOf.get(id) ?? []);
-        if (rows.length === 0) return null;
-        const inGroup = new Set(group.teamIds);
-        const groupLong = longGames.filter(
-          (game) => inGroup.has(game.homeTeamId) || inGroup.has(game.awayTeamId),
-        );
-        return (
-          <div key={group.id} className="travel-group" data-travel-group={group.id}>
-            {group.name === null ? null : <h4>{group.name}</h4>}
-            <div className="travel-card">
-              <table className="travel-table">
-                <thead>
-                  <tr>
-                    <th scope="col">{t('schedule.admin.generate.travel.team')}</th>
-                    <th scope="col">{t('schedule.admin.generate.travel.homeAway')}</th>
-                    <th scope="col">{t('schedule.admin.generate.travel.longTrips')}</th>
-                    <th scope="col">{t('schedule.admin.generate.travel.miles')}</th>
+      {/* One card list (step 2.363, picture schedule-travel-390.png): every group's teams in
+          one table, each group under its own name, its long-trips line closing it. */}
+      <div className="travel-card">
+        <table className="travel-table">
+          <thead>
+            <tr>
+              <th scope="col">{t('schedule.admin.generate.travel.team')}</th>
+              <th scope="col">{t('schedule.admin.generate.travel.homeAway')}</th>
+              <th scope="col">{t('schedule.admin.generate.travel.longTrips')}</th>
+              <th scope="col">{t('schedule.admin.generate.travel.miles')}</th>
+            </tr>
+          </thead>
+          {groups.map((group) => {
+            const rows = group.teamIds.flatMap((id) => travelOf.get(id) ?? []);
+            if (rows.length === 0) return null;
+            const inGroup = new Set(group.teamIds);
+            const groupLong = longGames.filter(
+              (game) => inGroup.has(game.homeTeamId) || inGroup.has(game.awayTeamId),
+            );
+            return (
+              <tbody key={group.id} className="travel-group" data-travel-group={group.id}>
+                {group.name === null ? null : (
+                  <tr className="travel-group-name">
+                    <th scope="colgroup" colSpan={4}>
+                      <h4>{group.name}</h4>
+                    </th>
                   </tr>
-                </thead>
-                <tbody>
-                  {rows.map((row) => {
-                    const played = home.get(row.teamId) ?? { home: 0, away: 0 };
-                    const hosted = row.longPairings - row.longTripsAway;
-                    return (
-                      <tr key={row.teamId} data-travel-team={row.teamId}>
-                        <th scope="row">
-                          {name(row.teamId)}
-                          {row.placed ? null : (
-                            <span className="travel-row-help">
-                              {t('schedule.admin.generate.travel.noPlace')}
-                            </span>
-                          )}
-                          {row.longPairings >= 2 && hosted > 0 ? (
-                            <span className="travel-row-help">
-                              {t('schedule.admin.generate.travel.hosts', {
-                                hosted: String(hosted),
-                                count: String(row.longPairings),
-                              })}
-                            </span>
-                          ) : null}
-                        </th>
-                        <td className="travel-num">{`${played.home}–${played.away}`}</td>
-                        <td className="travel-num" data-travel-long={row.longTripsAway}>
-                          {row.longTripsAway}
-                        </td>
-                        <td className="travel-num" data-travel-miles={Math.round(row.seasonMiles)}>
-                          {Math.round(row.seasonMiles)}
-                          {row.seasonMiles > 0 ? (
-                            <span className="travel-row-help" data-travel-hours="">
-                              {shortTime(row.seasonMiles)}
-                            </span>
-                          ) : null}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-            <p className="travel-line" data-travel-long-line="">
-              {longTripsLine(groupLong, schoolNights)}
-            </p>
-          </div>
-        );
-      })}
+                )}
+                {rows.map((row) => {
+                  const played = home.get(row.teamId) ?? { home: 0, away: 0 };
+                  const hosted = row.longPairings - row.longTripsAway;
+                  return (
+                    <tr key={row.teamId} data-travel-team={row.teamId}>
+                      <th scope="row">
+                        {name(row.teamId)}
+                        {row.placed ? null : (
+                          <span className="travel-row-help">
+                            {t('schedule.admin.generate.travel.noPlace')}
+                          </span>
+                        )}
+                        {row.longPairings >= 2 && hosted > 0 ? (
+                          <span className="travel-row-help">
+                            {t('schedule.admin.generate.travel.hosts', {
+                              hosted: String(hosted),
+                              count: String(row.longPairings),
+                            })}
+                          </span>
+                        ) : null}
+                      </th>
+                      <td className="travel-num">{`${played.home}–${played.away}`}</td>
+                      <td className="travel-num" data-travel-long={row.longTripsAway}>
+                        {row.longTripsAway}
+                      </td>
+                      <td className="travel-num" data-travel-miles={Math.round(row.seasonMiles)}>
+                        {Math.round(row.seasonMiles)}
+                        {row.seasonMiles > 0 ? (
+                          <span className="travel-row-help" data-travel-hours="">
+                            {shortTime(row.seasonMiles)}
+                          </span>
+                        ) : null}
+                      </td>
+                    </tr>
+                  );
+                })}
+                <tr className="travel-line-row">
+                  <td colSpan={4} className="travel-line" data-travel-long-line="">
+                    {longTripsLine(groupLong, schoolNights)}
+                  </td>
+                </tr>
+              </tbody>
+            );
+          })}
+        </table>
+      </div>
       <p className="ui-field-help">
         {t('schedule.admin.generate.travel.milesNote', { miles: String(report.longTripMiles) })}{' '}
-        {roughTimeNote}
+        {t('travel.roughNote')}
       </p>
       {issues.length === 0 ? null : (
         <ul data-travel-issues={issues.length}>
@@ -347,6 +356,11 @@ function GymOfferCard({
   const homeFarther = offer.homeTeamMiles >= offer.awayTeamMiles;
   const far = homeFarther ? game.homeTeamId : game.awayTeamId;
   const near = homeFarther ? game.awayTeamId : game.homeTeamId;
+  // The saving (S-445): the team with the long trip as placed, and the other's new drive.
+  const longerIsHome = offer.longerTeamId === game.homeTeamId;
+  const savedFrom = longerIsHome ? offer.homeTeamMiles : offer.awayTeamMiles;
+  const other = longerIsHome ? game.awayTeamId : game.homeTeamId;
+  const otherMiles = longerIsHome ? offer.awayTeamMiles : offer.homeTeamMiles;
   return (
     <div className="travel-card travel-offer" data-gym-offer={game.id}>
       <p className="travel-row-name">
@@ -358,17 +372,25 @@ function GymOfferCard({
       <p className="travel-row-help">
         {t('schedule.admin.generate.travel.offer.when', {
           when: game.when,
-          miles: aboutMiles(offer.longerMiles),
+          miles: aboutMiles(t, offer.longerMiles),
           team: name(offer.longerTeamId),
         })}
       </p>
       <p>
         {t('schedule.admin.generate.travel.offer.body', {
           venue: venue.name,
-          far: aboutMiles(homeFarther ? offer.homeTeamMiles : offer.awayTeamMiles),
+          far: aboutMiles(t, homeFarther ? offer.homeTeamMiles : offer.awayTeamMiles),
           farTeam: name(far),
-          near: aboutMiles(homeFarther ? offer.awayTeamMiles : offer.homeTeamMiles),
+          near: aboutMiles(t, homeFarther ? offer.awayTeamMiles : offer.homeTeamMiles),
           nearTeam: name(near),
+        })}
+      </p>
+      <p className="travel-row-help" data-gym-saving="">
+        {t('schedule.admin.generate.travel.offer.saving', {
+          team: name(offer.longerTeamId),
+          saved: aboutMiles(t, offer.longerMiles - savedFrom),
+          other: name(other),
+          miles: aboutMiles(t, otherMiles),
         })}
       </p>
       <form action={saveGameAction} className="staff-buttons">

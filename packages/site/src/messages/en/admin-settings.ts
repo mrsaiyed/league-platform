@@ -365,6 +365,8 @@ export const enAdminSettings = {
   'adminSettings.words.round.many': 'In place of "rounds"',
   'adminSettings.words.round.one': 'In place of "round"',
   'adminSettings.words.save': 'Save the words',
+  'adminSettings.words.team.many': 'In place of "teams"',
+  'adminSettings.words.team.one': 'In place of "team"',
   'adminSettings.words.teamLeader.many': 'In place of "captains"',
   'adminSettings.words.teamLeader.one': 'In place of "captain"',
   'adminSettings.words.title': 'Words',

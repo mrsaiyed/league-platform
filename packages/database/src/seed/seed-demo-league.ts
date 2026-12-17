@@ -316,8 +316,8 @@ export async function seedDemoLeagueInto(
         setUp,
       ),
     );
-    // This association's own word for a division is "District" (S-418, made-up setting): the
-    // screens that name a division follow it, as the mock of the suggestion does.
+    // This association's own word for a division is "District" (S-418, made-up setting) and
+    // for a team "school" (S-444): the staff screens that name them follow, as the mocks do.
     must(
       'league words',
       await setLeagueWording(
@@ -328,6 +328,7 @@ export async function seedDemoLeagueInto(
             round: { one: '', many: '' },
             teamLeader: { one: '', many: '' },
             club: { one: '', many: '' },
+            team: { one: 'school', many: 'schools' },
           },
           version: (
             await pglite.query<{ version: number }>('select version from leagues where slug = $1', [

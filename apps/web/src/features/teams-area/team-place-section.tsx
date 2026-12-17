@@ -3,7 +3,7 @@
 // place yet; what was found, and its nearest and farthest teams of the season with a rough
 // time by car beside the miles. Drawn on the server into the page's one form kind (ListForm),
 // so it adds no script of its own to the page; staff only, as the page is (teams.get_team).
-import { aboutMiles, roughTimeByCar, roughTimeNote, straightLineNote } from '@srleagues/contracts';
+import { aboutMiles, roughTimeByCar } from '@srleagues/site';
 import { listVenues, type CommandContext, type TeamPlace, type TeamAway } from '@srleagues/core';
 import { randomUUID } from 'node:crypto';
 import { webPorts } from '../../server/container.ts';
@@ -47,8 +47,8 @@ function Away({ kind, away }: { readonly kind: 'nearest' | 'farthest'; readonly 
       <span dir="auto">
         {t('adminTeams.where.away', {
           name: away.name,
-          miles: aboutMiles(away.miles),
-          time: roughTimeByCar(away.miles),
+          miles: aboutMiles(t, away.miles),
+          time: roughTimeByCar(t, away.miles),
         })}
       </span>
     </p>
@@ -141,7 +141,7 @@ export async function TeamPlaceSection({
             </div>
           )}
           <p className="staff-quiet">
-            {t('adminTeams.where.about')} {straightLineNote} {roughTimeNote}
+            {t('adminTeams.where.about')} {t('travel.straightLine')} {t('travel.roughNote')}
           </p>
         </div>
       ),

@@ -11,6 +11,8 @@ export const enWord = {
   'word.division.one': 'division',
   'word.round.many': 'rounds',
   'word.round.one': 'round',
+  'word.team.many': 'teams',
+  'word.team.one': 'team',
   'word.teamLeader.many': 'captains',
   'word.teamLeader.one': 'captain',
 } as const;

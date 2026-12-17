@@ -260,7 +260,7 @@ const FIELDS = {
     link: SPONSORS_TEST,
     // League settings → Words (step 2.139): the league's own words, shown on its pages.
     ...Object.fromEntries(
-      ['division', 'round', 'teamLeader', 'club'].flatMap((key) =>
+      ['division', 'round', 'teamLeader', 'club', 'team'].flatMap((key) =>
         ['one', 'many'].map((count) => [`words.${key}.${count}`, 'the Words boxes are typed']),
       ),
     ),

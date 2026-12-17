@@ -12,7 +12,7 @@
 // 4. A school's place, typed in its own box and saved.
 // 5. Districts: District 4 warned, about 75 miles, with a rough time.
 // 6. Suggest districts (4, even), then Use these districts.
-// 7. Admin home → Schedule: generate with travel; "A gym in between?"; Play it there.
+// 7. Admin home → Schedule: generate with travel; no gym in between offered (S-445).
 // 8. A visitor (signed out, scripts off) opens every public page of the league: the pages
 //    the address helper builds without a value, and every page linked from them under the
 //    league (each team, each game, each player...). None holds a place, a ZIP code, a point
@@ -301,7 +301,7 @@ if (browser) {
     await picture(page, '5-used');
   });
 
-  await step('Schedule: generate with travel, and Play it there', async () => {
+  await step('Schedule: generate with travel, no gym in between', async () => {
     await adminHome();
     await staffLink('Schedule', new RegExp(`/admin/schedule\\?season=${draft}$`, 'u'));
     const details = page.locator('[data-generate-form]');
@@ -331,20 +331,12 @@ if (browser) {
     const line = (await group.locator('[data-travel-long-line]').innerText()).trim();
     note('"All 3 long trips are on Fridays."', line === 'All 3 long trips are on Fridays.', line);
     await picture(page, '6-generate', page.locator('[data-travel-result]'));
-    const offer = page.locator('[data-gym-offer]').filter({
-      hasText: /Pebblewick Charter v Rushfennel STEM|Rushfennel STEM v Pebblewick Charter/u,
-    });
-    note('"A gym in between?" for Pebblewick v Rushfennel', (await offer.count()) === 1);
-    const game = (await offer.getAttribute('data-gym-offer')) ?? '';
-    await offer.locator('[data-play-there]').tap();
-    await page.locator(`[data-gym-offer="${game}"]`).waitFor({ state: 'detached' });
-    const moved = page.locator(`[data-game="${game}"]`);
-    await moved.waitFor();
+    // Each school plays at its own gym: a gym in between would only share out the same drive,
+    // so none is offered (S-445, step 2.363); the walk page says so in its step 8.
     note(
-      'the game is at Umberfell Prep Gym',
-      (await moved.innerText()).includes('Umberfell Prep Gym'),
+      'no "A gym in between?" on Larkvale',
+      (await page.locator('[data-gym-offer]').count()) === 0,
     );
-    await picture(page, '7-play-there', moved);
   });
 
   // 8. Every public page, as a visitor with scripts off: the raw page as sent, and its text.

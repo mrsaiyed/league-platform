@@ -182,7 +182,7 @@ if (browser) {
     const moved = (await page.locator('[data-suggest-moved]').innerText()).trim();
     note(
       '13 schools move, and nothing changes until the press',
-      /^13 teams move\. Nothing changes until you press Use these districts\.$/u.test(moved),
+      /^13 schools move\. Nothing changes until you press Use these districts\.$/u.test(moved),
       moved,
     );
     note(
@@ -331,9 +331,9 @@ if (browser) {
     ]);
     const used = page.locator('[data-suggestion-used]');
     note(
-      'it says 13 teams moved',
+      'it says 13 schools moved',
       (await used.getAttribute('data-suggestion-used')) === '13' &&
-        (await used.innerText()).trim() === 'Done: 13 teams moved.',
+        (await used.innerText()).trim() === 'Done: 13 schools moved.',
       await used.innerText(),
     );
     const now = await today();

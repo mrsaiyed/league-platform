@@ -134,15 +134,15 @@ describe('travel in the generator (step 2.360)', () => {
     expect(long.every((g) => new Date(`${g.date}T12:00:00Z`).getUTCDay() === 5)).toBe(true);
     expect(report?.teams).toHaveLength(6);
     expect(report?.teams.every((t) => t.placed && t.seasonMiles > 0)).toBe(true);
-    // The offer names the game by its id in the draft, never the generator's own.
+    // Every school hosts at its own gym, so a gym in between would only share out the same
+    // drive: none is offered (S-445; the rule itself is travel-placement.test.ts's).
     const pair = [teamOf('Pebblewick Charter'), teamOf('Rushfennel STEM')].sort();
     const game = state.games.find(
       (g) => JSON.stringify([g.homeTeamId, g.awayTeamId].sort()) === JSON.stringify(pair),
     );
     expect(game).toBeDefined();
-    const offer = report?.offers.find((o) => o.gameId === game?.id);
-    expect(offer?.venueId).toBe(gymOf('Umberfell Prep'));
-    expect(report?.offers.every((o) => state.games.some((g) => g.id === o.gameId))).toBe(true);
+    expect(report?.offers).toEqual([]);
+    expect(gymOf('Umberfell Prep')).toBeTruthy();
   });
 
   it('weighs no travel without an estimator, or without travel asked: as before', async () => {

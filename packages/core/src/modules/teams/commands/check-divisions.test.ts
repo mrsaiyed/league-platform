@@ -1,7 +1,7 @@
 // Step 2.357: a season's divisions checked for long trips, on the made-up association of the
 // design (divisions-by-place §9): its 24 schools at their invented points, seeded here by
 // hand (never from the demo seed), in their four districts as today.
-import { aboutMiles } from '@srleagues/contracts';
+import { roundedMiles } from '@srleagues/contracts';
 import { describe, expect, it } from 'vitest';
 import type { PlacePoint, TravelEstimator } from '../../scheduling/index.ts';
 import {
@@ -125,21 +125,18 @@ describe('teams.check_divisions (step 2.357)', () => {
       'Rushfennel STEM',
       'Vantmesa Collegiate',
     ]);
-    expect(aboutMiles(four?.longest?.miles ?? 0)).toBe('about 75 miles');
+    expect(roundedMiles(four?.longest?.miles ?? 0)).toBe(75);
     expect(four?.teams).toHaveLength(6);
   });
 
   it("gives each district's longest trip (about 50, 35, 45 and 75 miles) and its usual trip", async () => {
     const value = await checked(association);
     const longest = [1, 2, 3, 4].map((n) =>
-      aboutMiles(value.divisions.find((d) => d.divisionId === districtId(n))?.longest?.miles ?? 0),
+      roundedMiles(
+        value.divisions.find((d) => d.divisionId === districtId(n))?.longest?.miles ?? 0,
+      ),
     );
-    expect(longest).toEqual([
-      'about 50 miles',
-      'about 35 miles',
-      'about 45 miles',
-      'about 75 miles',
-    ]);
+    expect(longest).toEqual([50, 35, 45, 75]);
     for (const division of value.divisions) {
       expect(division.usualMiles).toBeGreaterThan(0);
       expect(division.usualMiles).toBeLessThan(division.longest?.miles ?? 0);
