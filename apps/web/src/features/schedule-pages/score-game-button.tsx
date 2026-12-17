@@ -10,7 +10,6 @@ import {
   offerWhich,
   onReturn,
   pageScoringOffers,
-  scoringOfferReply,
   type OfferWords,
   type PageOffers,
   type ScoringOffer,
@@ -146,6 +145,7 @@ export async function readPencil(address: string, gameId: string): Promise<Penci
     headers: { accept: 'application/json' },
   }).catch(() => null);
   if (response === null || !response.ok) return null;
+  const { scoringOfferReply } = await import('./scoring-offer-reply.ts');
   const parsed = scoringOfferReply.safeParse(await response.json().catch(() => null));
   const pencil = parsed.success ? parsed.data.pencil : undefined;
   return pencil !== undefined && pencil.gameId === gameId ? pencil : null;

@@ -25,6 +25,11 @@ export type TeamPlaceRow = {
     readonly point: PlacePoint | null;
   } | null;
   readonly own: KeptPlace | null;
+  /**
+   * The admin chose "No place yet" (step 2.364, S-450): the team takes no place from its
+   * school. Kept only with no home venue and no typed place (0071).
+   */
+  readonly noPlace: boolean;
   readonly club: {
     readonly id: string;
     readonly name: string;
@@ -49,6 +54,7 @@ export function resolveTeamPlace(row: TeamPlaceRow): ResolvedPlace {
     return { from: 'venue', point: venue.point };
   }
   if (row.own?.point != null) return { from: 'team', point: row.own.point };
+  if (row.noPlace) return { from: null, point: null };
   const club = row.club?.binned === false ? row.club.place?.point : null;
   if (club != null) return { from: 'club', point: club };
   return { from: null, point: null };
@@ -64,6 +70,8 @@ export type TeamPlace = ResolvedPlace & {
   /** The home venue is in the bin: it is no longer a home, and the team falls back. */
   readonly homeVenueBinned: boolean;
   readonly own: KeptPlace | null;
+  /** "No place yet" was chosen for it, whatever its school says (S-450). */
+  readonly noPlace: boolean;
   readonly clubId: string | null;
   readonly clubName: string | null;
   readonly clubPlace: KeptPlace | null;
@@ -104,6 +112,7 @@ export function teamPlace(
     homeVenueName: row.homeVenue?.name ?? null,
     homeVenueBinned: row.homeVenue?.binned ?? false,
     own: row.own,
+    noPlace: row.noPlace,
     clubId: row.club?.id ?? null,
     clubName: row.club?.name ?? null,
     clubPlace: row.club?.place ?? null,
@@ -140,10 +149,14 @@ export function findPoint(places: PlaceFinder, typed: string): FoundPoint {
   return { ok: false, code: 'place-not-found', text };
 }
 
-/** What a team's place is set to: a home venue, a typed place with its point, or neither. */
+/**
+ * What a team's place is set to: a home venue, a typed place with its point, or neither;
+ * with neither, `noPlace` says "No place yet" was chosen rather than its school's (S-450).
+ */
 export type TeamPlaceChange = {
   readonly homeVenueId: string | null;
   readonly own: { readonly text: string; readonly point: PlacePoint } | null;
+  readonly noPlace: boolean;
 };
 
 /** A club (a school, T3 §4) as its place command needs it. */

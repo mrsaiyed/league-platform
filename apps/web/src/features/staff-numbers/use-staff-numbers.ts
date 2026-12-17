@@ -12,17 +12,21 @@
 // leaves the public numbers.
 import { useEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
-import {
-  browserReadStaffNumbers,
-  type ParsedMore,
-  type ReadStaffNumbers,
-  type StaffNumbersPage,
-} from './staff-numbers-reply.ts';
+import type { ParsedMore, ReadStaffNumbers, StaffNumbersPage } from './staff-numbers-reply.ts';
+
+/**
+ * The read, its checks fetched only when the page asks (step 2.364, T-1151): the page's own
+ * scripts stay inside the size budget, and a page nobody signed in on asks the same.
+ */
+const readLater: ReadStaffNumbers = (address) =>
+  import('./staff-numbers-reply.ts').then(({ browserReadStaffNumbers }) =>
+    browserReadStaffNumbers(address),
+  );
 
 export function useStaffNumbers(
   address: string,
   page: StaffNumbersPage,
-  read: ReadStaffNumbers = browserReadStaffNumbers,
+  read: ReadStaffNumbers = readLater,
 ): ParsedMore | null {
   const [more, setMore] = useState<ParsedMore | null>(null);
   useEffect(() => {

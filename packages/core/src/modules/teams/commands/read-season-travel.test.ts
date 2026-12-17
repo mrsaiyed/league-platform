@@ -25,6 +25,7 @@ const rows: readonly TeamPlaceRow[] = [
     divisionId: null,
     homeVenue: { id: gym, name: 'Gym', binned: false, point: at(31.0275, -96.9703) },
     own: { text: 'Amberwick, TX', point: at(31.1145, -96.7338) },
+    noPlace: false,
     club: null,
   },
   {
@@ -33,6 +34,7 @@ const rows: readonly TeamPlaceRow[] = [
     divisionId: null,
     homeVenue: { id: binnedGym, name: 'Old gym', binned: true, point: at(30, -96) },
     own: null,
+    noPlace: false,
     club: {
       id: 'c1',
       name: 'School',
@@ -40,7 +42,15 @@ const rows: readonly TeamPlaceRow[] = [
       place: { text: 'Rushfennel, TX', point: at(31.071, -97.3757) },
     },
   },
-  { teamId: 'no-place', name: 'Nowhere', divisionId: null, homeVenue: null, own: null, club: null },
+  {
+    teamId: 'no-place',
+    name: 'Nowhere',
+    divisionId: null,
+    homeVenue: null,
+    own: null,
+    noPlace: false,
+    club: null,
+  },
 ];
 
 function world(settings: Record<string, unknown> = {}) {

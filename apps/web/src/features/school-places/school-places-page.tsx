@@ -80,8 +80,10 @@ export async function SchoolPlacesPage({
           const lonesSorted = [...loneTeams].sort(
             (a, b) => Number(a.from !== null) - Number(b.from !== null) || byName(a.name, b.name),
           );
+          // A team of a school set to "No place yet" is named too (step 2.364, S-450).
           const needing = [
             ...schoolsNeeding.map((s) => s.name),
+            ...[...schools].sort((a, b) => byName(a.name, b.name)).flatMap((s) => s.noPlace),
             ...lonesSorted.filter((team) => team.from === null).map((team) => team.name),
           ];
           const schoolCard = (school: SchoolPlace) => (
@@ -100,6 +102,11 @@ export async function SchoolPlacesPage({
               <p data-place-kept="" data-found={hasPlace(school) ? 'yes' : 'no'}>
                 {keptLine(school.place?.text ?? null, null, null)}
               </p>
+              {school.noPlace.length === 0 ? null : (
+                <p className="places-teams" data-place-no-place="">
+                  {t('adminTeams.places.teamsNoPlace', { teams: school.noPlace.join(', ') })}
+                </p>
+              )}
               {readOnly ? null : (
                 <PlaceRowForm
                   hidden={{

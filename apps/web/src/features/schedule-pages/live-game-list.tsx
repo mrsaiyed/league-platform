@@ -8,7 +8,7 @@ import { GameCard, listRoom, type GameCardLabels, type GameStatus } from '@srlea
 import type { GameView, OvertimeWords } from './build-schedule.ts';
 import { gameLinkText, type GameLinkWords } from './game-link-text.ts';
 import { mayBeOffered, OfferButton, useScoringOffers } from './score-game-button.tsx';
-import { pageLeagueScores } from './shared-league-scores.ts';
+import type { LeagueScoreMessage } from '@srleagues/contracts';
 
 export type Update = {
   readonly sequence: number;
@@ -174,49 +174,58 @@ export function LiveGameList({
   useEffect(() => {
     if (!watched) return undefined;
     const ids = new Set(games.map((g) => g.id));
-    // One connection for the whole page: every list on it listens through the same one.
-    return pageLeagueScores.listen(
-      leagueId,
-      (m) => {
-        if (!ids.has(m.gameId)) return;
-        const status = known.find((s) => s === m.status);
-        if (status === undefined) return;
-        setUpdates((prev) => {
-          const before = prev[m.gameId];
-          if (before !== undefined && before.sequence >= m.sequence) return prev;
-          const game = games.find((g) => g.id === m.gameId);
-          // A game as the page drew it (a snapshot asked for while the channel is not open,
-          // step 2.124) changes nothing: its card keeps the pill it was drawn with.
-          if (before === undefined && game !== undefined && sameAsDrawn(game, status, m)) {
-            return prev;
-          }
-          if (game !== undefined) {
-            const word =
-              status === 'live' ? labels.live : status === 'scheduled' ? '' : labels[status];
-            setSpoken(
-              announcement
-                .replace('{away}', game.away.name)
-                .replace('{awayScore}', String(m.score.away))
-                .replace('{home}', game.home.name)
-                .replace('{homeScore}', String(m.score.home))
-                .replace('{status}', word),
-            );
-          }
-          return {
-            ...prev,
-            [m.gameId]: {
-              sequence: m.sequence,
-              status,
-              home: m.score.home,
-              away: m.score.away,
-              period: m.period,
-              leftFinal: before?.leftFinal === true || status !== 'final',
-            },
-          };
-        });
-      },
-      snapshotsOf(games, snapshotAddresses),
-    );
+    // The connection's code (the live service, the snapshot's checks) is fetched only when a
+    // list watches a game (step 2.364, T-1151): a page of finished games never loads it, and
+    // the page's own scripts stay inside the size budget.
+    let stop: (() => void) | undefined;
+    let ended = false;
+    const onMessage = (m: LeagueScoreMessage) => {
+      if (!ids.has(m.gameId)) return;
+      const status = known.find((s) => s === m.status);
+      if (status === undefined) return;
+      setUpdates((prev) => {
+        const before = prev[m.gameId];
+        if (before !== undefined && before.sequence >= m.sequence) return prev;
+        const game = games.find((g) => g.id === m.gameId);
+        // A game as the page drew it (a snapshot asked for while the channel is not open,
+        // step 2.124) changes nothing: its card keeps the pill it was drawn with.
+        if (before === undefined && game !== undefined && sameAsDrawn(game, status, m)) {
+          return prev;
+        }
+        if (game !== undefined) {
+          const word =
+            status === 'live' ? labels.live : status === 'scheduled' ? '' : labels[status];
+          setSpoken(
+            announcement
+              .replace('{away}', game.away.name)
+              .replace('{awayScore}', String(m.score.away))
+              .replace('{home}', game.home.name)
+              .replace('{homeScore}', String(m.score.home))
+              .replace('{status}', word),
+          );
+        }
+        return {
+          ...prev,
+          [m.gameId]: {
+            sequence: m.sequence,
+            status,
+            home: m.score.home,
+            away: m.score.away,
+            period: m.period,
+            leftFinal: before?.leftFinal === true || status !== 'final',
+          },
+        };
+      });
+    };
+    void import('./shared-league-scores.ts').then(({ pageLeagueScores }) => {
+      // One connection for the whole page: every list on it listens through the same one.
+      if (!ended)
+        stop = pageLeagueScores.listen(leagueId, onMessage, snapshotsOf(games, snapshotAddresses));
+    });
+    return () => {
+      ended = true;
+      stop?.();
+    };
   }, [leagueId, games, watched, labels, announcement, snapshotAddresses]);
   const shown = games.map((raw) => applyUpdate(raw, updates[raw.id], overtimeWords));
   // "Score this game" for the person signed in here, once the read says they may (step 2.153).

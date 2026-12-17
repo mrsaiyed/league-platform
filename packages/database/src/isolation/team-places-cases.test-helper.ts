@@ -45,6 +45,7 @@ registerIsolationCase({
       {
         homeVenueId: target.venueId,
         own: { text: '76502', point: { lat: 31.1145, lon: -96.7338 } },
+        noPlace: false,
       },
       1,
     ),

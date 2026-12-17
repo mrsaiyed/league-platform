@@ -17,6 +17,8 @@ export async function setTeamPlace(
       place_text: change.own?.text ?? null,
       place_lat: change.own?.point.lat ?? null,
       place_lon: change.own?.point.lon ?? null,
+      // Step 2.364 (S-450): "No place yet" chosen, so the school's place is not taken.
+      place_none: change.noPlace,
     })
     .where('league_id', '=', scope.leagueId)
     .where('id', '=', teamId)

@@ -15,7 +15,9 @@ import type { TeamsTx } from '../ports.ts';
 import { findPoint, placeText, type PlacesTx, type TeamPlaceChange } from '../team-place.ts';
 
 export type SetTeamPlaceError =
-  | { readonly code: 'team-not-found' | 'changed-since-read' | 'venue-not-found' }
+  | {
+      readonly code: 'team-not-found' | 'changed-since-read' | 'venue-not-found' | 'invalid-input';
+    }
   | { readonly code: 'place-not-found'; readonly text: string }
   | {
       readonly code: 'place-has-choices';
@@ -34,6 +36,12 @@ export const setTeamPlace = defineCommand({
     homeVenueId: z.uuid().nullable(),
     /** A ZIP code or "Town, ST", or null for none. */
     placeText: placeText.nullable(),
+    /**
+     * "No place yet" (step 2.364, S-450): with no venue and no typed place, the team takes
+     * no place from its school. False, or left out, it takes its school's. Refused beside a
+     * venue or a typed place.
+     */
+    noPlace: z.boolean().default(false),
   }),
   allowed: async (context, input, tx: TeamsTx & PlacesTx) =>
     mayChangeTeams(context, tx, await teamScope(tx, input.teamId)),
@@ -41,6 +49,9 @@ export const setTeamPlace = defineCommand({
     const team = await tx.teams.find(input.teamId);
     if (team === undefined || team.binned) return fail({ code: 'team-not-found' });
     if (team.version !== input.version) return fail({ code: 'changed-since-read' });
+    if (input.noPlace && (input.homeVenueId !== null || input.placeText !== null)) {
+      return fail({ code: 'invalid-input' });
+    }
     if (input.homeVenueId !== null) {
       const venue = await tx.teamPlaces.lockVenueShared(input.homeVenueId);
       if (venue === undefined || venue.binned) return fail({ code: 'venue-not-found' });
@@ -59,7 +70,7 @@ export const setTeamPlace = defineCommand({
     }
     const version = await tx.teamPlaces.setTeamPlace(
       team.id,
-      { homeVenueId: input.homeVenueId, own },
+      { homeVenueId: input.homeVenueId, own, noPlace: input.noPlace },
       team.version,
     );
     if (version === undefined) return fail({ code: 'changed-since-read' });
@@ -67,7 +78,11 @@ export const setTeamPlace = defineCommand({
     await recordActivity(tx, context, {
       action: 'teams.set_team_place',
       target: { type: 'team', id: team.id },
-      details: { homeVenue: input.homeVenueId !== null, typed: own !== null },
+      details: {
+        homeVenue: input.homeVenueId !== null,
+        typed: own !== null,
+        noPlace: input.noPlace,
+      },
     });
     return ok({ version });
   },

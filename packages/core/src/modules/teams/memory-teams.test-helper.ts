@@ -273,6 +273,7 @@ export function memoryTeams(state: Partial<MemoryTeams> = {}) {
                   s.points?.[t.id] === undefined
                     ? null
                     : { text: t.name.split(' ')[0] ?? '', point: s.points[t.id] ?? null },
+                noPlace: false,
                 club: null,
               })),
           setTeamPlace: async () => undefined,

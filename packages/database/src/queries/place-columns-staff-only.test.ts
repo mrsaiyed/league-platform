@@ -6,7 +6,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-const placeColumns = /\b(place_text|place_lat|place_lon|postal_code|home_venue_id|club_id)\b/u;
+const placeColumns =
+  /\b(place_text|place_lat|place_lon|place_none|postal_code|home_venue_id|club_id)\b/u;
 
 /** The staff-only queries that read or write a place, each behind `teams.manage` or `venues.manage`. */
 const staffOnly = [

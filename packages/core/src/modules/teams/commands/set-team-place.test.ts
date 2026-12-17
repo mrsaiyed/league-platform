@@ -41,21 +41,48 @@ describe('teams.set_team_place: where a team is (step 2.353; S-404, S-415)', () 
       value: { version: 2 },
     });
     expect(await setTeamPlace(as(ownerId), at(null), deps)).toMatchObject({ ok: true });
+    // "No place yet" (step 2.364, S-450): kept as a mark, and only with no venue or place.
+    expect(await setTeamPlace(as(ownerId), { ...at(null), noPlace: true }, deps)).toMatchObject({
+      ok: true,
+    });
+    expect(
+      await setTeamPlace(as(ownerId), { ...at(null, venueUuid(1)), noPlace: true }, deps),
+    ).toEqual({ ok: false, error: { code: 'invalid-input' } });
+    expect(await setTeamPlace(as(ownerId), { ...at('00501'), noPlace: true }, deps)).toEqual({
+      ok: false,
+      error: { code: 'invalid-input' },
+    });
     expect(places.writes).toEqual([
       {
         setTeamPlace: {
           teamId: teamUuid(1),
-          change: { homeVenueId: venueUuid(1), own: { text: '00501', point: { lat: 1, lon: 2 } } },
+          change: {
+            homeVenueId: venueUuid(1),
+            own: { text: '00501', point: { lat: 1, lon: 2 } },
+            noPlace: false,
+          },
           version: 1,
         },
       },
       {
-        setTeamPlace: { teamId: teamUuid(1), change: { homeVenueId: null, own: null }, version: 1 },
+        setTeamPlace: {
+          teamId: teamUuid(1),
+          change: { homeVenueId: null, own: null, noPlace: false },
+          version: 1,
+        },
+      },
+      {
+        setTeamPlace: {
+          teamId: teamUuid(1),
+          change: { homeVenueId: null, own: null, noPlace: true },
+          version: 1,
+        },
       },
     ]);
     expect(db.state.activity.map((a) => a.details)).toEqual([
-      { homeVenue: true, typed: true },
-      { homeVenue: false, typed: false },
+      { homeVenue: true, typed: true, noPlace: false },
+      { homeVenue: false, typed: false, noPlace: false },
+      { homeVenue: false, typed: false, noPlace: true },
     ]);
   });
 

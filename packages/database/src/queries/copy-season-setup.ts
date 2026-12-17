@@ -118,6 +118,8 @@ export async function copySeasonSetup(
         'place_text',
         'place_lat',
         'place_lon',
+        // Step 2.364 (S-450): and its "No place yet".
+        'place_none',
         // T-892 (fixes 3 and 5 of step 2.219): the lineage's setting, staff when any team of it
         // says so, whichever season is copied from (S-259).
         lineageRosterVisibilitySql(leagueId).as('lineage_roster_visibility'),
@@ -168,6 +170,7 @@ export async function copySeasonSetup(
           place_text: team.place_text,
           place_lat: team.place_lat === null ? null : Number(team.place_lat),
           place_lon: team.place_lon === null ? null : Number(team.place_lon),
+          place_none: team.place_none,
         })
         .returning('id')
         .executeTakeFirstOrThrow();

@@ -2,13 +2,13 @@
 // view, nothing kept once the view has gone, and the words a team's page says to a member.
 import { describe, expect, it } from 'vitest';
 import {
-  myTeamReply,
   offersDeviceChoice,
   sharedMyTeam,
   yoursLine,
   type MyTeamHeard,
   type MyTeamReply,
 } from './my-team-read.ts';
+import { myTeamReply } from './my-team-reply.ts';
 
 const address = '/api/v1/leagues/01900000-0000-7000-8000-000000000002/my-team';
 const words = {

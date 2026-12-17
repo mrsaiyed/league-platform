@@ -33,6 +33,7 @@ export async function listTeamPlaces(
       't.place_text',
       't.place_lat',
       't.place_lon',
+      't.place_none',
       'v.id as venue_id',
       'v.name as venue_name',
       'v.deleted_at as venue_deleted_at',
@@ -70,6 +71,7 @@ export async function listTeamPlaces(
       row.place_text === null
         ? null
         : { text: row.place_text, point: pointOf(row.place_lat, row.place_lon) },
+    noPlace: row.place_none,
     club:
       row.club_id === null || row.club_name === null
         ? null

@@ -734,6 +734,7 @@ export interface TeamsTable {
   place_text: string | null;
   place_lat: ColumnType<string | number | null, number | null, number | null>;
   place_lon: ColumnType<string | number | null, number | null, number | null>;
+  place_none: Generated<boolean>;
 }
 
 export interface VenuesTable {

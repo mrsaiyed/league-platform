@@ -18,7 +18,8 @@ const uuidShape = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
 export function placeChoiceOf(place: TeamPlace): PlaceChoice {
   if (place.homeVenueId !== null && !place.homeVenueBinned) return 'gym';
   if (place.own !== null) return 'place';
-  return place.clubId === null ? 'none' : 'school';
+  // "No place yet" chosen for a team in a school holds (step 2.364, S-450).
+  return place.clubId === null || place.noPlace ? 'none' : 'school';
 }
 
 export type TeamPlaceInput = {
@@ -26,6 +27,8 @@ export type TeamPlaceInput = {
   readonly version: number;
   readonly homeVenueId: string | null;
   readonly placeText: string | null;
+  /** "No place yet": the team takes no place from its school (S-450). */
+  readonly noPlace: boolean;
 };
 
 /** The command's input from the form, or why the form is refused before it runs. */
@@ -46,15 +49,21 @@ export function teamPlaceInput(
   if (choice === 'gym') {
     const gym = (fields['homeVenueId'] ?? '').toLowerCase();
     if (!uuidShape.test(gym)) return { ok: false, code: 'gym-needed' };
-    return { ok: true, value: { ...base, homeVenueId: gym, placeText: kept === '' ? null : kept } };
+    return {
+      ok: true,
+      value: { ...base, homeVenueId: gym, placeText: kept === '' ? null : kept, noPlace: false },
+    };
   }
   if (choice === 'place') {
     if (typed === '') return { ok: false, code: 'place-needed' };
     if (typed.length > 80) return { ok: false, code: 'invalid-input' };
-    return { ok: true, value: { ...base, homeVenueId: null, placeText: typed } };
+    return { ok: true, value: { ...base, homeVenueId: null, placeText: typed, noPlace: false } };
   }
   if (choice === 'school' || choice === 'none') {
-    return { ok: true, value: { ...base, homeVenueId: null, placeText: null } };
+    return {
+      ok: true,
+      value: { ...base, homeVenueId: null, placeText: null, noPlace: choice === 'none' },
+    };
   }
   return { ok: false, code: 'invalid-input' };
 }
