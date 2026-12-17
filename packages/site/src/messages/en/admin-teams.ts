@@ -343,7 +343,7 @@ export const enAdminTeams = {
     'No other team of this season has a place yet, so there is no distance to show.',
   'adminTeams.where.noPlace': 'No place yet: left out of distances.',
   'adminTeams.where.none': 'No place yet',
-  'adminTeams.where.noneHelp': 'Left out of distances',
+  'adminTeams.where.noneHelp': 'Until you know where it plays',
   'adminTeams.where.place': 'A ZIP code or a town',
   'adminTeams.where.placeChoiceHelp': 'When it has no gym of its own',
   'adminTeams.where.placeField': 'ZIP code or town (Town, ST)',
