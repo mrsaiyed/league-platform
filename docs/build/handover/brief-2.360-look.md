@@ -1,0 +1,12 @@
+# Brief: step 2.360, the look round (builder, Sonnet)
+
+Read `/home/user/league-platform/.local/briefs/builder-common.md` and follow it. Folder `/home/user/league-platform/.local/lanes/2.360-travel-generate`, branch `lane/2.360-travel-generate`. Start every command with `. /home/user/league-platform/.local/env.sh &&`. The step works (lane note `docs/build/handover/lanes/2.360.md`); your job is ONLY how it looks. Do not change what the screen does. Do not merge anything in.
+
+Put `test-results/schedule-travel-390.png` (made by `node tests/browser/schedule-travel-test.mjs`, after `npm run build:web`) beside the target `docs/design/mocks/pictures/schedule-travel-390.png`. The lead's look found, to mend in this order:
+
+1. **At 390 the travel table breaks school names mid-word** ("Dunmo / rrow / Acade / my") and the miles cell stacks a four-line rough time ("roughly 2 and a quarter hours by car"): nothing may be cut or broken mid-word at 390 (the reviews' rule 11). Give the name column the room (Home–away and Long trips narrow, numbers right-aligned as in the mock); words break only between words.
+2. **The rough time beside miles (S-414) is short:** e.g. "125" with "about 2¼ h" under it in small muted type, one or two words, a message with its own key (in `packages/site/src/messages/en/`, alphabetical). The long "roughly … by car" wording stays only where a sentence has room (the footnote says once that times are rough by car).
+3. **The Travel switches card at the top** (Share long trips fairly, No long trips on school nights → Mon–Thu ›, Offer a gym in between) as one card of rows like the mock, with the line under it ("Travel is weighed beside your other rules…"). If it is already so, leave it.
+4. "All 3 long trips are on Fridays." in its own small card under its division's table, as in the mock.
+
+Keep it working with scripts off. The browser test must still pass (change selectors only if a mark moved). Then: `npm run build:web`, `node scripts/page-size-budget.mjs`, `node tests/browser/schedule-travel-test.mjs`, `node tests/browser/schedule-generate-test.mjs` if it exists, vitest of the files you touched and `packages/site/src/messages`, `npm run check`, `npm run typecheck`, prettier, `node scripts/secret-scan.mjs`. At most 60 commands. New pictures at 390 and 1440 in `test-results/`; look at your 390 one beside the mock before reporting. At most 8 lines under "## Look round" in the lane note. Push with `node scripts/push-lane.mjs`. Report in at most 8 lines.
