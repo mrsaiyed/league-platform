@@ -461,3 +461,5 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 - Where schools are is about 5,900 px for 24 schools at 390: a denser card (2.354).
 
 - The team page's three place choices are plain radio rows; the mock draws each as a card with the gym list inside the chosen one, and No place yet as a choice (2.354).
+
+- Suggest districts says teams where the mock says schools: the league's words have no word for a team (2.358).

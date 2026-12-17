@@ -4,6 +4,10 @@ Moved out of `STATUS.md` on 2026-11-22 so that the status stays short (USAGE.md,
 
 ## Entries
 
+- 2026-12-17 02:40 UTC — Step 2.358 landed (lane/2.358-suggest-divisions, 050f46c; one GitHub pass, rule 17; three rounds: commands and screen, the draft season and browser test, a Sonnet look round accepted against the mock): how many, keep sizes even, today's and the suggested longest trip, the dot picture in the suggested colours, a card a group with Move and Pin a school, Suggest again keeps pinned and hand-moved, Use these divisions saves all or none (refused when a moving team got a game). S-441, S-442 (Larkvale's draft 2026-27 season), T-1138 to T-1140; Larkvale's made-up words district/districts.
+
+- 2026-12-17 02:26 UTC — Step 2.357 landed (lane/2.357-division-check, be6e3c5; one GitHub pass, rule 17; the 390 picture accepted by the outgoing lead): each division's longest and usual trip, the long-trip warning past the league's figure, no place yet named; the dot picture of where the schools are (staff only, no map). T-1133, T-1134, S-437. Merged by hand with 2.354 (both kept).
+
 - 2026-12-17 01:51 UTC — Step 2.354 landed whole (part 2: lane/2.354-part2, 163c9dc; one GitHub pass, rule 17): the team page's Where the team is (staff only; home gym, ZIP or town, its school's place; Found, nearest and farthest with a rough time), the venue form's ZIP field; a removed court now answers at the venue's Courts heading with scripts off. S-434 Decided for you (a town of two states is typed on the team page).
 
 - 2026-12-17 00:15 UTC — Step 2.354 part 1 landed (lane/2.354-where-schools, e21217a; one GitHub pass, rule 17): the Where schools are page (S-416), its paste of places, its count; LOCAL_SCHOOLS for the made-up database. Part 2 (the team page's Where the team is, the venue form's ZIP field) builds in lane/2.354-part2.
