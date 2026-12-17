@@ -58,7 +58,7 @@ The made-up Larkvale league comes with the practice start above (its `LOCAL_DEMO
 5. **Suggest.** Tap "Suggest districts by distance", ask for 4 and keep sizes even: "Longest trip: about 75 miles today, about 40 suggested."
 6. **Use.** Tap "Use these districts": the schools move, and nothing was saved before this tap.
 7. **Generate with travel.** Back on Admin home, tap "Schedule", open "Generate a schedule", keep "Share long trips fairly" on, choose Tuesdays and Fridays, and tap "Generate": each school's miles and a rough time, and "All 3 long trips are on Fridays." for the district of Rushfennel STEM.
-8. **Play it there.** Under "A gym in between?", Umberfell Prep Gym is offered for Pebblewick Charter and Rushfennel STEM: "Rushfennel STEM's drive goes from about 35 to about 25 miles" (a gym is offered when it cuts the long trip by 10 miles or more, S-445). Tap "Play it there" and that one game moves there.
+8. **Play it there.** Under "A gym in between?", Umberfell Prep Gym is offered for Pebblewick Charter and Rushfennel STEM: “Rushfennel STEM's drive goes from about 35 to about 25 miles” (a gym is offered when it cuts the long trip by 10 miles or more, S-445). Tap "Play it there" and that one game moves there.
 9. **Nothing public.** Signed out, no page of the league shows a town, ZIP code, point or mile figure.
 
 If a step is not as written here, tell the lead which step and what you saw.
