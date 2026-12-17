@@ -155,6 +155,8 @@ export type GymOffer = {
   awayTeamMiles: number;
   /** The game's longer trip as it is placed. */
   longerMiles: number;
+  /** The team that makes that longer trip as the game is placed (the home team when the trips are even). */
+  longerTeamId: string;
 };
 
 /** The fairness report's travel part (T-1097). Miles are exact; a screen rounds them (S-406). */

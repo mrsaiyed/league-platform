@@ -104,6 +104,8 @@ describe('travel in the schedule maker: District 3 of the made-up association (p
       expect(aboutMiles(rush ?? 0)).toBe('about 25 miles');
       expect(aboutMiles(peb ?? 0)).toBe('about 15 miles');
       expect(aboutMiles(offer?.longerMiles ?? 0)).toBe('about 35 miles');
+      // The long trip as placed is the visitor's: the home team plays at its home gym.
+      expect(offer?.longerTeamId).toBe(game?.awayTeamId);
       // One offer a long game, none for a short one.
       expect(
         travelOf(result)

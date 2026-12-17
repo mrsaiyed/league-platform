@@ -126,6 +126,7 @@ const done: ScheduleGeneration = {
           homeTeamMiles: 12.6,
           awayTeamMiles: 24.3,
           longerMiles: 36.2,
+          longerTeamId: id(2),
         },
       ],
     },
@@ -188,6 +189,26 @@ describe("the generator's travel (step 2.360)", () => {
     expect(html).toContain(`name="place" value="${id(11)}|Court 1"`);
     expect(html).toContain(`name="wasSlot" value="${id(60)}~2027-01-15~18:00~${id(10)}|Court 1"`);
     expect(html).toContain(`name="gameId" value="${id(50)}"`);
+  });
+
+  it('names the team whose trip is long as placed, even when the home team is farther from the gym offered', () => {
+    const offer = done.report?.travel?.offers[0];
+    if (offer === undefined) throw new Error('fixture has an offer');
+    const flipped = {
+      ...done,
+      report: {
+        ...done.report,
+        travel: {
+          ...done.report?.travel,
+          offers: [{ ...offer, homeTeamMiles: 24.3, awayTeamMiles: 12.6 }],
+        },
+      },
+    } as unknown as ScheduleGeneration;
+    const html = draw(flipped, travelOf(read(2)));
+    expect(html).toContain('Fri, Jan 15, 6:00 PM · about 35 miles for Rushfennel STEM');
+    expect(html).toContain(
+      'Umberfell Prep Gym is about 25 miles from Pebblewick Charter and about 15 miles from Rushfennel STEM.',
+    );
   });
 
   it('offers nothing for a game kept, or already moved there', () => {
