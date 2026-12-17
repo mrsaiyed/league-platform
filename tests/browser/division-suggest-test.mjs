@@ -1,4 +1,4 @@
-// Step 2.358: Suggest divisions by distance and Use these divisions (P7 §2.1, S-407, S-417,
+// Step 2.358: Suggest divisions by distance and Use these districts (P7 §2.1, S-407, S-417,
 // S-441), in a real browser at 390 wide on the made-up database with the demo-shaped league
 // (APP_ENV=test, LOCAL_DATA=made-up-database, LOCAL_DEMO_LEAGUE=on). The suggestion is tried
 // on the league's draft next season, 2026–27 (S-442): the same 24 schools at their invented
@@ -9,7 +9,7 @@
 // 3. One school moved by hand to another group and back: both groups' trips change, then
 //    come back.
 // 4. Pin one school, Suggest again: it is where it was, pinned; the hand-moved one too.
-// 5. Nothing has changed before the press; Use these divisions: 13 moved, longest about 40.
+// 5. Nothing has changed before the press; Use these districts: 13 moved, longest about 40.
 // 6. A school given a game (in another tab) after the suggestion: the whole save is refused,
 //    the page says why above the suggestion made again, and the school stays.
 // Pictures at 390 and 1280 (divisions-proposal-*.png) in DIVISION_PICTURES, else
@@ -182,7 +182,7 @@ if (browser) {
     const moved = (await page.locator('[data-suggest-moved]').innerText()).trim();
     note(
       '13 schools move, and nothing changes until the press',
-      /^13 teams move\. Nothing changes until you press Use these divisions\.$/u.test(moved),
+      /^13 teams move\. Nothing changes until you press Use these districts\.$/u.test(moved),
       moved,
     );
     note(
@@ -225,6 +225,7 @@ if (browser) {
     from = groupOf(start, mover)?.name ?? '';
     to = start.find((g) => g.name !== from)?.name ?? '';
     const row = page.locator(`[data-suggested-team="${mover}"]`);
+    await row.locator('[data-move] > summary').click();
     await row.locator('[data-move-form] select[name=moveTo]').selectOption({ label: to });
     await row.locator('[data-move-form] button').click();
     await page.locator(`[data-suggested-group="${to}"] [data-suggested-team="${mover}"]`).waitFor();
@@ -240,6 +241,7 @@ if (browser) {
       );
     }
     const back = page.locator(`[data-suggested-team="${mover}"]`);
+    await back.locator('[data-move] > summary').click();
     await back.locator('[data-move-form] select[name=moveTo]').selectOption({ label: from });
     await back.locator('[data-move-form] button').click();
     await page
@@ -277,6 +279,7 @@ if (browser) {
         (g) => g.name !== groupOf(start, held)?.name && g.name !== groupOf(alone, held)?.name,
       )?.name ?? '';
     const row = page.locator(`[data-suggested-team="${held}"]`);
+    await row.locator('[data-move] > summary').click();
     await row.locator('[data-move-form] select[name=moveTo]').selectOption({ label: heldTo });
     await row.locator('[data-move-form] button').click();
     await page
@@ -304,7 +307,7 @@ if (browser) {
     note(`and ${mover}, moved back by hand, in ${from}`, groupOf(after, mover)?.name === from);
   });
 
-  await step('nothing changes before the press; Use these divisions moves 13', async () => {
+  await step('nothing changes before the press; Use these districts moves 13', async () => {
     note(
       "today's divisions are as they were before the press",
       JSON.stringify(await today()) === JSON.stringify(before),
@@ -324,7 +327,7 @@ if (browser) {
     await page.setViewportSize({ width: 390, height: 900 });
     await Promise.all([
       page.waitForURL((url) => url.searchParams.has('used')),
-      page.getByRole('button', { name: 'Use these divisions' }).click(),
+      page.getByRole('button', { name: 'Use these districts' }).click(),
     ]);
     const used = page.locator('[data-suggestion-used]');
     note(
@@ -364,6 +367,7 @@ if (browser) {
     const home = groupOf(start, mover)?.name ?? '';
     const away = start.find((g) => g.name !== home)?.name ?? '';
     const row = page.locator(`[data-suggested-team="${mover}"]`);
+    await row.locator('[data-move] > summary').click();
     await row.locator('[data-move-form] select[name=moveTo]').selectOption({ label: away });
     await row.locator('[data-move-form] button').click();
     await page
@@ -386,7 +390,7 @@ if (browser) {
     const asked = page.url();
     await Promise.all([
       page.waitForURL((url) => url.href !== asked),
-      page.getByRole('button', { name: 'Use these divisions' }).click(),
+      page.getByRole('button', { name: 'Use these districts' }).click(),
     ]);
     const refused = page.locator('[data-suggestion-refused]');
     note(

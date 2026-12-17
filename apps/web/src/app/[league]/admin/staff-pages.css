@@ -1752,17 +1752,113 @@ fieldset:disabled .league-setup-choice {
 
 /* Suggest divisions by distance (step 2.358): each suggested group a card, as the mock. */
 .admin-suggest-ask {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
   gap: 0.75rem;
-  align-items: end;
+}
+.admin-suggest-card,
+.admin-suggest-rows {
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius);
+  background: var(--color-panel);
+}
+.admin-suggest-card {
+  padding: 0.75rem 1rem;
+  margin-block: 1rem 0;
+}
+.admin-suggest-card p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.admin-suggest-card p + p {
+  margin-block-start: 0.25rem;
+  color: var(--color-muted);
+  font-size: 0.9em;
+}
+.admin-suggest-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.admin-suggest-rows > li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-block-size: var(--tap);
+  padding: 0.5rem 1rem;
+}
+.admin-suggest-rows > li + li {
+  border-block-start: 1px solid var(--color-line);
+}
+.admin-suggest-what {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+.admin-suggest-what small {
+  color: var(--color-muted);
+}
+.admin-suggest-rows a {
+  white-space: nowrap;
+}
+.admin-suggest-rows a::after {
+  content: ' \203a';
 }
 .admin-suggest-ask input[type='number'] {
-  inline-size: 5rem;
+  inline-size: 4.5rem;
   min-block-size: var(--tap);
+  text-align: center;
 }
-.admin-suggest-compare,
-.admin-suggest-past,
+.admin-suggest-switch {
+  appearance: none;
+  flex: none;
+  inline-size: 3rem;
+  block-size: 1.75rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  box-sizing: border-box;
+  min-inline-size: 3rem;
+  min-block-size: 1.75rem;
+  border-radius: 999px;
+  background: var(--color-line-strong, #c9c6bf);
+  position: relative;
+  cursor: pointer;
+}
+.admin-suggest-switch::after {
+  content: '';
+  position: absolute;
+  inset-block-start: 0.1875rem;
+  inset-inline-start: 0.1875rem;
+  inline-size: 1.375rem;
+  block-size: 1.375rem;
+  border-radius: 50%;
+  background: #fff;
+}
+.admin-suggest-switch:checked {
+  background: var(--color-primary);
+}
+.admin-suggest-switch:checked::after {
+  inset-inline-start: 1.4375rem;
+}
+.admin-suggest-switch:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+.admin-suggest-ask > .ui-button {
+  justify-self: start;
+}
+.admin-suggest-staff,
+.admin-suggest-pill {
+  display: inline-block;
+  font-size: 0.8rem;
+  font-weight: 700;
+  padding: 0.125rem 0.5rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-muted) 14%, var(--color-panel));
+  color: var(--color-muted);
+  vertical-align: middle;
+}
 .admin-suggest-refused {
   overflow-wrap: anywhere;
 }
@@ -1776,19 +1872,26 @@ fieldset:disabled .league-setup-choice {
   border-inline-start-width: 6px;
   border-radius: var(--radius);
   background: var(--color-panel);
-  padding: 0.75rem;
+  padding: 0.75rem 1rem;
   min-inline-size: 0;
 }
 .admin-suggest-group h4 {
   margin: 0;
   display: flex;
+  align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
 }
-.admin-suggest-group h4 span,
-.admin-suggest-group p {
+.admin-suggest-group > p {
+  margin: 0.25rem 0 0;
   color: var(--color-muted);
   overflow-wrap: anywhere;
+}
+.admin-suggest-group > .admin-suggest-past {
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--radius);
+  background: color-mix(in srgb, #d98a00 18%, var(--color-panel));
+  color: var(--color-text);
 }
 .admin-suggest-teams {
   list-style: none;
@@ -1797,7 +1900,7 @@ fieldset:disabled .league-setup-choice {
 }
 .admin-suggest-teams > li {
   display: flex;
-  flex-wrap: wrap;
+  align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
   padding-block: 0.5rem;
@@ -1812,15 +1915,41 @@ fieldset:disabled .league-setup-choice {
 .admin-suggest-team small {
   color: var(--color-muted);
 }
-.admin-suggest-actions,
-.admin-suggest-actions form,
+.admin-suggest-actions {
+  display: flex;
+  gap: 0.375rem;
+  align-items: center;
+  flex: none;
+}
+.admin-suggest-actions .ui-button,
+.admin-suggest-move > summary {
+  min-block-size: 2.25rem;
+  padding-inline: 0.75rem;
+  font-size: 0.9rem;
+}
+.admin-suggest-move > summary {
+  list-style: none;
+  cursor: pointer;
+}
+.admin-suggest-move > summary::-webkit-details-marker {
+  display: none;
+}
+.admin-suggest-move[open] {
+  flex-basis: 100%;
+}
+.admin-suggest-move form {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  margin-block-start: 0.5rem;
+}
+.admin-suggest-move select {
+  min-block-size: var(--tap);
+  max-inline-size: 10rem;
+}
 .admin-suggest-buttons {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
   align-items: center;
-}
-.admin-suggest-actions select {
-  min-block-size: var(--tap);
-  max-inline-size: 10rem;
 }

@@ -30,6 +30,7 @@ import { requestTokenField } from '../../server/same-request.ts';
 import type { SavedNotice } from '../../server/saved-notice.ts';
 import { ListForm, SaidLine, takeNotice, type ListField } from '../list-forms/index.ts';
 import { seasonSettingsAddress } from '../season-settings/index.ts';
+import { settingAddress } from '../settings-area/index.ts';
 import { ArchivedSeasonNotice, StaffNotice, StaffTrail } from '../staff/index.ts';
 import { chooseSeason, firstValue, type SearchParams } from '../stats-pages/index.ts';
 import {
@@ -242,6 +243,7 @@ export async function DivisionsPage({
           page={page}
           hidden={hidden}
           refused={firstValue(search['refused'])}
+          longTripHref={settingAddress(addressee, 'season', 'long-trip')}
         />
       ) : null}
       {/* One dot picture on the page: the suggestion's, while it is shown. */}

@@ -53,6 +53,7 @@ import {
   recordImportedScores,
   publicNames,
   setLeagueStatus,
+  setLeagueWording,
   setSetting,
   setSeasonRules,
   startFixtureImport,
@@ -302,6 +303,28 @@ export async function seedDemoLeagueInto(
     must(
       'league status',
       await setLeagueStatus(owner, { status: 'live', version: created.version }, setUp),
+    );
+    // This association's own word for a division is "District" (S-418, made-up setting): the
+    // screens that name a division follow it, as the mock of the suggestion does.
+    must(
+      'league words',
+      await setLeagueWording(
+        owner,
+        {
+          words: {
+            division: { one: 'district', many: 'districts' },
+            round: { one: '', many: '' },
+            teamLeader: { one: '', many: '' },
+            club: { one: '', many: '' },
+          },
+          version: (
+            await pglite.query<{ version: number }>('select version from leagues where slug = $1', [
+              league.slug,
+            ])
+          ).rows[0]!.version,
+        },
+        setUp,
+      ),
     );
     const seasonVersion = async () =>
       (

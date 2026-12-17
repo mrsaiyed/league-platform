@@ -50,6 +50,7 @@ export function SuggestionPanel({
   page,
   hidden,
   refused,
+  longTripHref,
 }: {
   readonly suggested: DivisionsSuggested;
   readonly level: readonly DivisionRecord[];
@@ -59,6 +60,8 @@ export function SuggestionPanel({
   readonly hidden: (more?: Readonly<Record<string, string>>) => Record<string, string>;
   /** Why the last Use these divisions saved nothing, or undefined. */
   readonly refused: string | undefined;
+  /** The league setting "A long trip is over", the settings card's row links to it. */
+  readonly longTripHref: string;
 }) {
   const names = groupNames(suggested, level);
   const fromName = (id: string | null) => level.find((d) => d.id === id)?.name ?? null;
@@ -82,6 +85,15 @@ export function SuggestionPanel({
       ),
     ),
   );
+  const placed = suggested.groups.flatMap((g) => g.teams);
+  const eachCount = Math.ceil(placed.length / Math.max(1, state.count));
+  // Where today's longest trip is: the division both its teams are in now.
+  const todayDivision =
+    suggested.todayLongest === null
+      ? null
+      : fromName(
+          placed.find((x) => x.name === suggested.todayLongest?.fromName)?.fromDivisionId ?? null,
+        );
   const worst = Math.max(0, ...suggested.groups.map((g) => g.longest?.miles ?? 0));
   const refusedKey = (
     refused === 'team-has-games' ||
@@ -118,22 +130,45 @@ export function SuggestionPanel({
           <input key={`${name}-${i}`} type="hidden" name={name} value={value} />
         ))}
         <input type="hidden" name="even" value="0" />
-        <label>
-          {t('adminDivisions.suggest.count')}
-          <input
-            type="number"
-            name="count"
-            min={2}
-            max={200}
-            defaultValue={state.count}
-            data-suggest-count=""
-          />
-        </label>
-        <label>
-          <input type="checkbox" name="even" value="1" defaultChecked={state.evenSizes} />
-          {t('adminDivisions.suggest.even')}
-        </label>
-        <p>{t('adminDivisions.suggest.longTrip', { figure: String(suggested.longTripMiles) })}</p>
+        <ul className="admin-suggest-rows">
+          <li>
+            <label htmlFor="suggest-count" className="admin-suggest-what">
+              {t('adminDivisions.suggest.count')}
+            </label>
+            <input
+              id="suggest-count"
+              type="number"
+              name="count"
+              min={2}
+              max={200}
+              defaultValue={state.count}
+              data-suggest-count=""
+            />
+          </li>
+          <li>
+            <label htmlFor="suggest-even" className="admin-suggest-what">
+              {t('adminDivisions.suggest.even')}
+              <small>{t.plural('adminDivisions.suggest.evenEach', eachCount)}</small>
+            </label>
+            <input
+              id="suggest-even"
+              type="checkbox"
+              role="switch"
+              name="even"
+              value="1"
+              className="admin-suggest-switch"
+              defaultChecked={state.evenSizes}
+            />
+          </li>
+          <li>
+            <span className="admin-suggest-what">{t('adminDivisions.suggest.longTripLabel')}</span>
+            <a href={longTripHref} data-suggest-long-trip="">
+              {t('adminDivisions.suggest.longTripFigure', {
+                figure: String(suggested.longTripMiles),
+              })}
+            </a>
+          </li>
+        </ul>
         <button type="submit" className="ui-button" data-suggest-make="">
           {t('adminDivisions.suggest.make')}
         </button>
@@ -145,14 +180,25 @@ export function SuggestionPanel({
       ) : (
         <>
           {suggested.todayLongest === null ? null : (
-            <p className="admin-suggest-compare" data-suggest-compare="">
-              <strong>
-                {t('adminDivisions.suggest.compare', {
-                  today: aboutMiles(suggested.todayLongest.miles),
-                  suggested: aboutMiles(worst),
-                })}
-              </strong>
-            </p>
+            <div className="admin-suggest-card admin-suggest-compare">
+              <p data-suggest-compare="">
+                <strong>
+                  {t('adminDivisions.suggest.compare', {
+                    today: aboutMiles(suggested.todayLongest.miles),
+                    suggested: aboutMiles(worst),
+                  })}
+                </strong>
+              </p>
+              {todayDivision === null ? null : (
+                <p data-suggest-today="">
+                  {t('adminDivisions.suggest.today', {
+                    from: suggested.todayLongest.fromName,
+                    to: suggested.todayLongest.toName,
+                    name: todayDivision,
+                  })}
+                </p>
+              )}
+            </div>
           )}
           <DivisionsPicture picture={picture} legend={legend} />
           <h3>{t('adminDivisions.suggest.groups')}</h3>
@@ -168,8 +214,10 @@ export function SuggestionPanel({
                   style={{ borderInlineStartColor: legend[place]?.color }}
                 >
                   <h4>
-                    {name}{' '}
-                    <span>{t.plural('adminDivisions.suggest.teams', group.teams.length)}</span>
+                    {name}
+                    <span className="admin-suggest-pill">
+                      {t.plural('adminDivisions.suggest.teams', group.teams.length)}
+                    </span>
                   </h4>
                   {group.longest === null || group.usualMiles === null ? null : (
                     <p data-group-trips="">
@@ -183,12 +231,14 @@ export function SuggestionPanel({
                   {group.longest !== null && group.longest.miles > suggested.longTripMiles ? (
                     <p className="admin-suggest-past" data-group-past="">
                       <strong>
-                        {t('adminDivisions.suggest.past', {
+                        {t('adminDivisions.suggest.pastFigure', {
                           figure: String(suggested.longTripMiles),
-                          from: group.longest.fromName,
-                          to: group.longest.toName,
                         })}
-                      </strong>
+                      </strong>{' '}
+                      {t('adminDivisions.suggest.pastTrip', {
+                        from: group.longest.fromName,
+                        to: group.longest.toName,
+                      })}
                     </p>
                   ) : null}
                   <ul className="admin-suggest-teams">
@@ -226,27 +276,38 @@ export function SuggestionPanel({
                           </span>
                           {team.hasGames || others.length === 0 ? null : (
                             <span className="admin-suggest-actions">
-                              <form method="get" action={pageUrl.pathname} data-move-form="">
-                                {stateFields(state).map(([n, v], i) => (
-                                  <input key={`${n}-${i}`} type="hidden" name={n} value={v} />
-                                ))}
-                                <input type="hidden" name="moveTeam" value={team.teamId} />
-                                <select
-                                  name="moveTo"
+                              <details className="admin-suggest-move" data-move="">
+                                <summary
+                                  className="ui-button"
+                                  data-kind="quiet"
                                   aria-label={t('adminDivisions.suggest.moveTo', {
                                     team: team.name,
                                   })}
                                 >
-                                  {others.map((g) => (
-                                    <option key={g.key} value={g.key}>
-                                      {names.get(g.key)}
-                                    </option>
-                                  ))}
-                                </select>
-                                <button type="submit" className="ui-button" data-kind="quiet">
                                   {t('adminDivisions.suggest.move')}
-                                </button>
-                              </form>
+                                </summary>
+                                <form method="get" action={pageUrl.pathname} data-move-form="">
+                                  {stateFields(state).map(([n, v], i) => (
+                                    <input key={`${n}-${i}`} type="hidden" name={n} value={v} />
+                                  ))}
+                                  <input type="hidden" name="moveTeam" value={team.teamId} />
+                                  <select
+                                    name="moveTo"
+                                    aria-label={t('adminDivisions.suggest.moveTo', {
+                                      team: team.name,
+                                    })}
+                                  >
+                                    {others.map((g) => (
+                                      <option key={g.key} value={g.key}>
+                                        {names.get(g.key)}
+                                      </option>
+                                    ))}
+                                  </select>
+                                  <button type="submit" className="ui-button" data-kind="quiet">
+                                    {t('adminDivisions.suggest.go')}
+                                  </button>
+                                </form>
+                              </details>
                               {team.pinned ? null : (
                                 <a
                                   className="ui-button"

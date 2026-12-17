@@ -19,7 +19,10 @@ export function DivisionsPicture({
 }) {
   return (
     <section className="staff-panel admin-divisions-picture" aria-labelledby="dots-title">
-      <h2 id="dots-title">{t('adminDivisions.picture.title')}</h2>
+      <h2 id="dots-title">
+        {t('adminDivisions.picture.title')}{' '}
+        <span className="admin-suggest-staff">{t('adminDivisions.picture.staffOnly')}</span>
+      </h2>
       {picture === null ? null : (
         <>
           <svg
