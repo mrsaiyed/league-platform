@@ -81,6 +81,8 @@ const formAllowed: Record<string, string> = {
   'features/season-settings/part-words.ts': 'a calendar day the league owns, not a moment',
   'features/settings-area/privacy-notes.ts': 'a date in the league zone, with no time',
   'features/settings-area/profile-form-answer.ts': 'timeZone is a field name here, not a zone',
+  'features/schedule-builder/travel-panel.tsx':
+    'a weekday’s name and a game’s calendar day, not a moment',
   'features/teams-area/roster-rule-notes.ts': 'a calendar day the league owns, not a moment',
   'features/tracker/game-copy-on-device.ts': 'a saved file’s name on the device, not shown',
 };
