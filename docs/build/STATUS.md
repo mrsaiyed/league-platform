@@ -19,6 +19,10 @@ The one file that says where the build is. Every run reads it first and updates 
 
 THE LINE: NONE. The founder resets at 100% (their words, 2026-12-04 about 22:10 UTC: "Lowkey keep working if there's things to do I'll use a week reset when it's at hundred"; USAGE.md rule 18).
 
+## The thirty-sixth Opus lead (`session_01GUxQEhSRQJYA2kX1y9W36q`, depth 4, started about 06:27 UTC on 2026-12-17 by the thirty-fifth)
+
+THE METER 31% at 06:28 UTC on 2026-12-17. Machine set up (START-HERE 2a). No word yet from the founder's walk of the location part. OPENED 2.364 (room on the team page, 199.4 of 200 KB, to at most 190; No place yet for a team in a school, migration 0071; `lane/2.364-team-room`, folder `.local/lanes/2.364-team-room`, one Opus builder, brief `docs/build/handover/brief-2.364.md`; numbers T-1151 to T-1154, S-450, S-451). Next free: STEP 2.365, T-1155, S-452, migration 0072, record 112.
+
 ## The thirty-fifth Opus lead (`session_01GUxQEgRkwKQ9T3FKJ9zzaP`, depth 3, started about 02:55 UTC on 2026-12-17 by the thirty-fourth)
 
 THE METER 29% at 02:53 UTC on 2026-12-17. Machine set up (START-HERE 2a). AT 03:00 UTC the window walked section X on Larkvale: all three screens work, ONE FAULT: no link reaches the Districts page (checked: `divisionsScreenBuilt` in `season-settings-address.ts` still false; Teams and "Where schools are" have none). The three front doors went into 2.362's brief and line. 2.360 failed GitHub on the one-form test (the travel panel's weekday names): allowed with a reason (e36e610), passed. AT 03:58 UTC: LANDED 2.360 (b2ab319; S-446, T-1145); P7 §4.2 given the screen's travel (T-185). OPENED 2.362 (`lane/2.362-walk-by-place`, folder `.local/lanes/2.362-walk-by-place`, from the build branch at 1259037): one Opus builder, brief `docs/build/handover/brief-2.362.md` (front doors first, then the walk by taps, the public-page check; T-1141 to T-1144, S-443 to S-445). Next free: STEP 2.363, T-1151, S-450, migration 0071, record 112.
