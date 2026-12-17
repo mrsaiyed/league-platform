@@ -159,7 +159,12 @@ if (browser) {
       initials.join(' '),
     );
     const label = await page.locator('[data-dot-picture] title').textContent();
-    note('the picture says what it shows', (label ?? '').includes('24 placed teams'), label ?? '');
+    // In the league's own word for a team: the made-up association says "school" (S-444).
+    note(
+      'the picture says what it shows',
+      (label ?? '').includes('24 placed schools'),
+      label ?? '',
+    );
     note('the picture has a 10-mile bar', (await page.locator('[data-dot-bar]').count()) === 1);
     note(
       'the page makes no request to another address',

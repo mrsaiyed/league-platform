@@ -16,6 +16,7 @@ You need the project on your computer once, on the branch `build/stage-1` (see [
 if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 $env:LOCAL_DATA = "made-up-database"
 $env:LOCAL_SIMULATED_ASSOCIATION = "on"
+$env:LOCAL_DEMO_LEAGUE = "on"
 $env:START_A_LEAGUE = "on"
 $env:PUBLIC_BASE_URL = "http://127.0.0.1:3000"
 npm run dev:web
@@ -48,16 +49,16 @@ Every player here is a made-up child, so their names show as the league's name r
 
 ## Divisions by place (the Larkvale league, step 2.362)
 
-The made-up Larkvale league (`npm run seed`) has 24 schools at invented places. Sign in as the Lark Owner, open its Admin home, and from there only tap:
+The made-up Larkvale league comes with the practice start above (its `LOCAL_DEMO_LEAGUE` line) and has 24 schools at invented places. Open `http://127.0.0.1:3000/signin/made-up-people` and press "Be …" for “Lark Owner”, open its Admin home, and from there only tap:
 
 1. **The season.** Choose 2026–27 at the top (the draft next season: the same schools, no games yet).
-2. **Where schools are.** Tap "Teams" in the menu, then "Where schools are". Under "Paste a list", paste one school a line, its name then a ZIP code or “Town, ST”, and tap "Save the list": “Saved 24 places.” and “24 of 24 schools have a place”.
+2. **Where schools are.** Tap "Teams" in the menu, then "Where schools are". Under "Paste a list", paste one school a line, its name then a ZIP code or “Town, ST”, and tap "Save the list": "Saved 24 places." and "24 of 24 schools have a place".
 3. **One school's place.** In a school's own card, type a ZIP code in "ZIP code or town" and tap "Save the place": it says “Saved:” and the place.
 4. **Districts.** Tap "Next: check your districts". District 4 is warned: about 75 miles between Vantmesa Collegiate and Rushfennel STEM, roughly 2 hours by car. (A school's pasted ZIP code does not move it: each school plays at its own gym, and the gym's place counts first.)
-5. **Suggest.** Tap “Suggest districts by distance”, ask for 4 and keep sizes even: “Longest trip: about 75 miles today, about 40 miles suggested.”
-6. **Use.** Tap “Use these districts”: the schools move, and nothing was saved before this tap.
-7. **Generate with travel.** Back on Admin home, tap "Schedule", open "Generate a schedule", keep "Share long trips fairly" on, choose Tuesdays and Fridays, and tap "Generate": each school's miles and a rough time, and “All 3 long trips are on Fridays.” for the district of Rushfennel STEM.
-8. **Play it there.** Under "A gym in between?", Umberfell Prep Gym is offered for Pebblewick Charter and Rushfennel STEM: tap "Play it there" and that one game moves there.
+5. **Suggest.** Tap "Suggest districts by distance", ask for 4 and keep sizes even: "Longest trip: about 75 miles today, about 40 suggested."
+6. **Use.** Tap "Use these districts": the schools move, and nothing was saved before this tap.
+7. **Generate with travel.** Back on Admin home, tap "Schedule", open "Generate a schedule", keep "Share long trips fairly" on, choose Tuesdays and Fridays, and tap "Generate": each school's miles and a rough time, and "All 3 long trips are on Fridays." for the district of Rushfennel STEM.
+8. **Play it there.** Under "A gym in between?", Umberfell Prep Gym is offered for Pebblewick Charter and Rushfennel STEM: “Pebblewick Charter's drive goes from about 35 to about 15 miles” (or Rushfennel STEM's, to about 25, when it is the one visiting) (a gym is offered when it cuts the long trip by 10 miles or more, S-445). Tap "Play it there" and that one game moves there.
 9. **Nothing public.** Signed out, no page of the league shows a town, ZIP code, point or mile figure.
 
 If a step is not as written here, tell the lead which step and what you saw.

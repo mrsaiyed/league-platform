@@ -6,6 +6,13 @@ import type { GymOffer, Pairing, TeamTravel, TravelIssue, TravelReport } from '.
 import type { PlacementTravel, SeasonCourt } from './placement-types.ts';
 import type { ScheduleGame } from './schedule-types.ts';
 
+/**
+ * A gym in between is offered only when the longer of its two trips is at least this many
+ * miles shorter than the game's longer trip as placed (S-445, step 2.363 round 2): the long
+ * drive is what a gym in between is for, and a mile or two is not worth a change.
+ */
+export const gymInBetweenSaving = 10;
+
 /** A game as travel reads it: where it is, who is at home, when. */
 export type TravelGame = Pairing & { venueId: string | null; date: string };
 
@@ -211,7 +218,10 @@ export function travelReport(
       const there = { ...g, venueId: v.venueId };
       const h = plan.tripTo(g.homeTeamId, there);
       const a = plan.tripTo(g.awayTeamId, there);
-      if (h === null || a === null || h >= longer || a >= longer) continue;
+      if (h === null || a === null) continue;
+      // Only past a real drop of the long trip (S-445): the longer of the two trips there at
+      // least this much shorter than the game's longer trip as placed.
+      if (Math.max(h, a) > longer - gymInBetweenSaving) continue;
       if (best === null || h + a < best.homeTeamMiles + best.awayTeamMiles - 1e-9) {
         best = {
           gameId: g.id,
@@ -225,6 +235,10 @@ export function travelReport(
     }
     if (best) offers.push(best);
   }
+
+  // The biggest drop of the long trip first; the same drop keeps the games' order (S-445).
+  const drop = (o: GymOffer): number => o.longerMiles - Math.max(o.homeTeamMiles, o.awayTeamMiles);
+  offers.sort((x, y) => drop(y) - drop(x));
 
   if (plan.shareLongTripsFairly) {
     for (const t of teams.values()) {

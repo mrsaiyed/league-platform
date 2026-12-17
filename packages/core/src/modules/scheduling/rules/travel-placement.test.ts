@@ -1,4 +1,4 @@
-import { aboutMiles } from '@srleagues/contracts';
+import { roundedMiles } from '@srleagues/contracts';
 import { describe, expect, it } from 'vitest';
 import { straightLineMiles } from '../../../command/testing/made-up-schools.test-helper.ts';
 import { findClashes } from './find-clashes.ts';
@@ -11,6 +11,7 @@ import {
 } from './made-up-district.test-helper.ts';
 import type { FairnessRules, Pairing, PairingTeam } from './pairing-types.ts';
 import { placeSchedule, strictRules } from './place-schedule.ts';
+import { gymInBetweenSaving, travelReport } from './travel-placement.ts';
 import type { PlacementInput, PlacementResult, PlacementTravel } from './placement-types.ts';
 import { randomFrom } from './pairings.test-helper.ts';
 import type { ScheduleGame } from './schedule-types.ts';
@@ -88,7 +89,7 @@ describe('travel in the schedule maker: District 3 of the made-up association (p
     }
   });
 
-  it('offers Umberfell Prep Gym for the game of Pebblewick Charter and Rushfennel STEM', () => {
+  it('offers Umberfell Prep Gym for the game of Pebblewick Charter and Rushfennel STEM (S-445: 35 to 25)', () => {
     for (const arrangement of arrangements) {
       const result = placed(districtSeason({ arrangement }));
       const game = result.games.find(
@@ -101,9 +102,9 @@ describe('travel in the schedule maker: District 3 of the made-up association (p
       const rush = game?.homeTeamId === RUSHFENNEL ? offer?.homeTeamMiles : offer?.awayTeamMiles;
       const peb = game?.homeTeamId === PEBBLEWICK ? offer?.homeTeamMiles : offer?.awayTeamMiles;
       // As the picture says them: "about 25 miles from Rushfennel and about 15 from Pebblewick".
-      expect(aboutMiles(rush ?? 0)).toBe('about 25 miles');
-      expect(aboutMiles(peb ?? 0)).toBe('about 15 miles');
-      expect(aboutMiles(offer?.longerMiles ?? 0)).toBe('about 35 miles');
+      expect(roundedMiles(rush ?? 0)).toBe(25);
+      expect(roundedMiles(peb ?? 0)).toBe(15);
+      expect(roundedMiles(offer?.longerMiles ?? 0)).toBe(35);
       // The long trip as placed is the visitor's: the home team plays at its home gym.
       expect(offer?.longerTeamId).toBe(game?.awayTeamId);
       // One offer a long game, none for a short one.
@@ -118,6 +119,91 @@ describe('travel in the schedule maker: District 3 of the made-up association (p
           .sort(),
       );
     }
+  });
+
+  it('offers a gym in between only when its longer trip is 10 miles shorter than the long trip (S-445)', () => {
+    const result = placed(districtSeason({ arrangement: arrangements[0] ?? 0 }));
+    const first = result.games[0];
+    if (first === undefined) throw new Error('no game placed');
+    const umberfell = gymOf('Umberfell Prep');
+    const far = gymOf('Amberwick Collegiate');
+    const own = gymOf('Rushfennel STEM');
+    // Trips by team and venue, in miles: Pebblewick at home, Rushfennel visiting.
+    const trips: Record<string, number> = {
+      [`${PEBBLEWICK}|${umberfell}`]: 15,
+      [`${RUSHFENNEL}|${umberfell}`]: 25,
+      [`${PEBBLEWICK}|${far}`]: 40,
+      [`${RUSHFENNEL}|${far}`]: 40,
+      [`${PEBBLEWICK}|${own}`]: 35,
+      [`${RUSHFENNEL}|${own}`]: 0,
+    };
+    const travel = districtTravel({});
+    const report = (venueId: string, tweak: Record<string, number> = {}) =>
+      travelReport(
+        [PEBBLEWICK, RUSHFENNEL],
+        [{ ...first, homeTeamId: RUSHFENNEL, awayTeamId: PEBBLEWICK, venueId }],
+        travel,
+        {
+          longTripMiles: 30,
+          shareLongTripsFairly: false,
+          schoolNights: new Set(),
+          homeVenue: () => null,
+          expectedTrip: () => null,
+          avoidsSchoolNight: () => false,
+          isSchoolNight: () => false,
+          tripTo: (teamId, game) =>
+            tweak[`${teamId}|${game.venueId}`] ?? trips[`${teamId}|${game.venueId}`] ?? 999,
+        },
+      ).offers;
+    // 75 today (at Rushfennel's own gym), 45 + 30 at Umberfell: the long trip drops by 30.
+    const split = report(own, {
+      [`${PEBBLEWICK}|${own}`]: 75,
+      [`${PEBBLEWICK}|${umberfell}`]: 45,
+      [`${RUSHFENNEL}|${umberfell}`]: 30,
+    });
+    expect(split.map((o) => [o.venueId, o.longerMiles, o.longerTeamId])).toEqual([
+      [umberfell, 75, PEBBLEWICK],
+    ]);
+    // 55 today, 48 + 10 there: a 7-mile drop, refused (and Amberwick, 50 + 40, too).
+    expect(
+      report(own, {
+        [`${PEBBLEWICK}|${own}`]: 55,
+        [`${PEBBLEWICK}|${far}`]: 50,
+        [`${PEBBLEWICK}|${umberfell}`]: 48,
+        [`${RUSHFENNEL}|${umberfell}`]: 10,
+      }),
+    ).toEqual([]);
+    // Exactly the figure is enough: 35 today, 25 + 15 there.
+    expect(report(own).map((o) => o.venueId)).toEqual([umberfell]);
+    // 40 + 40 today: Umberfell (15 + 25) and Amberwick's rival at 30 + 30 both drop the long
+    // trip by 10 or more; the fewer miles for the two together wins.
+    const level = report(own, {
+      [`${PEBBLEWICK}|${own}`]: 40,
+      [`${RUSHFENNEL}|${own}`]: 40,
+      [`${PEBBLEWICK}|${far}`]: 30,
+      [`${RUSHFENNEL}|${far}`]: 30,
+    });
+    expect(level.map((o) => o.venueId)).toEqual([umberfell]);
+    // 40 + 40 today, 35 + 5 there: the two together save 40, but the long trip drops only 5.
+    expect(
+      report(own, {
+        [`${PEBBLEWICK}|${own}`]: 40,
+        [`${RUSHFENNEL}|${own}`]: 40,
+        [`${PEBBLEWICK}|${umberfell}`]: 35,
+        [`${RUSHFENNEL}|${umberfell}`]: 5,
+        [`${PEBBLEWICK}|${far}`]: 45,
+      }),
+    ).toEqual([]);
+    expect(gymInBetweenSaving).toBe(10);
+  });
+
+  it('lists the offers with the biggest drop of the long trip first (S-445)', () => {
+    const result = placed(districtSeason({ arrangement: arrangements[0] ?? 0 }));
+    const offers = travelOf(result).offers;
+    const drops = offers.map((o) => o.longerMiles - Math.max(o.homeTeamMiles, o.awayTeamMiles));
+    expect(drops.length).toBeGreaterThan(0);
+    expect(drops).toEqual([...drops].sort((x, y) => y - x));
+    for (const d of drops) expect(d).toBeGreaterThanOrEqual(gymInBetweenSaving);
   });
 
   it('counts each school’s season miles as its trips there and back', () => {

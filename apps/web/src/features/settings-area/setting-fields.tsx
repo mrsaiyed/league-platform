@@ -334,6 +334,7 @@ export function SettingForms({
   notes = {},
   saved,
   short,
+  season,
   areaNotes = true,
   locked = false,
 }: {
@@ -356,6 +357,8 @@ export function SettingForms({
   readonly notes?: SettingNotes;
   /** Each setting's few words (step 2.267); without them, each is named by its full sentence. */
   readonly short?: (row: LeagueSettingRow) => ShortWords | undefined;
+  /** The season picked on Season settings, sent back so a save keeps it (step 2.363). */
+  readonly season?: string | undefined;
 }) {
   const lines = (said: readonly Line[] | undefined) => noteLines(said, say);
   return (
@@ -404,6 +407,7 @@ export function SettingForms({
                   permalink={`${address}#${settingPlace(row.key)}`}
                   hidden={{
                     league,
+                    ...(season === undefined ? {} : { season }),
                     key: row.key,
                     version: row.version === null ? '' : String(row.version),
                     ...(drawnAsTick(row) ? { value: tickValue } : {}),

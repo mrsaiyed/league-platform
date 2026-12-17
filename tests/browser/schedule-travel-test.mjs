@@ -222,7 +222,27 @@ if (browser) {
     note('a gym in between is offered for Pebblewick v Rushfennel', (await offer.count()) === 1);
     const text = await offer.innerText();
     note('it is Umberfell Prep Gym', text.includes('Umberfell Prep Gym is about'), text);
+    // The split (S-445, round 2): the long trip's team, from and to, and the other's drive.
+    note(
+      'the card says the split',
+      /(Pebblewick Charter's drive goes from about 35 to about 15 miles; Rushfennel STEM drives about 25 miles\.|Rushfennel STEM's drive goes from about 35 to about 25 miles; Pebblewick Charter drives about 15 miles\.)/u.test(
+        text,
+      ),
+      text,
+    );
+    // At most five open, the biggest drop first; the rest under "Show N more".
+    const shown = await page.locator('[data-gym-offer]').count();
+    const more = page.locator('[data-gym-offers-more]');
+    note(
+      'at most five offers open, the rest under "Show N more"',
+      shown <= 5 ? (await more.count()) === 0 : (await more.count()) === 1,
+      String(shown),
+    );
     offerGame = (await offer.getAttribute('data-gym-offer')) ?? '';
+    note(
+      'one card list holds every school',
+      (await page.locator('[data-travel-result] .travel-table').count()) === 1,
+    );
     note('390: nothing is wider than the screen', !(await sideways(page)));
     await page.locator('[data-travel-result]').screenshot({
       path: path.join(pictures, 'schedule-travel-390.png'),

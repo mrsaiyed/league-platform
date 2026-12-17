@@ -2,7 +2,7 @@
 // association of the design (divisions-by-place §9): its 24 schools at their invented points,
 // typed in here by hand, in their four districts as today, with no games unless a case gives
 // some. Permissions expected are written by hand (P4 §4), never read from the commands.
-import { aboutMiles } from '@srleagues/contracts';
+import { roundedMiles } from '@srleagues/contracts';
 import { describe, expect, it } from 'vitest';
 import type { PlacePoint, TravelEstimator } from '../../scheduling/index.ts';
 import type { DivisionsSuggested } from '../division-suggestion.ts';
@@ -179,8 +179,8 @@ describe('teams.suggest_divisions and leagues.apply_division_suggestion (step 2.
     const s = await suggested(world());
     expect(s.problem).toBeNull();
     expect(s.moved).toHaveLength(13);
-    expect(aboutMiles(s.todayLongest?.miles ?? 0)).toBe('about 75 miles');
-    expect(aboutMiles(worst(s))).toBe('about 40 miles');
+    expect(roundedMiles(s.todayLongest?.miles ?? 0)).toBe(75);
+    expect(roundedMiles(worst(s))).toBe(40);
     expect(s.groups.map((g) => g.teams.length)).toEqual([6, 6, 6, 6]);
     expect(s.groups.map((g) => g.name)).toEqual([1, 2, 3, 4].map((n) => `District ${n}`));
   });
@@ -249,7 +249,7 @@ describe('teams.suggest_divisions and leagues.apply_division_suggestion (step 2.
     // The same suggestion asked again now moves nothing, the longest still about 40.
     const now = await suggested(w);
     expect(now.moved).toHaveLength(0);
-    expect(aboutMiles(now.todayLongest?.miles ?? 0)).toBe('about 40 miles');
+    expect(roundedMiles(now.todayLongest?.miles ?? 0)).toBe(40);
   });
 
   it('a fifth district is created by the name given, and none is deleted', async () => {

@@ -26,10 +26,13 @@ const shortWords = (row: { readonly label: string }) => {
 export async function SeasonLeagueSettings({
   view,
   league,
+  season,
 }: {
   readonly view: LeagueView;
   /** The route's `[league]` value. */
   readonly league: string;
+  /** The season picked on the page (its `season=`), kept after a save (step 2.363). */
+  readonly season?: string | undefined;
 }) {
   const { adminSettings } = await webPorts();
   const context = commandContextOf(view.context);
@@ -48,7 +51,8 @@ export async function SeasonLeagueSettings({
       rows={rows}
       areaNotes={false}
       league={league}
-      address={sectionAddress(addressee, 'season')}
+      address={sectionAddress(addressee, 'season', season === undefined ? {} : { season })}
+      season={season}
       say={say}
       saved={saved}
       short={shortWords}

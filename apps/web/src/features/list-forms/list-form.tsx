@@ -51,7 +51,16 @@ export type ListField =
       readonly name: string;
       readonly label: string;
       readonly value: string;
-      readonly options: readonly { readonly value: string; readonly label: string }[];
+      readonly options: readonly {
+        readonly value: string;
+        readonly label: string;
+        /** A quiet line under the choice's words (cards only). */
+        readonly help?: string;
+        /** Other fields of the form drawn inside this choice's card, shown when it is chosen. */
+        readonly inside?: readonly string[];
+      }[];
+      /** Each choice a card (step 2.363, picture team-place-390.png), with no script. */
+      readonly cards?: boolean;
     }
   | {
       /**
@@ -283,6 +292,242 @@ export function ListForm({
       : about === undefined
         ? {}
         : { 'aria-describedby': about };
+  // Fields drawn inside a choice's card are drawn there, not again at the top level.
+  const insideNames = new Set(
+    fields.flatMap((f) => (f.kind === 'choice' ? f.options.flatMap((o) => o.inside ?? []) : [])),
+  );
+  const draw = (field: ListField): ReactNode => {
+    if (field.kind === 'color') {
+      return (
+        <ColorChoice
+          key={field.name}
+          field={field}
+          own={
+            refused === undefined
+              ? field.value === null
+              : noColorChosen(refused.typed, field.ownName)
+          }
+          color={colorOrStart(typed(field.name) ?? field.value)}
+          marked={marked(field.name)}
+        >
+          {savedNow(field)}
+          {wrongField === field.name ? problem : null}
+        </ColorChoice>
+      );
+    }
+    if (field.kind === 'note') {
+      return <div key={field.name}>{field.content}</div>;
+    }
+    if (field.kind === 'logo') {
+      return (
+        <LogoChoice key={field.name} field={field} marked={marked(field.name)}>
+          {wrongField === field.name ? problem : null}
+        </LogoChoice>
+      );
+    }
+    if (field.kind === 'tick') {
+      const ticked = refused === undefined ? field.checked : typed(field.name) === tickedValue;
+      return (
+        <div key={field.name} className="admin-field-group">
+          <label
+            className="staff-check"
+            {...(field.says === undefined ? {} : { 'data-says': field.says })}
+          >
+            <input
+              key={`${field.name}:${String(ticked)}`}
+              type="checkbox"
+              name={field.name}
+              value={tickedValue}
+              defaultChecked={ticked}
+              disabled={disabled}
+              {...marked(field.name)}
+            />{' '}
+            {field.label}
+          </label>
+          {savedNow(field)}
+          {wrongField === field.name ? problem : null}
+        </div>
+      );
+    }
+    if (field.kind === 'choice' && field.cards === true) {
+      const chosen = chosenOf(field.options, typed(field.name), field.value);
+      return (
+        <div key={field.name} className="admin-field-group">
+          <fieldset className="choice-cards" {...marked(field.name)}>
+            <legend>{field.label}</legend>
+            {field.options.map((option) => (
+              <div key={option.value} className="choice-card" data-choice-card={option.value}>
+                <label className="choice-card-head">
+                  <input
+                    key={`${option.value}:${String(option.value === chosen)}`}
+                    type="radio"
+                    name={field.name}
+                    value={option.value}
+                    defaultChecked={option.value === chosen}
+                    disabled={disabled}
+                  />
+                  <span>
+                    <strong>{option.label}</strong>
+                    {option.help === undefined ? null : (
+                      <small className="ui-field-help">{option.help}</small>
+                    )}
+                  </span>
+                </label>
+                {(option.inside ?? []).map((inner) => {
+                  const found = fields.find((f) => f.name === inner);
+                  return found === undefined ? null : (
+                    <div key={inner} className="choice-card-inside">
+                      {draw(found)}
+                    </div>
+                  );
+                })}
+              </div>
+            ))}
+          </fieldset>
+          {savedNow(field)}
+          {wrongField === field.name ? problem : null}
+        </div>
+      );
+    }
+    if (field.kind === 'choice') {
+      const chosen = chosenOf(field.options, typed(field.name), field.value);
+      return (
+        <div key={field.name} className="admin-field-group">
+          {/* Each choice a line of its own, a whole line to tap (the settings' own look). */}
+          <fieldset className="settings-choice" {...marked(field.name)}>
+            <legend>{field.label}</legend>
+            {field.options.map((option) => (
+              <p key={option.value}>
+                <label className="staff-check">
+                  <input
+                    key={`${option.value}:${String(option.value === chosen)}`}
+                    type="radio"
+                    name={field.name}
+                    value={option.value}
+                    defaultChecked={option.value === chosen}
+                    disabled={disabled}
+                  />{' '}
+                  {option.label}
+                </label>
+              </p>
+            ))}
+          </fieldset>
+          {savedNow(field)}
+          {wrongField === field.name ? problem : null}
+        </div>
+      );
+    }
+    const value = typed(field.name) ?? field.value;
+    const help =
+      field.help === undefined ? null : <small className="ui-field-help">{field.help}</small>;
+    if (field.kind === 'select') {
+      return (
+        <div key={field.name} className="admin-field-group">
+          <label className="staff-field">
+            <span>{field.label}</span>
+            <select
+              key={`${field.name}:${value}`}
+              name={field.name}
+              defaultValue={value}
+              required={field.required ?? true}
+              {...marked(field.name)}
+            >
+              {field.options.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+            {help}
+          </label>
+          {savedNow(field)}
+          {wrongField === field.name ? problem : null}
+        </div>
+      );
+    }
+    if (field.kind === 'number') {
+      return (
+        <div key={field.name} className="admin-field-group">
+          <label className="staff-field">
+            <span>{field.label}</span>
+            <input
+              key={`${field.name}:${value}`}
+              name={field.name}
+              // Text, not a number box: a phone's number keypad has no minus sign, and
+              // a deduction needs one. The server checks the number either way.
+              {...(field.limits === undefined
+                ? { type: 'text', size: 6 }
+                : {
+                    type: 'number',
+                    min: field.limits.min,
+                    max: field.limits.max,
+                    step: field.limits.whole ? 1 : 'any',
+                    required: true,
+                  })}
+              defaultValue={value}
+              autoComplete="off"
+              disabled={disabled}
+              {...marked(field.name)}
+            />
+            {help}
+          </label>
+          {savedNow(field)}
+          {wrongField === field.name ? problem : null}
+        </div>
+      );
+    }
+    if (field.kind === 'paragraphs') {
+      return (
+        <div key={field.name} className="admin-field-group">
+          <label className="staff-field">
+            <span>{field.label}</span>
+            <textarea
+              key={`${field.name}:${value}`}
+              name={field.name}
+              rows={8}
+              defaultValue={value}
+              required={field.required}
+              maxLength={field.maxLength}
+              minLength={field.minLength}
+              disabled={disabled}
+              autoComplete="off"
+              dir="auto"
+              {...marked(field.name)}
+            />
+            {field.help === undefined ? null : (
+              <small className="ui-field-help">{field.help}</small>
+            )}
+          </label>
+          {savedNow(field)}
+          {wrongField === field.name ? problem : null}
+        </div>
+      );
+    }
+    return (
+      <div key={field.name} className="admin-field-group">
+        <label className="staff-field">
+          <span>{field.label}</span>
+          <input
+            key={`${field.name}:${value}`}
+            name={field.name}
+            type={field.kind}
+            inputMode={field.kind === 'url' || field.kind === 'email' ? field.kind : undefined}
+            defaultValue={value}
+            required={field.required}
+            maxLength={field.maxLength}
+            minLength={field.minLength}
+            pattern={field.pattern}
+            disabled={disabled}
+            autoComplete="off"
+            {...marked(field.name)}
+          />
+          {field.help === undefined ? null : <small className="ui-field-help">{field.help}</small>}
+        </label>
+        {savedNow(field)}
+        {wrongField === field.name ? problem : null}
+      </div>
+    );
+  };
   return (
     <form
       ref={formRef}
@@ -296,200 +541,7 @@ export function ListForm({
         <input key={field} type="hidden" name={field} value={value} />
       ))}
       <input type="hidden" name={listFormField} value={name} />
-      {fields.map((field) => {
-        if (field.kind === 'color') {
-          return (
-            <ColorChoice
-              key={field.name}
-              field={field}
-              own={
-                refused === undefined
-                  ? field.value === null
-                  : noColorChosen(refused.typed, field.ownName)
-              }
-              color={colorOrStart(typed(field.name) ?? field.value)}
-              marked={marked(field.name)}
-            >
-              {savedNow(field)}
-              {wrongField === field.name ? problem : null}
-            </ColorChoice>
-          );
-        }
-        if (field.kind === 'note') {
-          return <div key={field.name}>{field.content}</div>;
-        }
-        if (field.kind === 'logo') {
-          return (
-            <LogoChoice key={field.name} field={field} marked={marked(field.name)}>
-              {wrongField === field.name ? problem : null}
-            </LogoChoice>
-          );
-        }
-        if (field.kind === 'tick') {
-          const ticked = refused === undefined ? field.checked : typed(field.name) === tickedValue;
-          return (
-            <div key={field.name} className="admin-field-group">
-              <label
-                className="staff-check"
-                {...(field.says === undefined ? {} : { 'data-says': field.says })}
-              >
-                <input
-                  key={`${field.name}:${String(ticked)}`}
-                  type="checkbox"
-                  name={field.name}
-                  value={tickedValue}
-                  defaultChecked={ticked}
-                  disabled={disabled}
-                  {...marked(field.name)}
-                />{' '}
-                {field.label}
-              </label>
-              {savedNow(field)}
-              {wrongField === field.name ? problem : null}
-            </div>
-          );
-        }
-        if (field.kind === 'choice') {
-          const chosen = chosenOf(field.options, typed(field.name), field.value);
-          return (
-            <div key={field.name} className="admin-field-group">
-              {/* Each choice a line of its own, a whole line to tap (the settings' own look). */}
-              <fieldset className="settings-choice" {...marked(field.name)}>
-                <legend>{field.label}</legend>
-                {field.options.map((option) => (
-                  <p key={option.value}>
-                    <label className="staff-check">
-                      <input
-                        key={`${option.value}:${String(option.value === chosen)}`}
-                        type="radio"
-                        name={field.name}
-                        value={option.value}
-                        defaultChecked={option.value === chosen}
-                        disabled={disabled}
-                      />{' '}
-                      {option.label}
-                    </label>
-                  </p>
-                ))}
-              </fieldset>
-              {savedNow(field)}
-              {wrongField === field.name ? problem : null}
-            </div>
-          );
-        }
-        const value = typed(field.name) ?? field.value;
-        const help =
-          field.help === undefined ? null : <small className="ui-field-help">{field.help}</small>;
-        if (field.kind === 'select') {
-          return (
-            <div key={field.name} className="admin-field-group">
-              <label className="staff-field">
-                <span>{field.label}</span>
-                <select
-                  key={`${field.name}:${value}`}
-                  name={field.name}
-                  defaultValue={value}
-                  required={field.required ?? true}
-                  {...marked(field.name)}
-                >
-                  {field.options.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-                {help}
-              </label>
-              {savedNow(field)}
-              {wrongField === field.name ? problem : null}
-            </div>
-          );
-        }
-        if (field.kind === 'number') {
-          return (
-            <div key={field.name} className="admin-field-group">
-              <label className="staff-field">
-                <span>{field.label}</span>
-                <input
-                  key={`${field.name}:${value}`}
-                  name={field.name}
-                  // Text, not a number box: a phone's number keypad has no minus sign, and
-                  // a deduction needs one. The server checks the number either way.
-                  {...(field.limits === undefined
-                    ? { type: 'text', size: 6 }
-                    : {
-                        type: 'number',
-                        min: field.limits.min,
-                        max: field.limits.max,
-                        step: field.limits.whole ? 1 : 'any',
-                        required: true,
-                      })}
-                  defaultValue={value}
-                  autoComplete="off"
-                  disabled={disabled}
-                  {...marked(field.name)}
-                />
-                {help}
-              </label>
-              {savedNow(field)}
-              {wrongField === field.name ? problem : null}
-            </div>
-          );
-        }
-        if (field.kind === 'paragraphs') {
-          return (
-            <div key={field.name} className="admin-field-group">
-              <label className="staff-field">
-                <span>{field.label}</span>
-                <textarea
-                  key={`${field.name}:${value}`}
-                  name={field.name}
-                  rows={8}
-                  defaultValue={value}
-                  required={field.required}
-                  maxLength={field.maxLength}
-                  minLength={field.minLength}
-                  disabled={disabled}
-                  autoComplete="off"
-                  dir="auto"
-                  {...marked(field.name)}
-                />
-                {field.help === undefined ? null : (
-                  <small className="ui-field-help">{field.help}</small>
-                )}
-              </label>
-              {savedNow(field)}
-              {wrongField === field.name ? problem : null}
-            </div>
-          );
-        }
-        return (
-          <div key={field.name} className="admin-field-group">
-            <label className="staff-field">
-              <span>{field.label}</span>
-              <input
-                key={`${field.name}:${value}`}
-                name={field.name}
-                type={field.kind}
-                inputMode={field.kind === 'url' || field.kind === 'email' ? field.kind : undefined}
-                defaultValue={value}
-                required={field.required}
-                maxLength={field.maxLength}
-                minLength={field.minLength}
-                pattern={field.pattern}
-                disabled={disabled}
-                autoComplete="off"
-                {...marked(field.name)}
-              />
-              {field.help === undefined ? null : (
-                <small className="ui-field-help">{field.help}</small>
-              )}
-            </label>
-            {savedNow(field)}
-            {wrongField === field.name ? problem : null}
-          </div>
-        );
-      })}
+      {fields.filter((field) => !insideNames.has(field.name)).map(draw)}
       {confirm === undefined ? null : (
         <p>
           <label className="staff-check">

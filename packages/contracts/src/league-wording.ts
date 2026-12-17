@@ -1,4 +1,4 @@
-// A league's own words (U-4, T5 §6, step 2.139): the four labels a league may set in
+// A league's own words (U-4, T5 §6, step 2.139; S-444): the five labels a league may set in
 // place of ours, each in the singular and the plural, kept in `leagues.wording` (0003, a
 // versioned document). Only what the admin typed is kept; a word left empty is ours.
 // Core checks a save against `wordingInput`; the site package's `word()` reads the stored
@@ -6,8 +6,8 @@
 // never drawn from a value that did not pass.
 import { z } from 'zod';
 
-/** The words a league may set (S-203: these four, no others for now). */
-export const wordKeys = ['division', 'round', 'teamLeader', 'club'] as const;
+/** The words a league may set (S-203; "team" added by S-444, step 2.363). */
+export const wordKeys = ['division', 'round', 'teamLeader', 'club', 'team'] as const;
 export type WordKey = (typeof wordKeys)[number];
 
 /** The longest word a league may set: it stands in headings and table heads. */
@@ -37,12 +37,18 @@ export type LeagueWord = { readonly one?: string; readonly many?: string };
 /** The words a league set, by key; a key left out is ours. */
 export type LeagueWording = Readonly<Partial<Record<WordKey, LeagueWord>>>;
 
-/** What a save sends: every key, each with both boxes as typed (empty is ours). */
-export const wordingInput = z.object(
-  Object.fromEntries(
-    wordKeys.map((key) => [key, z.object({ one: typedWord, many: typedWord })]),
-  ) as Record<WordKey, z.ZodObject<{ one: typeof typedWord; many: typeof typedWord }>>,
-);
+const typedPair = z.object({ one: typedWord, many: typedWord });
+/**
+ * What a save sends: every key, each with both boxes as typed (empty is ours). A key added
+ * later ("team", S-444) may be left out by a form drawn before it, and is then ours.
+ */
+export const wordingInput = z.object({
+  division: typedPair,
+  round: typedPair,
+  teamLeader: typedPair,
+  club: typedPair,
+  team: typedPair.default({ one: '', many: '' }),
+});
 export type WordingInput = z.input<typeof wordingInput>;
 
 /** The typed boxes as the words kept: empty boxes and empty keys left out. */

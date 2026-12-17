@@ -134,7 +134,8 @@ describe('travel in the generator (step 2.360)', () => {
     expect(long.every((g) => new Date(`${g.date}T12:00:00Z`).getUTCDay() === 5)).toBe(true);
     expect(report?.teams).toHaveLength(6);
     expect(report?.teams.every((t) => t.placed && t.seasonMiles > 0)).toBe(true);
-    // The offer names the game by its id in the draft, never the generator's own.
+    // The offer names the game by its id in the draft, never the generator's own; Umberfell
+    // Prep cuts the 35-mile trip to about 25 (S-445; the rule is travel-placement.test.ts's).
     const pair = [teamOf('Pebblewick Charter'), teamOf('Rushfennel STEM')].sort();
     const game = state.games.find(
       (g) => JSON.stringify([g.homeTeamId, g.awayTeamId].sort()) === JSON.stringify(pair),

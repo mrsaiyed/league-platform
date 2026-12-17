@@ -5,7 +5,7 @@
 // with its trips and its teams, each with where it comes from, Move and Pin. Suggest again
 // keeps the pinned and the hand-moved. Nothing changes until Use these divisions, one save.
 // Every word of a division is the league's own (S-418); every control works with scripts off.
-import { aboutMiles, roughTimeByCar } from '@srleagues/contracts';
+import { aboutMiles, roughTimeByCar } from '@srleagues/site';
 import type { DivisionRecord, DivisionsSuggested } from '@srleagues/core';
 import { t, type TextKey } from '../../server/messages.ts';
 import { ListForm } from '../list-forms/index.ts';
@@ -184,8 +184,8 @@ export function SuggestionPanel({
               <p data-suggest-compare="">
                 <strong>
                   {t('adminDivisions.suggest.compare', {
-                    today: aboutMiles(suggested.todayLongest.miles),
-                    suggested: aboutMiles(worst),
+                    today: aboutMiles(t, suggested.todayLongest.miles),
+                    suggested: aboutMiles(t, worst),
                   })}
                 </strong>
               </p>
@@ -222,9 +222,9 @@ export function SuggestionPanel({
                   {group.longest === null || group.usualMiles === null ? null : (
                     <p data-group-trips="">
                       {t('adminDivisions.suggest.longest', {
-                        miles: aboutMiles(group.longest.miles),
-                        time: roughTimeByCar(group.longest.miles),
-                        usual: aboutMiles(group.usualMiles),
+                        miles: aboutMiles(t, group.longest.miles),
+                        time: roughTimeByCar(t, group.longest.miles),
+                        usual: aboutMiles(t, group.usualMiles),
                       })}
                     </p>
                   )}

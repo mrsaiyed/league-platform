@@ -5,9 +5,8 @@
 // division with fewer than two placed teams says nothing of miles; teams with no place are
 // named. Every mile and time figure is said by travel-words (T-1091, T-1108); the division
 // is named by the league's own word (S-418), which `t` fills.
-import { aboutMiles, roughTimeByCar } from '@srleagues/contracts';
 import type { DivisionCheck } from '@srleagues/core';
-import type { Translate } from '@srleagues/site';
+import { aboutMiles, roughTimeByCar, type Translate } from '@srleagues/site';
 
 /** The lines one division's trips are said in, each with its mark for the tests. */
 export type TravelLine = {
@@ -27,10 +26,10 @@ export function divisionTravelLines(
   if (longest !== null && usualMiles !== null) {
     const trip = {
       name,
-      miles: aboutMiles(longest.miles),
+      miles: aboutMiles(t, longest.miles),
       from: longest.fromName,
       to: longest.toName,
-      time: roughTimeByCar(longest.miles),
+      time: roughTimeByCar(t, longest.miles),
     };
     // The exact figure is compared, never the rounded one (design §3).
     lines.push(
@@ -47,8 +46,8 @@ export function divisionTravelLines(
     lines.push({
       kind: 'usual',
       text: t('adminDivisions.travel.usual', {
-        miles: aboutMiles(usualMiles),
-        time: roughTimeByCar(usualMiles),
+        miles: aboutMiles(t, usualMiles),
+        time: roughTimeByCar(t, usualMiles),
       }),
     });
   }

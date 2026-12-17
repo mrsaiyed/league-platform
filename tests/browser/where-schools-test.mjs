@@ -6,11 +6,11 @@
 // --no-build.
 //
 // The seed league's owner, signed in by the made-up people's page:
-// - reads "0 of 24 schools have a place" (the seed season's 6 teams and 18 new ones, each in a school);
+// - reads "0 of 24 teams have a place" (the seed season's 6 teams and 18 new ones, each in a school);
 // - pastes 23 lines (a school's name, then its ZIP code), one line naming no school and one
 //   school with a town of two ("Salado"): reads "23 of 24", the no-school line listed back
 //   unsaved with why, the list kept, and the two-choice town asked on the page;
-// - picks "Salado, TX" and reads "24 of 24 schools have a place";
+// - picks "Salado, TX" and reads "24 of 24 teams have a place";
 // - taps a school's save twice at once: the second tap says nothing of "changed".
 // A visitor (signed out) and a scorekeeper are shown none of it. Pictures of the page at the
 // four sizes go to test-results/. The page passes the accessibility checks and nothing
@@ -116,9 +116,11 @@ async function signIn(who) {
   return state;
 }
 
-const countSaid = async (page) =>
-  (await page.locator('main').innerText()).match(/\d+ of \d+ schools? ha(?:s|ve) a place/u)?.[0] ??
-  '(no count)';
+// The count, by its own mark; lakeside keeps the default team word (S-444, step 2.363).
+const countSaid = async (page) => {
+  const count = page.locator('[data-places-count]');
+  return (await count.count()) === 1 ? (await count.innerText()).trim() : '(no count)';
+};
 
 if (browser !== null) {
   let owner;
@@ -137,8 +139,8 @@ if (browser !== null) {
         String(response?.status()),
       );
       note(
-        'it says "0 of 24 schools have a place"',
-        (await countSaid(page)) === '0 of 24 schools have a place',
+        'it says "0 of 24 teams have a place"',
+        (await countSaid(page)) === '0 of 24 teams have a place',
         await countSaid(page),
       );
       // Step 2.362: "Next: check your divisions" waits for the first place.
@@ -182,8 +184,8 @@ if (browser !== null) {
       );
       await page.reload();
       note(
-        'it says "23 of 24 schools have a place"',
-        (await countSaid(page)) === '23 of 24 schools have a place',
+        'it says "23 of 24 teams have a place"',
+        (await countSaid(page)) === '23 of 24 teams have a place',
         await countSaid(page),
       );
     });
@@ -198,8 +200,8 @@ if (browser !== null) {
         .waitFor();
       await page.reload();
       note(
-        'it says "24 of 24 schools have a place"',
-        (await countSaid(page)) === '24 of 24 schools have a place',
+        'it says "24 of 24 teams have a place"',
+        (await countSaid(page)) === '24 of 24 teams have a place',
         await countSaid(page),
       );
     });
@@ -224,8 +226,8 @@ if (browser !== null) {
       const response = await plain.goto(placesAt);
       note('with scripts off, the page answers', response?.status() === 200);
       note(
-        'with scripts off, it says "24 of 24 schools have a place"',
-        (await countSaid(plain)) === '24 of 24 schools have a place',
+        'with scripts off, it says "24 of 24 teams have a place"',
+        (await countSaid(plain)) === '24 of 24 teams have a place',
         await countSaid(plain),
       );
       const typed = `${school(2)}, 76544\nNowhere Academy, 76544`;
