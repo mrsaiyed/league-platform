@@ -1150,6 +1150,27 @@ export const readFields: Readonly<Record<string, ReadFields>> = {
       'longTripMiles',
     ],
   },
+  // Step 2.358: the matrix's teams have no place, so the rule answers a problem and no group;
+  // with places, each group's teams and trips are filled (apply-division-suggestion.test.ts).
+  'teams.suggest_divisions': {
+    all: [
+      'arrangement',
+      'arrangements',
+      'basis.divisions[].divisionId',
+      'basis.divisions[].version',
+      'basis.teams[].teamId',
+      'basis.teams[].version',
+      'count',
+      'emptied[]',
+      'evenSizes',
+      'groups[]',
+      'leftOut[]',
+      'longTripMiles',
+      'moved[]',
+      'problem',
+      'todayLongest',
+    ],
+  },
   'teams.count_team_games': {
     all: ['played', 'removedInDraft', 'toPlay', 'which[].date', 'which[].round'],
   },

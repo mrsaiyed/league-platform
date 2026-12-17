@@ -282,6 +282,43 @@ describe('the demo-shaped league, loaded', () => {
     ]);
   });
 
+  it('has the next season as a draft: the same districts and schools at the same gyms, no games (S-442)', async () => {
+    const { rows } = await pglite.query<{
+      slug: string;
+      name: string;
+      status: string;
+      is_current: boolean;
+      district: string;
+      team: string;
+      gym: string;
+    }>(
+      `select s.slug, s.name, s.status, s.is_current, d.name as district, t.name as team,
+         v.name as gym
+       from seasons s
+         join teams t on t.league_id = s.league_id and t.season_id = s.id
+         join divisions d on d.league_id = t.league_id and d.id = t.division_id
+         join venues v on v.league_id = t.league_id and v.id = t.home_venue_id
+       where s.league_id = $1 and s.slug = $2 and t.deleted_at is null
+       order by t.name`,
+      [leagueId, demoLeague.draftSeason.slug],
+    );
+    expect(new Set(rows.map((r) => [r.slug, r.name, r.status, r.is_current].join()))).toEqual(
+      new Set([[demoLeague.draftSeason.slug, demoLeague.draftSeason.name, 'draft', false].join()]),
+    );
+    const expected = demoLeague.divisions
+      .flatMap((d) => d.teams.map((t) => [t.name, d.name, t.venue.name]))
+      .sort((a, b) => a[0]!.localeCompare(b[0]!));
+    expect(rows.map((r) => [r.team, r.district, r.gym])).toEqual(expected);
+    const games = await pglite.query<{ n: number }>(
+      `select count(*)::int as n from games g join seasons s on s.id = g.season_id
+       where g.league_id = $1 and s.slug = $2`,
+      [leagueId, demoLeague.draftSeason.slug],
+    );
+    expect(games.rows[0]!.n).toBe(0);
+    // One gym a school: the draft season adds none.
+    expect(await count('select count(*)::int as n from venues where league_id = $1')).toBe(24);
+  });
+
   it('shows the season as its ten weeks, every game final at the home gym, on the file’s days', async () => {
     const schedule = await scheduleOf();
     expect(schedule?.unplacedGames).toEqual([]);
@@ -467,7 +504,8 @@ describe('the demo-shaped league, placed (step 2.361)', () => {
        where c.league_id = $1`,
       [leagueId],
     );
-    expect(rows).toHaveLength(24);
+    // Each school's team in the played season and in the draft one (S-442), both placed.
+    expect(rows).toHaveLength(48);
     for (const row of rows) {
       const point = pointOfMiles(demoSchoolMiles[row.name.split(' ')[0]!]!);
       expect(Number(row.lat)).toBe(point.lat);

@@ -62,6 +62,8 @@ const reads = new Set([
   // What a team has of games, said before it is removed (A-17): a read.
   'teams.check_divisions',
   'teams.count_team_games',
+  // Divisions suggested by distance (step 2.358): a read; Use these divisions is logged.
+  'teams.suggest_divisions',
   // One team with its own season, for a team's page (step 2.293): a read.
   'teams.get_team',
   // Where the season's schools are (step 2.354): a read.

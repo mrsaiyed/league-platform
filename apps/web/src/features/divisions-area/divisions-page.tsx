@@ -14,6 +14,7 @@ import {
   checkDivisions,
   leagueUrl,
   listDivisions,
+  suggestDivisions,
   type DivisionCheck,
   listSchoolPlaces,
   type DivisionRecord,
@@ -31,6 +32,7 @@ import { requestTokenField } from '../../server/same-request.ts';
 import type { SavedNotice } from '../../server/saved-notice.ts';
 import { ListForm, SaidLine, takeNotice, type ListField } from '../list-forms/index.ts';
 import { seasonSettingsAddress } from '../season-settings/index.ts';
+import { settingAddress } from '../settings-area/index.ts';
 import { ArchivedSeasonNotice, StaffNotice, StaffTrail } from '../staff/index.ts';
 import { chooseSeason, firstValue, type SearchParams } from '../stats-pages/index.ts';
 import {
@@ -52,6 +54,8 @@ import {
   divisionsListAnchor,
 } from './divisions-address.ts';
 import { namesList } from './names-list.ts';
+import { SuggestionPanel } from './suggestion-panel.tsx';
+import { suggestionAddress, suggestionAsked, suggestionStateOf } from './suggestion-state.ts';
 
 /** `/{league}/admin/season/divisions`: the season's divisions. */
 export async function DivisionsPage({
@@ -137,6 +141,27 @@ export async function DivisionsPage({
     name: division.name,
     color: divisionColor(division.color, place),
   }));
+  // Suggest divisions by distance (step 2.358): asked by the address, top level only, and
+  // never in an archived season or a read-only league, where it could not be used.
+  const suggestState = suggestionStateOf(search, top.length);
+  const mayOfferSuggestion = !frozen && divisions.every((d) => d.parentDivisionId === null);
+  const suggested =
+    mayOfferSuggestion && suggestionAsked(search)
+      ? await suggestDivisions(
+          context,
+          {
+            seasonId: season.id,
+            parentDivisionId: null,
+            count: suggestState.count,
+            evenSizes: suggestState.evenSizes,
+            arrangement: suggestState.arrangement,
+            pins: [...suggestState.pins],
+            moves: [...suggestState.moves],
+          },
+          ports.adminTeams.deps,
+        )
+      : undefined;
+  const used = Number(firstValue(search['used']) ?? '');
   const picture = layOutDots(
     legend.flatMap(({ id, color }) =>
       (checkOf(id)?.teams ?? []).flatMap((team) =>
@@ -165,6 +190,15 @@ export async function DivisionsPage({
         title={t('adminDivisions.title')}
         sub={`${t('adminDivisions.intro')} ${t('seasonSettings.seasonName', { name: season.name })}`}
       >
+        {mayOfferSuggestion && suggested === undefined && top.length > 0 ? (
+          <a
+            className="ui-button"
+            data-suggest-open=""
+            href={`${suggestionAddress(page, { ...suggestState, pins: [], moves: [] })}#suggest`}
+          >
+            {t('adminDivisions.suggest.open')}
+          </a>
+        ) : null}
         {frozen ? null : (
           <a className="ui-button" data-kind="main" data-icon="plus" href={`#${addDivisionAnchor}`}>
             {t('adminDivisions.add.title')}
@@ -183,6 +217,13 @@ export async function DivisionsPage({
       {/* An archived season (O-12): its divisions are listed, with no form to change one. */}
       {season.archived ? <ArchivedSeasonNotice season={season.name} /> : null}
       <div id={divisionsListAnchor} aria-label={t('adminDivisions.list')} role="region">
+        {Number.isInteger(used) && used >= 0 && firstValue(search['used']) !== undefined ? (
+          <SaidLine kind="saved">
+            <p data-suggestion-used={String(used)}>
+              {t.plural('adminDivisions.suggest.used', used)}
+            </p>
+          </SaidLine>
+        ) : null}
         {notice?.said === 'removed' ? (
           <SaidLine kind="removed">
             <p>{t('adminDivisions.said.removed', { name: notice.name ?? '' })}</p>
@@ -211,7 +252,21 @@ export async function DivisionsPage({
           />
         ) : null}
       </div>
-      {ordered.length === 0 ? null : <DivisionsPicture picture={picture} legend={legend} />}
+      {suggested?.ok === true ? (
+        <SuggestionPanel
+          suggested={suggested.value}
+          level={top}
+          state={suggestState}
+          page={page}
+          hidden={hidden}
+          refused={firstValue(search['refused'])}
+          longTripHref={settingAddress(addressee, 'season', 'long-trip')}
+        />
+      ) : null}
+      {/* One dot picture on the page: the suggestion's, while it is shown. */}
+      {ordered.length === 0 || suggested?.ok === true ? null : (
+        <DivisionsPicture picture={picture} legend={legend} />
+      )}
       {frozen ? (
         <ul className="staff-rows" data-divisions-read-only="">
           {ordered.map((division) => (

@@ -6,7 +6,8 @@
 // bringing results in, as a league's admin would use them:
 // 1. Our own staff creates the league with its 2025–26 season; its owner publishes the
 //    league's starting design, makes it live, opens the season on the high-school rules,
-//    and adds the districts, the schools' teams and each school's gym. Every team's
+//    and adds the districts, the schools' teams and each school's gym, then the next season
+//    as a draft with the same districts and teams and no games (S-442). Every team's
 //    players' statistics are for staff only (S-22), except the tracked team's, whose
 //    school shows them. Role grants are written through the access store, as the seed
 //    leagues' are.
@@ -36,6 +37,7 @@ import {
   applyFixtureImport,
   createDivision,
   createLeague,
+  createSeason,
   createTeam,
   createVenue,
   addDraftRound,
@@ -51,6 +53,7 @@ import {
   recordImportedScores,
   publicNames,
   setLeagueStatus,
+  setLeagueWording,
   setSetting,
   setSeasonRules,
   startFixtureImport,
@@ -186,6 +189,15 @@ async function holdsEverything(pglite: PGlite, leagueId: string, league: DemoLea
   if ((await countPlacedSchools(pglite, leagueId)) !== demoSchoolsToPlace(league).length) {
     return false;
   }
+  // The draft season (S-442): a database loaded before it is not whole.
+  const draft = await pglite.query<{ teams: number }>(
+    `select count(t.id)::int as teams from seasons s
+       left join teams t on t.season_id = s.id and t.deleted_at is null
+     where s.league_id = $1 and s.slug = $2 and s.status = 'draft'
+     group by s.id`,
+    [leagueId, league.draftSeason.slug],
+  );
+  if (draft.rows[0]?.teams !== trackerTeams(league).all.length) return false;
   const trackedGames = fixtures.filter(
     (f) => f.homeTeamId === tracked.name || f.awayTeamId === tracked.name,
   ).length;
@@ -292,6 +304,28 @@ export async function seedDemoLeagueInto(
       'league status',
       await setLeagueStatus(owner, { status: 'live', version: created.version }, setUp),
     );
+    // This association's own word for a division is "District" (S-418, made-up setting): the
+    // screens that name a division follow it, as the mock of the suggestion does.
+    must(
+      'league words',
+      await setLeagueWording(
+        owner,
+        {
+          words: {
+            division: { one: 'district', many: 'districts' },
+            round: { one: '', many: '' },
+            teamLeader: { one: '', many: '' },
+            club: { one: '', many: '' },
+          },
+          version: (
+            await pglite.query<{ version: number }>('select version from leagues where slug = $1', [
+              league.slug,
+            ])
+          ).rows[0]!.version,
+        },
+        setUp,
+      ),
+    );
     const seasonVersion = async () =>
       (
         await pglite.query<{ version: number }>('select version from seasons where id = $1', [
@@ -346,6 +380,36 @@ export async function seedDemoLeagueInto(
         must(
           'venue',
           await createVenue(owner, { name: team.venue.name, address: team.venue.address }, setUp),
+        );
+      }
+    }
+    // The next season, a draft (S-442): the same schools in the same districts, no games,
+    // so redrawing the districts before a season can be tried. Its teams are placed below
+    // with the played season's, at the same gyms.
+    const { seasonId: draftId } = must(
+      'the draft season',
+      await createSeason(owner, { ...league.draftSeason }, setUp),
+    );
+    for (const division of league.divisions) {
+      const { divisionId } = must(
+        'draft division',
+        await createDivision(owner, { seasonId: draftId, name: division.name }, setUp),
+      );
+      for (const team of division.teams) {
+        must(
+          'draft team',
+          await createTeam(
+            owner,
+            {
+              seasonId: draftId,
+              divisionId,
+              name: team.name,
+              shortName: team.shortName,
+              color: team.color,
+              statsVisibility: team.shortName === league.trackedTeam ? 'everyone' : 'staff',
+            },
+            setUp,
+          ),
         );
       }
     }

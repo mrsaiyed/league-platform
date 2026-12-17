@@ -53,8 +53,8 @@ export type MemoryPlaces = {
 };
 
 /** `deps` whose transactions carry the places stores above, beside the teams stores. */
-export function withPlaces<D extends CommandDeps<TeamsTx & PlacesTx>>(
-  deps: D,
+export function withPlaces<T extends TeamsTx & PlacesTx, D extends CommandDeps<T>>(
+  deps: D & CommandDeps<T>,
   given: Partial<MemoryPlaces> = {},
 ): { deps: D; places: MemoryPlaces } {
   const places: MemoryPlaces = { clubs: [], venues: [], takenSlugs: [], writes: [], ...given };

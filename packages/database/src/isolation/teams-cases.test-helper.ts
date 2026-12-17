@@ -5,7 +5,9 @@ import {
   addToRoster,
   binTablePlayer as binTablePlayerCommand,
   changeRosterEntry,
+  applyDivisionSuggestion as applyDivisionSuggestionCommand,
   checkDivisions as checkDivisionsCommand,
+  suggestDivisions as suggestDivisionsCommand,
   countTeamGames,
   createTeam,
   getTeam as getTeamCommand,
@@ -396,4 +398,29 @@ registerIsolationCase({
   subject: lockTableEntry,
   name: "lock the target's walk-up entry and read whether it still waits for review",
   run: (scope, target) => lockTableEntry(scope, target.walkUpRosterEntryId, 1),
+});
+
+// Divisions suggested by distance and Use these divisions (step 2.358): asked for the other
+// league's season, refused; none of its divisions or teams' places read and none moved. The
+// target's top level has a sub-division under it, which the suggestion refuses even in its
+// own league, so both work on the level under the target's division: its sub-division.
+registerCommandCase(suggestDivisionsCommand, harnessTx, {
+  name: "suggest divisions by distance for the target's season",
+  input: (target) => ({
+    seasonId: target.seasonId,
+    parentDivisionId: target.divisionId,
+    count: 2,
+    evenSizes: true,
+  }),
+});
+
+registerCommandCase(applyDivisionSuggestionCommand, harnessTx, {
+  name: "use a division suggestion on the target's sub-division level",
+  input: (target) => ({
+    seasonId: target.seasonId,
+    parentDivisionId: target.divisionId,
+    groups: [{ divisionId: target.subDivisionId, teamIds: [] }],
+    teams: [],
+    divisions: [{ divisionId: target.subDivisionId, version: 1 }],
+  }),
 });

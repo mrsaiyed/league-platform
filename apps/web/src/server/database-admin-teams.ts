@@ -43,6 +43,7 @@ export type AdminTeamsQueries = Pick<
   | 'jobsStore'
   | 'teamsStore'
   | 'teamPlacesStore'
+  | 'divisionsStore'
   | 'peopleStore'
   | 'accessStore'
   | 'activityLogStore'
@@ -70,6 +71,7 @@ export function databaseAdminTeams(
         jobs: database.jobsStore(scope),
         teams: database.teamsStore(scope),
         teamPlaces: database.teamPlacesStore(scope),
+        divisions: database.divisionsStore(scope),
         places: placeFinder,
         travel: travelEstimator,
         people: database.peopleStore(scope),

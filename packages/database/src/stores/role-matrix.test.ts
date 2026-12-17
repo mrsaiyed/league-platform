@@ -90,7 +90,10 @@ import {
   commands,
   countPlaceGames,
   countTeamGames,
+  applyDivisionSuggestion,
   checkDivisions,
+  suggestDivisions,
+  type DivisionMoveTx,
   getTeam,
   listSchoolPlaces,
   createCourt,
@@ -400,6 +403,7 @@ let scoringDeps: CommandDeps<ScoringTx>;
 let trackerDeps: CommandDeps<TrackerTx>;
 let peopleDeps: CommandDeps<PeopleTx>;
 let teamsDeps: CommandDeps<TeamsTx & PlacesTx>;
+let divisionMoveDeps: CommandDeps<DivisionMoveTx>;
 let binDeps: CommandDeps<RestoreGameTx>;
 let searchDeps: CommandDeps<NameSearchTx>;
 let standingsDeps: CommandDeps<StandingsTx>;
@@ -451,6 +455,7 @@ beforeAll(async () => {
   trackerDeps = { transaction, events: [], ...rest };
   peopleDeps = { transaction, events: [], ...rest };
   teamsDeps = { transaction, events: [], ...rest };
+  divisionMoveDeps = { transaction, events: [], ...rest };
   logosDeps = { transaction, events: [], ...rest };
   binDeps = { transaction, events: [], ...rest };
   searchDeps = { transaction, events: [], ...rest };
@@ -2793,6 +2798,32 @@ const divisionAndVenueRows: readonly Row[] = [
     async (league, program) => ({ seasonId: await seasonIn(league, program) }),
     (c, i) => checkDivisions(c, i, teamsDeps),
   ),
+  // Step 2.358 (T-1138, T-1139): divisions suggested by distance, and Use these divisions;
+  // written by hand: those who manage the season's divisions, as the check.
+  ...divisionRows(
+    'teams.suggest_divisions',
+    'see divisions suggested by distance',
+    'divisions.manage',
+    async (league, program) => ({
+      seasonId: await seasonIn(league, program),
+      count: 2,
+      evenSizes: true,
+    }),
+    (c, i) => suggestDivisions(c, i, divisionMoveDeps),
+  ),
+  ...divisionRows(
+    'leagues.apply_division_suggestion',
+    'use a suggestion of divisions by distance',
+    'divisions.manage',
+    async (league, program) => ({
+      seasonId: await seasonIn(league, program),
+      parentDivisionId: null,
+      groups: [{ divisionId: null, name: 'Suggested', teamIds: [] }],
+      teams: [],
+      divisions: [],
+    }),
+    (c, i) => applyDivisionSuggestion(c, i, divisionMoveDeps),
+  ),
   ...divisionRows(
     'leagues.list_divisions',
     'see the divisions',
@@ -4940,6 +4971,7 @@ const readCommands: ReadonlySet<string> = new Set([
   'teams.list_school_places',
   'teams.list_roster',
   'teams.list_table_players',
+  'teams.suggest_divisions',
 ]);
 
 /**

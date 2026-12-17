@@ -12,6 +12,7 @@ import {
   type AccessHolder,
   type CommandContext,
   type CommandDeps,
+  type DivisionsStore,
   type PeopleTx,
   type PlacesTx,
   type TeamRecord,
@@ -20,7 +21,8 @@ import {
 
 /** The transaction the Teams screens' commands run in: the teams and people stores. */
 // Since step 2.353 with the place finder and the travel estimator (a team's place, S-404).
-export type AdminTeamsTx = TeamsTx & PeopleTx & PlacesTx;
+/** Step 2.358: the season's divisions too, for the division suggestion and its save. */
+export type AdminTeamsTx = TeamsTx & PeopleTx & PlacesTx & { readonly divisions: DivisionsStore };
 
 /** The season the screens work on: the league's current one. */
 export type AdminSeason = {
