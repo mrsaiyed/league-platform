@@ -95,6 +95,26 @@ if (built) {
         (await page.locator('[data-admin-season] input[name="section"]').getAttribute('value')) ===
           'season',
       );
+      // T-1143 (step 2.363): a Season setting saved with `season=` comes back with it.
+      at = `${how}: a Season setting saved at ?season=winter-2027`;
+      const setting = page
+        .locator('form[data-form="setting"]')
+        .filter({ has: page.locator('input[type="hidden"][name="season"][value="winter-2027"]') })
+        .first();
+      note(`${how}: a Season setting's form sends the season`, (await setting.count()) === 1);
+      await Promise.all([
+        page.waitForURL((url) => url.searchParams.has('said') || url.hash !== ''),
+        setting.locator('button[type="submit"]:not([name])').click(),
+      ]);
+      note(
+        `${how}: the saved setting comes back on ?season=winter-2027`,
+        new URL(page.url()).searchParams.get('season') === 'winter-2027',
+        page.url(),
+      );
+      note(
+        `${how}: and the picker still has it after the save`,
+        (await page.locator('[data-admin-season] select').inputValue()) === 'winter-2027',
+      );
       const wide = await page.evaluate(
         () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
       );

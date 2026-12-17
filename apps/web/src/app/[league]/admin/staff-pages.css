@@ -2019,13 +2019,45 @@ fieldset:disabled .league-setup-choice {
   flex: 0 0 auto;
 }
 @media (max-width: 30rem) {
-  /* At phone width the short label rides above the box, the box and its save on one row. */
-  .staff .places-form {
-    flex-wrap: wrap;
-  }
+  /* At phone width the box and its save share one row; the short label is said in the empty
+     box and kept for a screen reader (the box's own name is the long label). */
   .staff .places-form > label {
-    flex: 1 1 100%;
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
+}
+/* A denser list (step 2.363): one card, a row a school, its name and what was found on one
+   line, its teams under them, the box and its save last. */
+.staff .school-places-list {
+  gap: 0;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius);
+  background: var(--color-panel);
+  overflow: hidden;
+}
+.staff .school-places-list > .places-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--step-1) var(--step-2);
+  align-items: baseline;
+  padding: var(--step-2) var(--step-3);
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+}
+.staff .school-places-list > .places-card + .places-card {
+  border-block-start: 1px solid var(--color-line);
+}
+.staff .school-places-list > .places-card > :not(h3, [data-place-kept]) {
+  grid-column: 1 / -1;
+}
+.staff .school-places-list > .places-card > [data-place-kept] {
+  text-align: end;
 }
 /* The pasted list's box takes the card's whole width. */
 .staff .school-places [data-place-paste] textarea {
@@ -2035,6 +2067,62 @@ fieldset:disabled .league-setup-choice {
 .staff .school-places [data-place-paste] form > label {
   display: block;
   font-weight: 600;
+}
+/* A choice drawn as cards (step 2.363, picture team-place-390.png): each choice a card to
+   tap, the chosen one tinted with a strong edge, and the fields inside a card shown only
+   while it is chosen. No script: `:has()` reads the radio. */
+.staff .choice-cards {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-inline-size: 0;
+  display: grid;
+  gap: var(--step-2);
+}
+.staff .choice-cards > legend {
+  font-weight: 700;
+  padding: 0;
+  margin-block-end: var(--step-2);
+}
+.staff .choice-card {
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius);
+  background: var(--color-panel);
+  padding: var(--step-3);
+  display: grid;
+  gap: var(--step-2);
+}
+.staff .choice-card:has(> .choice-card-head input:checked) {
+  border: 2px solid var(--color-primary);
+  background: var(--color-tint);
+  padding: calc(var(--step-3) - 1px);
+}
+.staff .choice-card-head {
+  display: flex;
+  gap: var(--step-2);
+  align-items: flex-start;
+  cursor: pointer;
+}
+.staff .choice-card-head input {
+  margin-block-start: 0.2em;
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  flex: none;
+}
+.staff .choice-card-head > span {
+  display: grid;
+  gap: 0.125rem;
+}
+.staff .choice-card:not(:has(> .choice-card-head input:checked)) > .choice-card-inside {
+  display: none;
+}
+.staff .choice-card-inside .admin-field-group {
+  margin: 0;
+}
+.staff .choice-card-inside select,
+.staff .choice-card-inside input[type='text'] {
+  inline-size: 100%;
+  box-sizing: border-box;
 }
 /* Where the team is (step 2.354): what was found, then its nearest and farthest as a card. */
 .staff .team-place-found {
@@ -2194,4 +2282,13 @@ fieldset:disabled .league-setup-choice {
 .travel-table [data-travel-hours] {
   white-space: nowrap;
   font-size: 0.75rem;
+}
+/* The gym list's own label repeats its card's words: kept for a screen reader only. */
+.staff .choice-card[data-choice-card='gym'] .choice-card-inside .staff-field > span:first-child {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

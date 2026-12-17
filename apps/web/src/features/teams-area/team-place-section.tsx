@@ -77,12 +77,40 @@ export async function TeamPlaceSection({
   const listed = await listVenues(context, {}, (await webPorts()).scheduleAdmin.deps);
   const venues = listed.ok ? listed.value.filter((venue) => !venue.binned) : [];
   const choice = placeChoiceOf(place);
-  const options: { readonly value: PlaceChoice; readonly label: string }[] = [
-    { value: 'gym', label: t('adminTeams.where.gym') },
-    { value: 'place', label: t('adminTeams.where.place') },
+  // Each choice a card (picture team-place-390.png): the gym list inside the gym's card, the
+  // typed place inside its own, what was found inside the card chosen now.
+  const inside = (value: PlaceChoice, own: readonly string[]) =>
+    value === choice ? [...own, 'found'] : own;
+  const options: {
+    readonly value: PlaceChoice;
+    readonly label: string;
+    readonly help?: string;
+    readonly inside: readonly string[];
+  }[] = [
+    {
+      value: 'gym',
+      label: t('adminTeams.where.gym'),
+      inside: inside('gym', [venues.length === 0 ? 'noGyms' : 'homeVenueId']),
+    },
+    {
+      value: 'place',
+      label: t('adminTeams.where.place'),
+      help: t('adminTeams.where.placeChoiceHelp'),
+      inside: inside('place', ['place']),
+    },
     place.clubId === null
-      ? { value: 'none', label: t('adminTeams.where.none') }
-      : { value: 'school', label: t('adminTeams.where.school', { school: place.clubName ?? '' }) },
+      ? {
+          value: 'none',
+          label: t('adminTeams.where.none'),
+          help: t('adminTeams.where.noneHelp'),
+          inside: inside('none', []),
+        }
+      : {
+          value: 'school',
+          label: t('adminTeams.where.school'),
+          help: t('adminTeams.where.schoolHelp', { school: place.clubName ?? '' }),
+          inside: inside('school', []),
+        },
   ];
   const gym = venues.find((venue) => venue.id === place.homeVenueId);
   const found = foundLine(place, gym?.postalCode ?? null);
@@ -92,7 +120,14 @@ export async function TeamPlaceSection({
       ? place.homeVenueName
       : null;
   const fields: ListField[] = [
-    { kind: 'choice', name: 'where', label: t('adminTeams.where.choice'), value: choice, options },
+    {
+      kind: 'choice',
+      name: 'where',
+      label: t('adminTeams.where.choice'),
+      value: choice,
+      options,
+      cards: true,
+    },
     venues.length === 0
       ? {
           kind: 'note',
@@ -122,7 +157,7 @@ export async function TeamPlaceSection({
       kind: 'note',
       name: 'found',
       content: (
-        <div className="team-place-found" data-team-place={team.id}>
+        <div className="team-place-found">
           <p data-place-kept="" data-found={found.found ? 'yes' : 'no'} dir="auto">
             {found.found ? '✓ ' : ''}
             {found.text}
@@ -132,6 +167,14 @@ export async function TeamPlaceSection({
               {t('adminTeams.where.gymNoPlace', { gym: gymWithoutPlace })}
             </p>
           )}
+        </div>
+      ),
+    },
+    {
+      kind: 'note',
+      name: 'distances',
+      content: (
+        <div className="team-place-found" data-team-place={team.id}>
           {!found.found ? null : place.nearest === null || place.farthest === null ? (
             <p className="staff-quiet">{t('adminTeams.where.noOthers')}</p>
           ) : (

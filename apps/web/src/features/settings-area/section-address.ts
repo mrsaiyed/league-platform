@@ -16,10 +16,15 @@ export function sectionAddress(
   /** Its page, when not its usual one: the season's own part of Scoring and stats. */
   home: 'settings' | 'season' = sectionHome(section),
 ): string {
-  return leagueUrl(league, 'admin-area', {
+  // The season picked: the helper's query may not hold `season`, and a staff page takes none
+  // of its own, so it is added to the helper's address after it, as Season settings' own
+  // addresses do (season-settings-address.ts; T-1143, found by admin-season-picker-test).
+  const { season, ...rest } = more;
+  const base = leagueUrl(league, 'admin-area', {
     area: home,
-    query: { [sectionQuery]: section, ...more },
+    query: { [sectionQuery]: section, ...rest },
   });
+  return season === undefined ? base : `${base}&${new URLSearchParams({ season }).toString()}`;
 }
 
 /** League settings with no section: the list of the six sections, its top. */

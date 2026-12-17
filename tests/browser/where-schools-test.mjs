@@ -116,9 +116,11 @@ async function signIn(who) {
   return state;
 }
 
-const countSaid = async (page) =>
-  (await page.locator('main').innerText()).match(/\d+ of \d+ schools? ha(?:s|ve) a place/u)?.[0] ??
-  '(no count)';
+// The count, by its own mark; lakeside keeps the default team word (S-444, step 2.363).
+const countSaid = async (page) => {
+  const count = page.locator('[data-places-count]');
+  return (await count.count()) === 1 ? (await count.innerText()).trim() : '(no count)';
+};
 
 if (browser !== null) {
   let owner;

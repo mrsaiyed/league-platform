@@ -225,7 +225,7 @@ if (browser) {
     // The split (S-445, round 2): the long trip's team, from and to, and the other's drive.
     note(
       'the card says the split',
-      /Rushfennel STEM's drive goes from about 35 to about 25 miles; Pebblewick Charter drives about 15 miles\./u.test(
+      /(Pebblewick Charter's drive goes from about 35 to about 15 miles; Rushfennel STEM drives about 25 miles\.|Rushfennel STEM's drive goes from about 35 to about 25 miles; Pebblewick Charter drives about 15 miles\.)/u.test(
         text,
       ),
       text,

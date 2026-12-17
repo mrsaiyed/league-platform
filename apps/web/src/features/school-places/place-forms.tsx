@@ -105,6 +105,7 @@ export function PlaceRowForm({
         <input
           id={fieldId}
           aria-label={label}
+          placeholder={shortLabel}
           name="place"
           maxLength={80}
           autoComplete="off"

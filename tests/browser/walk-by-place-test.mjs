@@ -335,11 +335,14 @@ if (browser) {
       hasText: /Pebblewick Charter v Rushfennel STEM|Rushfennel STEM v Pebblewick Charter/u,
     });
     note('"A gym in between?" for Pebblewick v Rushfennel', (await offer.count()) === 1);
-    // The split (S-445, round 2): the long trip from about 35 to about 25 miles.
+    // The split (S-445, round 2): whoever visits makes the 35-mile trip, Pebblewick's cut to
+    // about 15 miles or Rushfennel's to about 25.
     const split = (await offer.locator('[data-gym-saving]').innerText()).trim();
     note(
-      '"Rushfennel STEM\'s drive goes from about 35 to about 25 miles"',
-      split.startsWith("Rushfennel STEM's drive goes from about 35 to about 25 miles;"),
+      '"… drive goes from about 35 to about 15 (or 25) miles"',
+      /^(Pebblewick Charter's drive goes from about 35 to about 15 miles; Rushfennel STEM drives about 25 miles\.|Rushfennel STEM's drive goes from about 35 to about 25 miles; Pebblewick Charter drives about 15 miles\.)$/u.test(
+        split,
+      ),
       split,
     );
     const game = (await offer.getAttribute('data-gym-offer')) ?? '';
