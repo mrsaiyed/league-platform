@@ -4,6 +4,8 @@ Moved out of `STATUS.md` on 2026-11-22 so that the status stays short (USAGE.md,
 
 ## Entries
 
+- 2026-12-17 03:55 UTC — The generator's travel switches (home gym first, share long trips, no long trips on school nights, offer a gym in between), each school's travel in miles and rough hours, and Play it there moving one game in the draft. S-446 Decided for you; T-1145 to T-1147. GitHub's one-form test mended (weekday names).
+
 - 2026-12-17 02:40 UTC — Step 2.358 landed (lane/2.358-suggest-divisions, 050f46c; one GitHub pass, rule 17; three rounds: commands and screen, the draft season and browser test, a Sonnet look round accepted against the mock): how many, keep sizes even, today's and the suggested longest trip, the dot picture in the suggested colours, a card a group with Move and Pin a school, Suggest again keeps pinned and hand-moved, Use these divisions saves all or none (refused when a moving team got a game). S-441, S-442 (Larkvale's draft 2026-27 season), T-1138 to T-1140; Larkvale's made-up words district/districts.
 
 - 2026-12-17 02:26 UTC — Step 2.357 landed (lane/2.357-division-check, be6e3c5; one GitHub pass, rule 17; the 390 picture accepted by the outgoing lead): each division's longest and usual trip, the long-trip warning past the league's figure, no place yet named; the dot picture of where the schools are (staff only, no map). T-1133, T-1134, S-437. Merged by hand with 2.354 (both kept).

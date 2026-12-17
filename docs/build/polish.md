@@ -463,3 +463,5 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 - The team page's three place choices are plain radio rows; the mock draws each as a card with the gym list inside the chosen one, and No place yet as a choice (2.354).
 
 - Suggest districts says teams where the mock says schools: the league's words have no word for a team (2.358).
+
+- The generate screen's travel shows one table a district and says team where the mock says school (2.360).
