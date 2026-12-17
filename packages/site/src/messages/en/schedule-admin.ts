@@ -286,9 +286,11 @@ export const enScheduleAdmin = {
   'schedule.admin.generate.travel.offer.game': '{home} v {away}',
   'schedule.admin.generate.travel.offer.keep': 'Keep it',
   'schedule.admin.generate.travel.offer.play': 'Play it there',
-  'schedule.admin.generate.travel.offer.saving': 'Saves {team} {saved}; {other} drives {miles}.',
+  'schedule.admin.generate.travel.offer.saving':
+    "{team}'s drive goes from about {from} to about {to} miles; {other} drives {miles}.",
   'schedule.admin.generate.travel.offer.when': '{when} · {miles} for {team}',
   'schedule.admin.generate.travel.offers': 'A gym in between?',
+  'schedule.admin.generate.travel.offers.more': 'Show {count} more',
   'schedule.admin.generate.travel.report': "Each {word:team}'s travel",
   'schedule.admin.generate.travel.schoolNights': 'No long trips on school nights',
   'schedule.admin.generate.travel.schoolNightsHelp': 'A league setting',

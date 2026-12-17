@@ -4,13 +4,16 @@
 // "Play it there", which moves that one game in the draft. Staff only (S-405): drawn for
 // whoever may change the schedule, never on a public page. Miles are rounded (S-406), with a
 // rough time by car beside them (S-414). Server-drawn, with no script.
-import { roughMinutesByCar } from '@srleagues/contracts';
+import { roughMinutesByCar, roundedMiles } from '@srleagues/contracts';
 import { aboutMiles } from '@srleagues/site';
 import type { FairnessReport, GymOffer, SeasonTravel, TravelIssue } from '@srleagues/core';
 import type { ReactNode } from 'react';
 import { locale, t } from '../../server/messages.ts';
 import { saveGameAction } from './actions.ts';
 import type { TravelOffered } from './travel-request.ts';
+
+/** Offers drawn open; the rest under "Show N more" (S-445, step 2.363 round 2). */
+const offersShown = 5;
 
 /** A game of the draft as the offers need it: where it is now, and whether it can move. */
 export type TravelGame = {
@@ -228,6 +231,17 @@ export function TravelResult({
     );
   });
   const issues = report.issues.flatMap((issue) => issueText(issue, name) ?? []);
+  const card = (offer: GymOffer) => (
+    <GymOfferCard
+      key={offer.gameId}
+      offer={offer}
+      game={byId.get(offer.gameId)}
+      venue={venueOf.get(offer.venueId)}
+      name={name}
+      keepHref={keepHref(offer.gameId)}
+      basisFields={basisFields}
+    />
+  );
   return (
     <section className="travel-result" data-travel-result="">
       <h3>{t('schedule.admin.generate.travel.report')}</h3>
@@ -319,17 +333,22 @@ export function TravelResult({
       {offers.length === 0 ? null : (
         <>
           <h3>{t('schedule.admin.generate.travel.offers')}</h3>
-          {offers.map((offer) => (
-            <GymOfferCard
-              key={offer.gameId}
-              offer={offer}
-              game={byId.get(offer.gameId)}
-              venue={venueOf.get(offer.venueId)}
-              name={name}
-              keepHref={keepHref(offer.gameId)}
-              basisFields={basisFields}
-            />
-          ))}
+          {/* At most five, the biggest drop of the long trip first (core's order); the rest
+              under "Show N more", which opens with no script (S-445, round 2). */}
+          {offers.slice(0, offersShown).map(card)}
+          {offers.length > offersShown ? (
+            <details
+              className="travel-offers-more"
+              data-gym-offers-more={offers.length - offersShown}
+            >
+              <summary>
+                {t('schedule.admin.generate.travel.offers.more', {
+                  count: String(offers.length - offersShown),
+                })}
+              </summary>
+              {offers.slice(offersShown).map(card)}
+            </details>
+          ) : null}
         </>
       )}
     </section>
@@ -356,7 +375,7 @@ function GymOfferCard({
   const homeFarther = offer.homeTeamMiles >= offer.awayTeamMiles;
   const far = homeFarther ? game.homeTeamId : game.awayTeamId;
   const near = homeFarther ? game.awayTeamId : game.homeTeamId;
-  // The saving (S-445): the team with the long trip as placed, and the other's new drive.
+  // The drop (S-445): the long trip as placed, that team's drive there, the other's drive.
   const longerIsHome = offer.longerTeamId === game.homeTeamId;
   const savedFrom = longerIsHome ? offer.homeTeamMiles : offer.awayTeamMiles;
   const other = longerIsHome ? game.awayTeamId : game.homeTeamId;
@@ -388,7 +407,8 @@ function GymOfferCard({
       <p className="travel-row-help" data-gym-saving="">
         {t('schedule.admin.generate.travel.offer.saving', {
           team: name(offer.longerTeamId),
-          saved: aboutMiles(t, offer.longerMiles - savedFrom),
+          from: String(roundedMiles(offer.longerMiles)),
+          to: String(roundedMiles(savedFrom)),
           other: name(other),
           miles: aboutMiles(t, otherMiles),
         })}

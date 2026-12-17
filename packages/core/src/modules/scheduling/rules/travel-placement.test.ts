@@ -89,16 +89,39 @@ describe('travel in the schedule maker: District 3 of the made-up association (p
     }
   });
 
-  it('offers no gym in between when it would only share out the same drive (S-445)', () => {
-    // Each school hosts at its own gym, so the visitor's trip is the whole drive; a gym in
-    // between can only split it (Umberfell Prep: about 25 and about 15 for a 35-mile game).
+  it('offers Umberfell Prep Gym for the game of Pebblewick Charter and Rushfennel STEM (S-445: 35 to 25)', () => {
     for (const arrangement of arrangements) {
       const result = placed(districtSeason({ arrangement }));
-      expect(travelOf(result).offers, `arrangement ${arrangement}`).toEqual([]);
+      const game = result.games.find(
+        (g) =>
+          [g.homeTeamId, g.awayTeamId].includes(PEBBLEWICK) &&
+          [g.homeTeamId, g.awayTeamId].includes(RUSHFENNEL),
+      );
+      const offer = travelOf(result).offers.find((o) => o.gameId === game?.id);
+      expect(offer?.venueId, `arrangement ${arrangement}`).toBe(gymOf('Umberfell Prep'));
+      const rush = game?.homeTeamId === RUSHFENNEL ? offer?.homeTeamMiles : offer?.awayTeamMiles;
+      const peb = game?.homeTeamId === PEBBLEWICK ? offer?.homeTeamMiles : offer?.awayTeamMiles;
+      // As the picture says them: "about 25 miles from Rushfennel and about 15 from Pebblewick".
+      expect(roundedMiles(rush ?? 0)).toBe(25);
+      expect(roundedMiles(peb ?? 0)).toBe(15);
+      expect(roundedMiles(offer?.longerMiles ?? 0)).toBe(35);
+      // The long trip as placed is the visitor's: the home team plays at its home gym.
+      expect(offer?.longerTeamId).toBe(game?.awayTeamId);
+      // One offer a long game, none for a short one.
+      expect(
+        travelOf(result)
+          .offers.map((o) => o.gameId)
+          .sort(),
+      ).toEqual(
+        result.games
+          .filter(isLong)
+          .map((g) => g.id)
+          .sort(),
+      );
     }
   });
 
-  it('offers a gym in between only past a real saving of both trips together (S-445)', () => {
+  it('offers a gym in between only when its longer trip is 10 miles shorter than the long trip (S-445)', () => {
     const result = placed(districtSeason({ arrangement: arrangements[0] ?? 0 }));
     const first = result.games[0];
     if (first === undefined) throw new Error('no game placed');
@@ -132,28 +155,55 @@ describe('travel in the schedule maker: District 3 of the made-up association (p
             tweak[`${teamId}|${game.venueId}`] ?? trips[`${teamId}|${game.venueId}`] ?? 999,
         },
       ).offers;
-    // 40 + 40 today, 15 + 25 at Umberfell: 40 miles saved, offered.
-    expect(report(far, { [`${PEBBLEWICK}|${own}`]: 50 }).map((o) => o.venueId)).toEqual([
-      umberfell,
+    // 75 today (at Rushfennel's own gym), 45 + 30 at Umberfell: the long trip drops by 30.
+    const split = report(own, {
+      [`${PEBBLEWICK}|${own}`]: 75,
+      [`${PEBBLEWICK}|${umberfell}`]: 45,
+      [`${RUSHFENNEL}|${umberfell}`]: 30,
+    });
+    expect(split.map((o) => [o.venueId, o.longerMiles, o.longerTeamId])).toEqual([
+      [umberfell, 75, PEBBLEWICK],
     ]);
-    // 35 + 0 today (at Rushfennel's own gym): 40 at Umberfell saves nothing.
-    expect(report(own)).toEqual([]);
-    // 75 today, 45 + 30 there: the same drive shared out, not offered.
+    // 55 today, 48 + 10 there: a 7-mile drop, refused (and Amberwick, 50 + 40, too).
     expect(
       report(own, {
-        [`${PEBBLEWICK}|${own}`]: 75,
-        [`${PEBBLEWICK}|${umberfell}`]: 30,
-        [`${RUSHFENNEL}|${umberfell}`]: 45,
+        [`${PEBBLEWICK}|${own}`]: 55,
+        [`${PEBBLEWICK}|${far}`]: 50,
+        [`${PEBBLEWICK}|${umberfell}`]: 48,
+        [`${RUSHFENNEL}|${umberfell}`]: 10,
       }),
     ).toEqual([]);
-    // A saving under the figure (80 today, 72 there) is not offered either.
+    // Exactly the figure is enough: 35 today, 25 + 15 there.
+    expect(report(own).map((o) => o.venueId)).toEqual([umberfell]);
+    // 40 + 40 today: Umberfell (15 + 25) and Amberwick's rival at 30 + 30 both drop the long
+    // trip by 10 or more; the fewer miles for the two together wins.
+    const level = report(own, {
+      [`${PEBBLEWICK}|${own}`]: 40,
+      [`${RUSHFENNEL}|${own}`]: 40,
+      [`${PEBBLEWICK}|${far}`]: 30,
+      [`${RUSHFENNEL}|${far}`]: 30,
+    });
+    expect(level.map((o) => o.venueId)).toEqual([umberfell]);
+    // 40 + 40 today, 35 + 5 there: the two together save 40, but the long trip drops only 5.
     expect(
-      report(far, {
-        [`${PEBBLEWICK}|${own}`]: 50,
-        [`${PEBBLEWICK}|${umberfell}`]: 36,
-        [`${RUSHFENNEL}|${umberfell}`]: 36 + gymInBetweenSaving - 9,
+      report(own, {
+        [`${PEBBLEWICK}|${own}`]: 40,
+        [`${RUSHFENNEL}|${own}`]: 40,
+        [`${PEBBLEWICK}|${umberfell}`]: 35,
+        [`${RUSHFENNEL}|${umberfell}`]: 5,
+        [`${PEBBLEWICK}|${far}`]: 45,
       }),
     ).toEqual([]);
+    expect(gymInBetweenSaving).toBe(10);
+  });
+
+  it('lists the offers with the biggest drop of the long trip first (S-445)', () => {
+    const result = placed(districtSeason({ arrangement: arrangements[0] ?? 0 }));
+    const offers = travelOf(result).offers;
+    const drops = offers.map((o) => o.longerMiles - Math.max(o.homeTeamMiles, o.awayTeamMiles));
+    expect(drops.length).toBeGreaterThan(0);
+    expect(drops).toEqual([...drops].sort((x, y) => y - x));
+    for (const d of drops) expect(d).toBeGreaterThanOrEqual(gymInBetweenSaving);
   });
 
   it('counts each school’s season miles as its trips there and back', () => {

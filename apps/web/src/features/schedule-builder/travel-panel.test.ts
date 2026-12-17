@@ -185,10 +185,11 @@ describe("the generator's travel (step 2.360)", () => {
       'Umberfell Prep Gym is about 25 miles from Rushfennel STEM and about 15 miles from Pebblewick Charter.',
     );
     expect(html).toContain('Fri, Jan 15, 6:00 PM · about 35 miles for Rushfennel STEM');
-    // The saving (S-445): the long trip's team, and the other's new drive.
+    // The split (S-445, round 2): the long trip's team, from and to, and the other's drive.
     expect(html).toContain(
-      'Saves Rushfennel STEM about 10 miles; Pebblewick Charter drives about 15 miles.',
+      'Rushfennel STEM&#x27;s drive goes from about 35 to about 25 miles; Pebblewick Charter drives about 15 miles.',
     );
+    expect(html).not.toContain('data-gym-offers-more');
     // One card list (step 2.363): every group's rows in one table.
     expect(html.match(/class="travel-table"/g)).toHaveLength(1);
     // Play it there moves that one game to the gym's court, from where it is now.
@@ -215,6 +216,31 @@ describe("the generator's travel (step 2.360)", () => {
     expect(html).toContain(
       'Umberfell Prep Gym is about 25 miles from Pebblewick Charter and about 15 miles from Rushfennel STEM.',
     );
+  });
+
+  it('shows five offers, the rest under "Show N more" that opens with no script (S-445)', () => {
+    const offer = done.report?.travel?.offers[0];
+    if (offer === undefined) throw new Error('fixture has an offer');
+    const n = [50, 51, 52, 53, 54, 55, 56];
+    const seven = {
+      ...done,
+      report: {
+        ...done.report,
+        travel: { ...done.report?.travel, offers: n.map((k) => ({ ...offer, gameId: id(k) })) },
+      },
+    } as unknown as ScheduleGeneration;
+    const html = draw(seven, {
+      ...travelOf(read(2)),
+      games: n.map((k) => ({ ...game, id: id(k) })),
+    });
+    expect(html.match(/data-gym-offer="/g)).toHaveLength(7);
+    expect(html).toContain('<details class="travel-offers-more" data-gym-offers-more="2">');
+    expect(html).toContain('<summary>Show 2 more</summary>');
+    // The first five are drawn before "Show 2 more", in core's order (the biggest drop first).
+    const open = html.slice(0, html.indexOf('data-gym-offers-more'));
+    expect(open.match(/data-gym-offer="/g)).toHaveLength(5);
+    expect(open).toContain(`data-gym-offer="${id(54)}"`);
+    expect(open).not.toContain(`data-gym-offer="${id(55)}"`);
   });
 
   it('offers nothing for a game kept, or already moved there', () => {
