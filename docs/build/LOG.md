@@ -4,6 +4,8 @@ Moved out of `STATUS.md` on 2026-11-22 so that the status stays short (USAGE.md,
 
 ## Entries
 
+- 2026-12-17 01:51 UTC — Step 2.354 landed whole (part 2: lane/2.354-part2, 163c9dc; one GitHub pass, rule 17): the team page's Where the team is (staff only; home gym, ZIP or town, its school's place; Found, nearest and farthest with a rough time), the venue form's ZIP field; a removed court now answers at the venue's Courts heading with scripts off. S-434 Decided for you (a town of two states is typed on the team page).
+
 - 2026-12-17 00:15 UTC — Step 2.354 part 1 landed (lane/2.354-where-schools, e21217a; one GitHub pass, rule 17): the Where schools are page (S-416), its paste of places, its count; LOCAL_SCHOOLS for the made-up database. Part 2 (the team page's Where the team is, the venue form's ZIP field) builds in lane/2.354-part2.
 
 - 2026-12-17 00:01 UTC — Step 2.356 landed (thirty-third lead): the league's travel settings under Season (how far a trip must be to count as long, 30 miles to start; the school nights kept free of long trips, none to start). Also mended a race in the scoring-plays browser test (the public game page's own reload could cancel the standings load in the same tab): the standings now open in a new tab.
