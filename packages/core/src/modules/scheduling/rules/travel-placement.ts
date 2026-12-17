@@ -219,6 +219,7 @@ export function travelReport(
           homeTeamMiles: h,
           awayTeamMiles: a,
           longerMiles: longer,
+          longerTeamId: home >= away ? g.homeTeamId : g.awayTeamId,
         };
       }
     }

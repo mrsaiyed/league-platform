@@ -343,7 +343,7 @@ function GymOfferCard({
   readonly basisFields: ReactNode;
 }) {
   if (game === undefined || venue === undefined || venue.court === null) return null;
-  // The team with the longer trip as the game is placed now.
+  // The team farther from the offered gym (its trip as placed is offer.longerTeamId's).
   const homeFarther = offer.homeTeamMiles >= offer.awayTeamMiles;
   const far = homeFarther ? game.homeTeamId : game.awayTeamId;
   const near = homeFarther ? game.awayTeamId : game.homeTeamId;
@@ -359,7 +359,7 @@ function GymOfferCard({
         {t('schedule.admin.generate.travel.offer.when', {
           when: game.when,
           miles: aboutMiles(offer.longerMiles),
-          team: name(far),
+          team: name(offer.longerTeamId),
         })}
       </p>
       <p>
