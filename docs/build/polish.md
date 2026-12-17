@@ -449,3 +449,5 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 - 2.310: the hover magnifier and T5 §9's name-layout option are not in; Faraj's plaque logo was not brought over; the transfer starts Faraj with the banner wall, not 3D; the no-WebGL2 branch never ran in a browser here.
 
 - 2.349: a real league crest on the trophy plaque was never seen (an opaque crest may engrave as a dark box); game-states-test's scoring-screen step timed out once on Firefox (2026-12-07), passed on the next run.
+
+- 2.364: a team keeps No place yet when it moves to another school (S-450); 0071 ran only on the local database; the scoring buttons and staff numbers get their checks a moment after the page draws (nothing seen to flash).

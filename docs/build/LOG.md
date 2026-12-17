@@ -4,6 +4,8 @@ Moved out of `STATUS.md` on 2026-11-22 so that the status stays short (USAGE.md,
 
 ## Entries
 
+- 2026-12-17 07:57 UTC — Step 2.364 landed (lane/2.364-team-room, one GitHub pass, rule 17): the public team page from 199.4 to 189.7 KB of browser code with nothing a visitor sees changed (live scores, private-read checks and the staff numbers table loaded when needed; the team page draws its blocks from its own file, so the trophy code no longer comes with it); a team in a school can be put to No place yet (migration 0071, teams.place_none), named on Where schools are and left out of the Districts trips. S-450, T-1151, T-1152. GitHub's first run failed once on the bot-check box test (passes here; untouched code).
+
 - 2026-12-17 06:22 UTC — A league word for a team (S-444; Larkvale: school); travel words in message files (T-1142); the season pick kept after saving a Season setting (T-1143, broken in round 1, mended in round 2 with a browser check); a gym in between only when it shortens the long trip by 10 miles, its split said, at most 5 shown (S-445, changed by the lead); the team page's place choices as cards; Where schools are 3,236 px for 24; the generate screen's travel as one table; the draft bar on a solid strip; the walk page's LOCAL_DEMO_LEAGUE line.
 
 - 2026-12-17 04:55 UTC — Front doors to the Districts page (Season settings, Teams, Where schools are); the walk by taps at 390 from Admin home through paste, place, the 75-mile warning, Suggest, Use these districts, Generate with travel, Play it there; 159 public pages hold no place, ZIP, point or mile figure, proved able to fail. A gym in between names the team whose trip is long as placed (the window's find). S-443 Decided for you; T-1141.
