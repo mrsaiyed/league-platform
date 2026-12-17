@@ -9,7 +9,7 @@ import { declaredSettings, type LeagueSettingRow } from '@srleagues/core';
 import { requestTokenField } from '../../server/same-request.ts';
 import { ListForm, SaidLine, type ListField } from '../list-forms/index.ts';
 import { saveSettingAction } from './actions.ts';
-import { clearIntent, tickValue } from './form-input.ts';
+import { clearIntent, dayBox, dayOrder, tickValue } from './form-input.ts';
 import { settingPlace } from './profile-place.ts';
 import type { Line, SettingNotes } from './privacy-notes.ts';
 
@@ -39,6 +39,12 @@ export function valueText(row: LeagueSettingRow, value: unknown, say: Say): stri
   if (field.kind === 'choice' && typeof value === 'string') return say(optionKey(row, value));
   if (field.kind === 'toggle')
     return say(value === true ? 'adminSettings.yes' : 'adminSettings.no');
+  if (field.kind === 'days' && Array.isArray(value)) {
+    const week = dayOrder.filter((day) => value.includes(day));
+    return week.length === 0
+      ? say('adminSettings.days.none')
+      : week.map((day) => say(`adminSettings.day.${day}`)).join(', ');
+  }
   return typeof value === 'string' || typeof value === 'number'
     ? String(value)
     : JSON.stringify(value);
@@ -61,6 +67,7 @@ export function limitsText(row: LeagueSettingRow, say: Say): string | undefined 
       return say('adminSettings.limits.text', { max: field.maxLength });
     case 'choice':
     case 'toggle':
+    case 'days':
       return undefined;
     case 'other':
       return say('adminSettings.limits.other');
@@ -80,6 +87,7 @@ export function changedFromStart(row: LeagueSettingRow): boolean {
     case 'choice':
     case 'toggle':
       return row.value !== row.default;
+    case 'days':
     case 'other':
       return JSON.stringify(row.value) !== JSON.stringify(row.default);
   }
@@ -148,8 +156,27 @@ function fieldsOf(
   // In sections (step 2.267) a setting is named in a few words; its full sentence is kept
   // under "More about this", and safety text (the confirmations) keeps its wording.
   const label = short?.name ?? say(row.label);
-  const control = ((): ListField | undefined => {
+  const control = ((): ListField | readonly ListField[] | undefined => {
     switch (field.kind) {
+      case 'days': {
+        // One box a day, Monday first (S-410): Monday to Thursday, the school nights most
+        // leagues mean, come first. A box sends its word only when ticked.
+        const ticked = Array.isArray(row.value) ? row.value : [];
+        return [
+          // The boxes have no heading of their own: the setting's name stands over them.
+          {
+            kind: 'note' as const,
+            name: 'name',
+            content: <p className="settings-name">{label}</p>,
+          },
+          ...dayOrder.map((day) => ({
+            kind: 'tick' as const,
+            name: dayBox(day),
+            label: say(`adminSettings.day.${day}`),
+            checked: ticked.includes(day),
+          })),
+        ];
+      }
       case 'choice':
         return {
           kind: 'choice',
@@ -217,7 +244,8 @@ function fieldsOf(
             checked: false,
           },
         ];
-  return [...(control === undefined ? [] : [control]), ...shortNotes(row, say, short), ...confirm];
+  const controls = control === undefined ? [] : Array.isArray(control) ? control : [control];
+  return [...controls, ...shortNotes(row, say, short), ...confirm];
 }
 
 /** A setting's few words (step 2.267): its short name and, where it needs one, a second line. */

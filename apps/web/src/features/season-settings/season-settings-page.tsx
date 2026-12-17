@@ -33,6 +33,7 @@ import type { PublicSchedulePorts } from '../../server/public-schedule.ts';
 import { noticeHolderOf, savedNoticesHere } from '../../server/saved-notice.ts';
 import {
   privacyValue,
+  SeasonLeagueSettings,
   SectionHeading,
   SectionsNav,
   sectionAddress,
@@ -318,6 +319,8 @@ export async function SeasonSettingsPage({
                       : []),
                   ]}
                 />
+                {/* The league's travel settings (step 2.356, T-1100), under Season. */}
+                <SeasonLeagueSettings view={view} league={league} />
                 {divisionsScreenBuilt ? (
                   <p>
                     <a className="ui-button" href={divisionsAddress(addressee, season.slug)}>

@@ -112,12 +112,26 @@ const designed: readonly (readonly [string, string, string, string?])[] = [
   ['site.doNotIndex', 'privacy', 'Hide from search engines', 'Never shown if children play'],
   ['site.notice', 'privacy', 'The notice on public pages'],
   ['members.startPage', 'privacy', 'Where members land first'],
+  [
+    'travel.longTripMiles',
+    'season',
+    'A long trip is over (miles)',
+    'A trip over this many miles is long',
+  ],
+  [
+    'travel.schoolNights',
+    'season',
+    'No long trips on school nights',
+    'None ticked: no night is kept free',
+  ],
 ];
 
 /** Each declared setting's row key (T-822), written out by hand: its page's `&setting=`. */
 const rowKeys: Readonly<Record<string, string>> = {
   'statistics.minimumGamesToRank': 'minimum-games',
   'statistics.leadersForFoulsAndTurnovers': 'fouls-leaders',
+  'travel.longTripMiles': 'long-trip',
+  'travel.schoolNights': 'school-nights',
   'games.whoMayScore': 'who-may-score',
   'games.scorekeeperReopenMinutes': 'reopen-minutes',
   'games.scorekeepersMayChangeFormat': 'change-format',

@@ -28,9 +28,28 @@ export function valueOf(field: SettingKind, raw: string | undefined): unknown {
       const typed = raw.trim();
       return typed === '' ? undefined : Number(typed);
     }
+    case 'days':
+      return undefined;
     case 'other':
       return undefined;
   }
+}
+
+/** The name of one day's box in a days setting's form (T-1100): `day0` is Sunday. */
+export const dayBox = (day: number): string => `day${day}`;
+
+/** The days of the week, Monday first, as a days setting's boxes are drawn (S-410). */
+export const dayOrder = [1, 2, 3, 4, 5, 6, 0] as const;
+
+/**
+ * What a days setting's boxes sent: each ticked day once, in week order (0 to 6). A box
+ * sends its word only when ticked, so a form with none ticked is the empty list, which
+ * is off. The command checks the list against the setting's own limits.
+ */
+export function daysOf(fields: Fields): number[] {
+  return Object.keys(fields)
+    .flatMap((name) => (/^day\d{1,3}$/.test(name) ? [Number(name.slice(3))] : []))
+    .toSorted((a, b) => a - b);
 }
 
 /** The version the person was looking at (A-8): null when the setting had none; NaN when garbled. */

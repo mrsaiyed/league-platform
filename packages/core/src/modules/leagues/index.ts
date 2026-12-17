@@ -170,6 +170,8 @@ export {
   statsLevelChoices,
   teamsMayChooseStatsLevel,
   minimumGamesToRank,
+  travelLongTripMiles,
+  travelSchoolNights,
   leadersForFoulsAndTurnovers,
   publicNames,
   publicNamesChoices,
