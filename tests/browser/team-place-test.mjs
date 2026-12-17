@@ -61,6 +61,7 @@ const origin = `http://localhost:${await freePort()}`;
 const placesAt = `${origin}/${league}/admin/teams/places`;
 const venuesAt = `${origin}/${league}/admin/schedule/venues`;
 const teamsAt = `${origin}/${league}/admin/teams`;
+const districtsAt = `${origin}/${league}/admin/season/divisions`;
 const server = built
   ? startNext(['start', '--port', new URL(origin).port], {
       APP_ENV: 'test',
@@ -142,6 +143,7 @@ async function seesFound(page, label, found) {
 }
 
 let teamAt = '';
+let teamName = '';
 if (browser !== null) {
   let owner;
   await step('the seed league owner signs in', async () => {
@@ -193,6 +195,7 @@ if (browser !== null) {
     await step("the first team's page", async () => {
       await page.goto(teamsAt);
       const href = await page.locator('main [data-team-row] a').first().getAttribute('href');
+      teamName = (await page.locator('main [data-team-row] a').first().innerText()).trim();
       teamAt = `${origin}${href}?part=details`;
       const response = await page.goto(teamAt);
       note("the team's page answers the owner", response?.status() === 200);
@@ -250,6 +253,64 @@ if (browser !== null) {
         .locator('section.admin-venue')
         .filter({ has: page.locator('h2', { hasText: 'Made-up Home Gym' }) })
         .screenshot({ path: 'test-results/venue-zip-390.png' });
+    });
+    await step('No place yet for a team in a school (step 2.364, S-450)', async () => {
+      await page.goto(teamAt);
+      const cards = await placeForm(page)
+        .locator('input[name=where]')
+        .evaluateAll((all) => all.map((input) => input.getAttribute('value')));
+      note(
+        'a team in a school is offered four cards, No place yet the fourth',
+        cards.join(',') === 'gym,place,school,none',
+        cards.join(','),
+      );
+      await savePlace(page, async (form) => {
+        await form.locator('input[name=where][value=none]').check();
+      });
+      // The save answers in place (scripts on): wait for the answer's own mark.
+      await section(page).locator('[data-place-kept][data-found=no]').waitFor();
+      note(
+        'No place yet holds for it, whatever its school says',
+        (await placeForm(page).locator('input[name=where][value=none]').isChecked()) &&
+          (await section(page).locator('[data-place-kept][data-found=no]').count()) === 1,
+        await section(page).innerText(),
+      );
+      const wide = await page.evaluate(() => document.documentElement.scrollWidth);
+      note('the team page does not scroll sideways at 390', wide <= 390, String(wide));
+      await section(page).screenshot({ path: 'test-results/team-no-place-390.png' });
+      await page.goto(placesAt);
+      const needing = await page.locator('main .places-summary').innerText();
+      const card = await page.locator('main [data-place-no-place]').allInnerTexts();
+      note(
+        'Where schools are names it as having no place',
+        needing.includes(teamName) && card.some((line) => line.includes(teamName)),
+        `${needing} | ${card.join(' | ')}`,
+      );
+      await page.goto(districtsAt);
+      const left = await page.locator('main [data-travel="no-place"]').allInnerTexts();
+      note(
+        'the Districts trips leave it out, naming it',
+        left.some((line) => line.includes(teamName)),
+        left.join(' | ') || (await mainText(page)).slice(0, 600),
+      );
+      await page.goto(teamAt);
+      await savePlace(page, async (form) => {
+        await form.locator('input[name=where][value=school]').check();
+      });
+      await section(page)
+        .locator('[data-place-kept][data-found=yes]', { hasText: 'Made-up School' })
+        .waitFor();
+      note(
+        "set back to its school's place, it is found again",
+        (await placeForm(page).locator('input[name=where][value=school]').isChecked()) &&
+          (await section(page).locator('[data-place-kept][data-found=yes]').count()) === 1,
+        await section(page).innerText(),
+      );
+      await page.goto(placesAt);
+      note(
+        'and Where schools are no longer names it',
+        (await page.locator('main [data-place-no-place]').count()) === 0,
+      );
     });
     await step('with scripts off: the form works', async () => {
       const off = await browser.newContext({

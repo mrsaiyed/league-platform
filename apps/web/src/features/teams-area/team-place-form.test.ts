@@ -10,7 +10,7 @@ describe('the form "Where the team is" (step 2.354)', () => {
       teamPlaceInput({ team, version: '3', where: 'gym', homeVenueId: gym, keptPlace: '76501' }),
     ).toEqual({
       ok: true,
-      value: { teamId: team, version: 3, homeVenueId: gym, placeText: '76501' },
+      value: { teamId: team, version: 3, homeVenueId: gym, placeText: '76501', noPlace: false },
     });
     expect(teamPlaceInput({ team, version: '3', where: 'gym', homeVenueId: '' })).toEqual({
       ok: false,
@@ -23,7 +23,7 @@ describe('the form "Where the team is" (step 2.354)', () => {
       teamPlaceInput({ team, version: '2', where: 'place', homeVenueId: gym, place: ' Salado ' }),
     ).toEqual({
       ok: true,
-      value: { teamId: team, version: 2, homeVenueId: null, placeText: 'Salado' },
+      value: { teamId: team, version: 2, homeVenueId: null, placeText: 'Salado', noPlace: false },
     });
     expect(teamPlaceInput({ team, version: '2', where: 'place', place: '' })).toEqual({
       ok: false,
@@ -31,13 +31,19 @@ describe('the form "Where the team is" (step 2.354)', () => {
     });
   });
 
-  it("its school's place and no place yet clear both", () => {
+  it("its school's place and no place yet clear both; No place yet is kept as a mark (S-450)", () => {
     for (const where of ['school', 'none']) {
       expect(
         teamPlaceInput({ team, version: '1', where, homeVenueId: gym, place: '76501' }),
       ).toEqual({
         ok: true,
-        value: { teamId: team, version: 1, homeVenueId: null, placeText: null },
+        value: {
+          teamId: team,
+          version: 1,
+          homeVenueId: null,
+          placeText: null,
+          noPlace: where === 'none',
+        },
       });
     }
     expect(teamPlaceInput({ team, version: '1', where: 'elsewhere' }).ok).toBe(false);

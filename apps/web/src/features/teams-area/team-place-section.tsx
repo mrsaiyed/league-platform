@@ -98,19 +98,24 @@ export async function TeamPlaceSection({
       help: t('adminTeams.where.placeChoiceHelp'),
       inside: inside('place', ['place']),
     },
-    place.clubId === null
-      ? {
-          value: 'none',
-          label: t('adminTeams.where.none'),
-          help: t('adminTeams.where.noneHelp'),
-          inside: inside('none', []),
-        }
-      : {
-          value: 'school',
-          label: t('adminTeams.where.school'),
-          help: t('adminTeams.where.schoolHelp', { school: place.clubName ?? '' }),
-          inside: inside('school', []),
-        },
+    // A team in a school is offered its school's place and "No place yet" too (step 2.364,
+    // S-450); a team in no school, "No place yet" only.
+    ...(place.clubId === null
+      ? []
+      : [
+          {
+            value: 'school' as const,
+            label: t('adminTeams.where.school'),
+            help: t('adminTeams.where.schoolHelp', { school: place.clubName ?? '' }),
+            inside: inside('school', []),
+          },
+        ]),
+    {
+      value: 'none',
+      label: t('adminTeams.where.none'),
+      help: t('adminTeams.where.noneHelp'),
+      inside: inside('none', []),
+    },
   ];
   const gym = venues.find((venue) => venue.id === place.homeVenueId);
   const found = foundLine(place, gym?.postalCode ?? null);

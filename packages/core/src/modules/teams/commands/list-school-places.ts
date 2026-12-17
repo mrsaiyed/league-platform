@@ -24,6 +24,11 @@ export type SchoolPlace = {
   readonly place: KeptPlace | null;
   /** The names of its teams in the season, by name. */
   readonly teams: readonly string[];
+  /**
+   * Those of them for which "No place yet" was chosen (step 2.364, S-450), by name: they do
+   * not take the school's place, so they are named as having none.
+   */
+  readonly noPlace: readonly string[];
 };
 
 export type LoneTeamPlace = {
@@ -59,10 +64,14 @@ export const listSchoolPlaces = defineCommand({
     }
     const rows = await tx.teamPlaces.list({ seasonId: input.seasonId });
     const teamsOf = new Map<string, string[]>();
+    const noPlaceOf = new Map<string, string[]>();
     const loneTeams: LoneTeamPlace[] = [];
     for (const row of rows) {
       if (row.club !== null && !row.club.binned) {
         teamsOf.set(row.club.id, [...(teamsOf.get(row.club.id) ?? []), row.name]);
+        if (resolveTeamPlace(row).from === null && row.noPlace) {
+          noPlaceOf.set(row.club.id, [...(noPlaceOf.get(row.club.id) ?? []), row.name]);
+        }
         continue;
       }
       const team = await tx.teams.find(row.teamId);
@@ -87,6 +96,7 @@ export const listSchoolPlaces = defineCommand({
         version: club.version,
         place: club.place,
         teams: [...names].sort((a, b) => a.localeCompare(b)),
+        noPlace: [...(noPlaceOf.get(clubId) ?? [])].sort((a, b) => a.localeCompare(b)),
       });
     }
     return ok({ schools: schools.sort(byName), loneTeams: loneTeams.sort(byName) });

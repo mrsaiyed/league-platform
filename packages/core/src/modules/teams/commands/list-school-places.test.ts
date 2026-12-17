@@ -13,7 +13,7 @@ import { listSchoolPlaces } from './list-school-places.ts';
 
 const place = { text: 'Testville, ZZ', point: { lat: 3, lon: 4 } };
 
-// Team 1 and team 3 are in school 1, team 2 in the binned school 2, team 4 in none.
+// Team 1 and team 3 (set to No place yet) are in school 1, team 2 in the binned school 2, team 4 in none.
 const rows: TeamPlaceRow[] = [
   {
     teamId: teamUuid(3),
@@ -21,6 +21,8 @@ const rows: TeamPlaceRow[] = [
     divisionId: null,
     homeVenue: null,
     own: null,
+    // "No place yet" chosen in a school (step 2.364, S-450): named, not given the school's.
+    noPlace: true,
     club: { id: clubUuid(1), name: 'School 1', binned: false, place },
   },
   {
@@ -29,6 +31,7 @@ const rows: TeamPlaceRow[] = [
     divisionId: null,
     homeVenue: null,
     own: null,
+    noPlace: false,
     club: { id: clubUuid(1), name: 'School 1', binned: false, place },
   },
   {
@@ -37,9 +40,18 @@ const rows: TeamPlaceRow[] = [
     divisionId: null,
     homeVenue: null,
     own: null,
+    noPlace: false,
     club: { id: clubUuid(2), name: 'School 2', binned: true, place: null },
   },
-  { teamId: teamUuid(4), name: 'Cats', divisionId: null, homeVenue: null, own: place, club: null },
+  {
+    teamId: teamUuid(4),
+    name: 'Cats',
+    divisionId: null,
+    homeVenue: null,
+    own: place,
+    noPlace: false,
+    club: null,
+  },
 ];
 
 function setUp() {
@@ -64,7 +76,15 @@ describe('teams.list_school_places: where the season’s schools are (step 2.354
     expect(result).toMatchObject({
       ok: true,
       value: {
-        schools: [{ clubId: clubUuid(1), name: 'School 1', place, teams: ['Ants', 'Zebras'] }],
+        schools: [
+          {
+            clubId: clubUuid(1),
+            name: 'School 1',
+            place,
+            teams: ['Ants', 'Zebras'],
+            noPlace: ['Zebras'],
+          },
+        ],
         loneTeams: [
           { teamId: teamUuid(2), name: 'Bears', own: null, from: null },
           { teamId: teamUuid(4), name: 'Cats', own: place, from: 'team' },

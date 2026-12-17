@@ -186,6 +186,7 @@ export const enAdminTeams = {
   'adminTeams.places.saved': 'Saved: {text}',
   'adminTeams.places.sub':
     'Where each school plays, given once for all its teams, so {word:divisions} and schedules can keep trips short. Staff only: it is never on a public page.',
+  'adminTeams.places.teamsNoPlace': 'No place yet, left out of distances: {teams}',
   'adminTeams.places.title': 'Where {word:teams} are',
   'adminTeams.places.tooLong': 'A place is at most 80 letters: a ZIP code, or a town as Town, ST.',
   'adminTeams.places.usePick': 'Use this town',

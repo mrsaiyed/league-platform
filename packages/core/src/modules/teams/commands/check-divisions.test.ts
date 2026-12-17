@@ -61,6 +61,7 @@ function rowOf(
     divisionId: districtId(district),
     homeVenue: null,
     own: placed ? { text: `${name.split(' ')[0]}, TX`, point } : null,
+    noPlace: false,
     club: null,
   };
 }

@@ -401,6 +401,7 @@ describe('where the schools are, the front door (step 2.354, S-416)', () => {
         version: 2,
         place: { text: '76501', point: madeUpPoints['76501'] },
         teams: ['Amber JV', 'Amber Varsity'],
+        noPlace: [],
       },
     ]);
     expect(listed.loneTeams.map((t) => [t.name, t.version, t.from, t.own?.text ?? null])).toEqual([
@@ -411,5 +412,69 @@ describe('where the schools are, the front door (step 2.354, S-416)', () => {
     expect(await listSchoolPlaces(l.as, { seasonId: other.seasonId }, deps)).toMatchObject({
       ok: false,
     });
+  });
+});
+
+describe('No place yet for a team in a school (step 2.364, S-450)', () => {
+  it('holds against the school, is named, is carried over, and choosing the school clears it', async () => {
+    const l = await league();
+    const { clubId } = value(
+      await createClub(l.as, { name: 'Junipine', shortName: 'junipine' }, deps),
+    );
+    const teamId = await newTeam(pglite, l.leagueId, l.seasonId, { name: 'Junipine STEM' });
+    value(await setTeamClub(l.as, { teamId, version: 1, clubId }, deps));
+    value(await setClubPlace(l.as, { clubId, version: 1, placeText: '76501' }, deps));
+    expect((await placeOf(l.as, teamId)).from).toBe('club');
+    value(
+      await setTeamPlace(
+        l.as,
+        { teamId, version: 2, homeVenueId: null, placeText: null, noPlace: true },
+        deps,
+      ),
+    );
+    expect(await placeOf(l.as, teamId)).toMatchObject({
+      from: null,
+      point: null,
+      noPlace: true,
+      clubId,
+    });
+    const listed = value(await listSchoolPlaces(l.as, { seasonId: l.seasonId }, deps));
+    expect(listed.schools).toMatchObject([
+      { name: 'Junipine', teams: ['Junipine STEM'], noPlace: ['Junipine STEM'] },
+    ]);
+
+    // The database's own guard (0071): the mark never stands beside a typed place or a gym.
+    await expect(
+      pglite.query(`update public.teams set place_text = '76502' where id = $1`, [teamId]),
+    ).rejects.toThrow(/teams_place_none_alone/);
+
+    // Carried over to a new season with the team, as its place is (T-1093).
+    const next = await newSeason(pglite, l.leagueId, l.defaultProgramId, { slug: 'next' });
+    await deps.transaction(l.as, (tx) =>
+      tx.leagues.copySeasonSetup({
+        fromSeasonId: l.seasonId,
+        toSeasonId: next,
+        teams: true,
+        rosters: false,
+      }),
+    );
+    const carried = await pglite.query<{ id: string; place_none: boolean }>(
+      'select id, place_none from public.teams where league_id = $1 and season_id = $2',
+      [l.leagueId, next],
+    );
+    expect(carried.rows.map((r) => r.place_none)).toEqual([true]);
+    expect((await placeOf(l.as, carried.rows[0]?.id ?? '')).from).toBeNull();
+
+    // Choosing the school's place again clears the mark.
+    value(
+      await setTeamPlace(
+        l.as,
+        { teamId, version: 3, homeVenueId: null, placeText: null, noPlace: false },
+        deps,
+      ),
+    );
+    expect(await placeOf(l.as, teamId)).toMatchObject({ from: 'club', noPlace: false });
+    const after = value(await listSchoolPlaces(l.as, { seasonId: l.seasonId }, deps));
+    expect(after.schools).toMatchObject([{ name: 'Junipine', noPlace: [] }]);
   });
 });

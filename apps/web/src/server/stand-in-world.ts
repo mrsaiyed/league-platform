@@ -221,6 +221,7 @@ export function madeUpWorld(options: WorldOptions): World {
               divisionId: t.divisionId,
               homeVenue: null,
               own: null,
+              noPlace: false,
               club: null,
             })),
         setTeamPlace: async () => undefined,
