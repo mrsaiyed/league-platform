@@ -350,6 +350,37 @@ export const siteLiveStats = defineSetting({
   feature: 'liveStats',
 });
 
+/**
+ * How far a trip must be to count as a long one (step 2.356, T-1100, S-408): whole miles,
+ * 5 to 300, 30 to start. The divisions check and the schedule maker read it. It is the
+ * league's own figure, set under Season; clearing it gives the start back.
+ */
+export const travelLongTripMiles = defineSetting({
+  key: 'travel.longTripMiles',
+  type: z.number().int().min(5).max(300),
+  default: 30,
+  levels: ['league'],
+  permission: 'league.settings',
+  label: 'setting.travel.longTripMiles.label',
+});
+
+/**
+ * The nights teams should not have a long trip (step 2.356, T-1100, S-410): days of the
+ * week, 0 for Sunday to 6 for Saturday, each at most once. Empty, the start, is off: no
+ * night is kept free of long trips.
+ */
+export const travelSchoolNights = defineSetting({
+  key: 'travel.schoolNights',
+  type: z
+    .array(z.number().int().min(0).max(6))
+    .max(7)
+    .refine((days) => new Set(days).size === days.length, 'each day once'),
+  default: [] as number[],
+  levels: ['league'],
+  permission: 'league.settings',
+  label: 'setting.travel.schoolNights.label',
+});
+
 export const declaredSettings = settingRegistry([
   membersStartPage,
   whoMayScore,
@@ -370,6 +401,8 @@ export const declaredSettings = settingRegistry([
   siteAwards,
   siteSponsors,
   siteLiveStats,
+  travelLongTripMiles,
+  travelSchoolNights,
 ]);
 
 /**

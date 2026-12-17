@@ -9,6 +9,7 @@ import { seasonRulesPreset, sports, startingDesign, withSportRules } from '@srle
 import { PGlite } from '@electric-sql/pglite';
 import { describe, expect, it } from 'vitest';
 import { applyMigrations, pgliteDriver } from '../migrations/index.ts';
+import { countPlacedSchools } from './demo-places.ts';
 import { madeUpDatabase } from './made-up-database.ts';
 import {
   associationOn,
@@ -177,6 +178,41 @@ describe.sequential(
     }, 400_000);
   },
 );
+
+describe('the simulated association, placed (step 2.361)', () => {
+  it('places every school at a made-up point, the same in both programs of a league', async () => {
+    const pglite = new PGlite();
+    try {
+      const run = await applyMigrations(pgliteDriver(pglite));
+      if (!run.ok) throw new Error(run.error.message);
+      const small = {
+        ...associationOn,
+        schools: 8,
+        leagues: 2,
+        districts: 2,
+        rounds: 1,
+        tracked: 0,
+      };
+      const made = await simulateAssociationInto(pglite, small);
+      const leagueIds = [...new Set(made.played.map((p) => p.leagueId))];
+      expect(leagueIds).toHaveLength(2);
+      for (const leagueId of leagueIds) {
+        expect(await countPlacedSchools(pglite, leagueId)).toBe(8);
+        const { rows } = await pglite.query<{ n: number }>(
+          `select count(*)::int as n from teams t join venues v
+             on v.league_id = t.league_id and v.id = t.home_venue_id
+           where t.league_id = $1 and t.deleted_at is null and v.place_lat is not null
+             and t.place_lat = v.place_lat and t.place_lon = v.place_lon`,
+          [leagueId],
+        );
+        // League one holds two programs' teams of the same 8 schools: 16, then 8.
+        expect(rows[0]!.n).toBe(leagueId === leagueIds[0] ? 16 : 8);
+      }
+    } finally {
+      await pglite.close();
+    }
+  }, 300_000);
+});
 
 describe('the extended check', () => {
   it('fails league-shape and privacy by name when a fault is planted', async () => {

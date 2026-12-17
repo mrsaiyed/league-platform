@@ -17,7 +17,7 @@ import {
   setSetting,
 } from '@srleagues/core';
 import { wordKeys } from '@srleagues/contracts';
-import { clearIntent, tickValue, valueOf, versionOf } from './form-input.ts';
+import { clearIntent, daysOf, tickValue, valueOf, versionOf } from './form-input.ts';
 import { runArchive, runPublish } from './run-publish.ts';
 import { sectionAddress } from './section-address.ts';
 import { sectionOf } from './settings-sections.ts';
@@ -82,7 +82,9 @@ export async function saveSettingAction(_state: FormState, form: FormData): Prom
           ? undefined
           : field.kind === 'toggle' && fields['value'] === tickValue
             ? confirmed
-            : valueOf(field, fields['value']);
+            : field.kind === 'days'
+              ? daysOf(fields)
+              : valueOf(field, fields['value']);
       const saved = await setSetting(
         context,
         { level: 'league', key, value, version, confirmed },

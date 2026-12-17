@@ -2920,6 +2920,9 @@ const settingNeeds: Readonly<Record<string, Permission>> = {
   'statistics.minimumGamesToRank': 'league.settings',
   'teams.mayChooseStatsLevel': 'league.settings',
   'teams.startingStatsLevel': 'league.settings',
+  // Step 2.356 (T-1100): the travel settings, the league's owner and admins only.
+  'travel.longTripMiles': 'league.settings',
+  'travel.schoolNights': 'league.settings',
 };
 
 /** The permission written above for a setting; one not written fails the file. */

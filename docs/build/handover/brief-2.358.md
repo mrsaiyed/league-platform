@@ -1,0 +1,12 @@
+# Brief: step 2.358, Suggest divisions by distance (builder, Opus)
+
+Read `/home/user/league-platform/.local/briefs/builder-common.md` and follow it. Folder `/home/user/league-platform/.local/lanes/2.358-suggest-divisions`, branch `lane/2.358-suggest-divisions` (branched from 2.357's lane, which may land while you work: do not merge anything in; the lead does). Start every command with `. /home/user/league-platform/.local/env.sh &&`.
+
+Your step is the line `**2.358 ` in `docs/build/STAGE-2.md`: its Done test is your list, every sentence a test. The design is `docs/design/divisions-by-place.md` sections 6, 7 and 9 (pictures `docs/design/mocks/pictures/divisions-proposal-390.png` and `-1280.png`, mock `docs/design/mocks/divisions-proposal.html`); the window's points above section X (S-414 a rough time beside every mile figure; S-417 a Pin on each school, Suggest again keeps pinned and hand-moved; S-418 the league's own word for a division). 2.357's lane note `docs/build/handover/lanes/2.357.md` says what the division check and the dot picture already give you: reuse them, do not draw a second dot picture.
+
+THE LOOK LANDS ONLY WHEN DRAWN AGAINST ITS TARGET: groups are cards like the mock, not a bare list. Put your 390 picture in `test-results/` and name it in the note.
+
+Keep in mind: nothing changes before Use these divisions; a school with games stays ("Has games: stays"); the command `leagues.apply_division_suggestion` (T-1096) refuses the whole save when any moved team got a game after the suggestion (race: prove both sides met). It changes a season: its row in `archived-season-guards.test.ts`, role-matrix rows (permission written by hand), an isolation case. Find rows in browser tests by their data mark, never a bare `href*=`. `npm run build:web` then `node scripts/page-size-budget.mjs`.
+
+Before your last commit: `npm test` WHOLE, vitest of `packages/core`, `packages/database/src/stores` and `apps/web` whole, `npm run check`, `npm run typecheck`, `npm run test:web` for page-step rows, prettier on every file you commit, `node scripts/secret-scan.mjs`. Do not edit DECISIONS.md; new read fields go in `role-matrix-fields.test-helper.ts`. NEVER `npx playwright install`. At most 120 commands (rule 17.2).
+Your numbers: T-1138 to T-1144, S-441 to S-445. Lane note `docs/build/handover/lanes/2.358.md`. Push with `node scripts/push-lane.mjs` from your folder. Report in at most 16 lines.

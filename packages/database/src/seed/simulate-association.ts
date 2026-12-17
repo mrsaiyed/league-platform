@@ -19,6 +19,7 @@ import {
   type SimulationPlan,
   type SimulationShape,
 } from './simulate-league-plan.ts';
+import { madeUpZip, placeSchoolsInto, simulatedMiles, type SchoolToPlace } from './demo-places.ts';
 import { simulateLeagueInto, type PlayedLeague } from './simulate-league.ts';
 
 export type AssociationOptions = {
@@ -167,6 +168,23 @@ export function planAssociation(options: AssociationOptions): SimulationPlan[] {
   return plans;
 }
 
+/**
+ * A plan's schools, each with its made-up place. A school's place follows its name's place in
+ * the sorted names, so the same school sits at the same point in every program and league.
+ */
+export function schoolsToPlace(plan: SimulationPlan): SchoolToPlace[] {
+  const teams = plan.divisions.flatMap((d) => d.teams);
+  const sorted = teams.map((t) => t.name).sort();
+  return teams.map((t) => ({
+    name: t.name,
+    shortName: t.shortName,
+    venueName: t.venue.name,
+    teamName: t.name,
+    miles: simulatedMiles(sorted.indexOf(t.name)),
+    postalCode: madeUpZip(sorted.indexOf(t.name)),
+  }));
+}
+
 export type PlayedAssociation = {
   /** One a season: the first league's two programs, then each other league. */
   readonly played: readonly PlayedLeague[];
@@ -184,6 +202,12 @@ export async function simulateAssociationInto(
   for (const plan of planAssociation(options)) {
     const made = await simulateLeagueInto(pglite, plan, leagueOf.get(plan.slug));
     leagueOf.set(plan.slug, made.leagueId);
+    // Every school is placed at a made-up point, written straight in (step 2.361).
+    const schools = schoolsToPlace(plan);
+    const placed = await placeSchoolsInto(pglite, made.leagueId, schools);
+    if (placed !== schools.length) {
+      throw new Error(`${plan.slug}: ${placed} of ${schools.length} schools placed.`);
+    }
     played.push(made);
   }
   return { played, seconds: Math.round(performance.now() - started) / 1000 };

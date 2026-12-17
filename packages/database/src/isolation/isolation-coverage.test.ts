@@ -392,6 +392,22 @@ const reachNoLeagueData = new Map<unknown, string>([
     'opens a PGlite folder on disk (never an address) and runs transferSourceExport on it',
   ],
   [
+    databasePackage.pointOfMiles,
+    "pure arithmetic (step 2.361): turns the design's made-up miles from a centre into a point; takes no database, scope or league",
+  ],
+  [
+    databasePackage.townOf,
+    'pure text (step 2.361): the made-up town a demo school is given; takes no database, scope or league',
+  ],
+  [
+    databasePackage.countPlacedSchools,
+    "development-only seed check (step 2.361): takes a PGlite and one league's id, not a scope; counts that league's placed schools with every row filtered by that league id; run only on the made-up seed and in seed/demo-places tests",
+  ],
+  [
+    databasePackage.seededDemoPlaces,
+    "development-only (step 2.361): makes its own PGlite in memory, loads only the made-up demo league into it and reads its schools' points back; reaches no other database; tested in apps/web demo-association-places.test.ts",
+  ],
+  [
     databasePackage.checkSourceTotals,
     "staff check (step 2.80): takes a PGlite and one league's short name, not a scope; only reads, every query carries the league's id (standings_rows, season_player_totals, seasons); tested in transfers/source-totals.test.ts",
   ],

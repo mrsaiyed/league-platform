@@ -331,9 +331,15 @@ async function publicResult(browser, origin, watch) {
     const scores = (
       await page.locator('.ui-scoreboard .ui-scoreboard-score').allTextContents()
     ).map((score) => score.trim());
-    await page.goto(`${origin}/${league}/standings`);
+    // The game page reloads itself a random 0 to 5 s after its status changes (redraw-page.ts):
+    // in the same tab that reload could cut the standings' load short or replace them, so the
+    // game page is closed and the standings open in a tab of their own.
+    await page.close();
+    const standings = await context.newPage();
+    standings.setDefaultTimeout(30_000);
+    await standings.goto(`${origin}/${league}/standings`);
     const record = async (team) => {
-      const table = page.locator('table.ui-standings', { hasText: team }).first();
+      const table = standings.locator('table.ui-standings', { hasText: team }).first();
       const heads = (await table.locator('thead th').allInnerTexts()).map((cell) => cell.trim());
       const cells = (
         await table.locator('tbody tr', { hasText: team }).first().locator('th, td').allInnerTexts()

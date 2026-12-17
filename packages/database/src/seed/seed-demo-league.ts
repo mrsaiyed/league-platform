@@ -86,6 +86,13 @@ import {
 } from '../stores/index.ts';
 import { transferTrackerGames } from '../transfers/index.ts';
 import { demoLeague, type DemoLeague } from './demo-league-data.ts';
+import {
+  countPlacedSchools,
+  demoSchoolMiles,
+  madeUpZip,
+  placeSchoolsInto,
+  type SchoolToPlace,
+} from './demo-places.ts';
 import { writeMadeUpTrackerBackup, type MadeUpBackup } from './demo-tracker-backup.ts';
 import type { SeedLoad } from './seed-all-leagues.ts';
 import { seedStaff } from './seed-data.ts';
@@ -153,10 +160,32 @@ function trackerTeams(league: DemoLeague) {
   return { all, tracked };
 }
 
+/** The league's schools as places to write: the table's miles by the school's first word. */
+export function demoSchoolsToPlace(league: DemoLeague): SchoolToPlace[] {
+  return league.divisions
+    .flatMap((d) => d.teams)
+    .map((t, n) => {
+      const miles = demoSchoolMiles[t.name.split(' ')[0]!];
+      if (miles === undefined) throw new Error(`The seed has no made-up place for ${t.name}.`);
+      return {
+        name: t.name,
+        shortName: t.shortName,
+        venueName: t.venue.name,
+        teamName: t.name,
+        miles,
+        postalCode: madeUpZip(n),
+      };
+    });
+}
+
 /** Whether a league already there holds the whole load: every game final, the tracked ones live. */
 async function holdsEverything(pglite: PGlite, leagueId: string, league: DemoLeague, text: string) {
   const fixtures = fixturesOf(league, text);
   const { tracked } = trackerTeams(league);
+  // Every school placed (step 2.361): a database loaded before places is not whole.
+  if ((await countPlacedSchools(pglite, leagueId)) !== demoSchoolsToPlace(league).length) {
+    return false;
+  }
   const trackedGames = fixtures.filter(
     (f) => f.homeTeamId === tracked.name || f.awayTeamId === tracked.name,
   ).length;
@@ -319,6 +348,12 @@ export async function seedDemoLeagueInto(
           await createVenue(owner, { name: team.venue.name, address: team.venue.address }, setUp),
         );
       }
+    }
+    // The schools' made-up places, written straight in (step 2.361, never looked up).
+    const schools = demoSchoolsToPlace(league);
+    const placed = await placeSchoolsInto(pglite, leagueId, schools);
+    if (placed !== schools.length) {
+      throw new Error(`Seeding failed at the places: ${placed} of ${schools.length} placed.`);
     }
     for (const member of league.members) {
       const memberId = await accountId(pglite, member.email, member.displayName);

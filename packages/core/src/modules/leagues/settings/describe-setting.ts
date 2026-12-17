@@ -23,6 +23,8 @@ export type SettingKind =
     }
   /** Text of at most `maxLength` characters. */
   | { readonly kind: 'text'; readonly maxLength: number }
+  /** A list of days of the week, 0 (Sunday) to 6 (Saturday), each at most once (T-1100). */
+  | { readonly kind: 'days' }
   /** A list or a group of values, which this screen only shows. */
   | { readonly kind: 'other' };
 
@@ -61,6 +63,16 @@ export function kindOf(schema: unknown): SettingKind {
     case 'string': {
       const max = schema['maxLength'];
       return typeof max === 'number' ? { kind: 'text', maxLength: max } : { kind: 'other' };
+    }
+    case 'array': {
+      const { items, maxItems } = schema;
+      return isObject(items) &&
+        items['type'] === 'integer' &&
+        items['minimum'] === 0 &&
+        items['maximum'] === 6 &&
+        maxItems === 7
+        ? { kind: 'days' }
+        : { kind: 'other' };
     }
     default:
       return { kind: 'other' };
