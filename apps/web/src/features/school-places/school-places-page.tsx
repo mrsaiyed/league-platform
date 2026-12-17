@@ -91,9 +91,12 @@ export async function SchoolPlacesPage({
               data-place-school={school.name}
             >
               <h3>{school.name}</h3>
-              <p className="places-teams">
-                {t('adminTeams.places.itsTeams', { teams: school.teams.join(', ') })}
-              </p>
+              {/* A school whose one team has its own name says nothing more (step 2.363). */}
+              {school.teams.length === 1 && school.teams[0] === school.name ? null : (
+                <p className="places-teams">
+                  {t('adminTeams.places.itsTeams', { teams: school.teams.join(', ') })}
+                </p>
+              )}
               <p data-place-kept="" data-found={hasPlace(school) ? 'yes' : 'no'}>
                 {keptLine(school.place?.text ?? null, null, null)}
               </p>

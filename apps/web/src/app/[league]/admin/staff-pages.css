@@ -2057,6 +2057,8 @@ fieldset:disabled .league-setup-choice {
   grid-column: 1 / -1;
 }
 .staff .school-places-list > .places-card > [data-place-kept] {
+  grid-row: 1;
+  grid-column: 2;
   text-align: end;
 }
 /* The pasted list's box takes the card's whole width. */

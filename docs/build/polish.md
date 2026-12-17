@@ -450,6 +450,4 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 
 - 2.349: a real league crest on the trophy plaque was never seen (an opaque crest may engrave as a dark box); game-states-test's scoring-screen step timed out once on Firefox (2026-12-07), passed on the next run.
 
-- Where schools are is about 5,900 px for 24 schools at 390: a denser card (2.354).
 
-- The team page's three place choices are plain radio rows; the mock draws each as a card with the gym list inside the chosen one, and No place yet as a choice (2.354).

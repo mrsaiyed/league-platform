@@ -1161,18 +1161,13 @@ const cases = [
   ],
   ['owner', '/north-valley/admin/teams/not-a-team', 404, [notFound]],
   // Step 2.354 (S-416): Where schools are, the front door to divisions by place. The stand-in
-  // keeps no place, so every team is in no school and has none; staff only (S-405).
+  // keeps no place, so every team is in no school and has none; staff only (S-405). Its
+  // words are the league's word for a team (S-444): "team" by default.
   [
     'owner',
     '/north-valley/admin/teams/places',
     200,
-    [
-      'Where schools are',
-      'schools have a place',
-      'Teams in no school',
-      'Paste a list',
-      'No place yet',
-    ],
+    ['Where teams are', 'teams have a place', 'Teams on their own', 'Paste a list', 'No place yet'],
     [adminPlaceholder],
   ],
   ['coach', '/north-valley/admin/teams/places', 403, [noAccess], ['Paste a list']],
