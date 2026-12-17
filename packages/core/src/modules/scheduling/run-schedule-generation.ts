@@ -6,13 +6,19 @@
 // It never writes into an archived season (O-12), and refuses when the draft was changed by hand
 // while the request waited (T-847) or a game was started meanwhile (step 2.74 fix 1).
 import { maxDraftBytes, parseDraftDocument, type DraftDocument } from './draft-document.ts';
-import type { GenerationFailure, ScheduleGeneration } from './generation-document.ts';
-import type { SchedulingTx } from './ports.ts';
+import type {
+  GenerationFailure,
+  GenerationInputs,
+  ScheduleGeneration,
+} from './generation-document.ts';
+import type { SchedulingTx, TravelEstimator } from './ports.ts';
 import { roundsStillInUse } from './round-use.ts';
 import { applyDraft } from './rules/apply-draft.ts';
 import { applyDraftChange } from './rules/apply-change.ts';
 import { compactChanges, generationChanges } from './rules/generation-changes.ts';
 import { placeSchedule } from './rules/place-schedule.ts';
+import type { FairnessReport } from './rules/pairing-types.ts';
+import type { PlacementTravel } from './rules/placement-types.ts';
 import type { ScheduleGame, ScheduleState } from './rules/schedule-types.ts';
 
 export const scheduleGenerateJob = 'schedule.generate';
@@ -33,10 +39,48 @@ export class DraftMovedOnError extends Error {
 
 export type ScheduleGenerationOutcome = 'done' | 'failed' | 'nothing-to-do';
 
+/** The request's travel for the generator (T-1145): no estimator, no travel. */
+function travelOf(
+  travel: GenerationInputs['travel'],
+  estimator: TravelEstimator | undefined,
+): PlacementTravel | undefined {
+  if (travel === undefined || estimator === undefined) return undefined;
+  return {
+    teams: travel.teams,
+    venues: travel.venues,
+    longTripMiles: travel.longTripMiles,
+    shareLongTripsFairly: travel.shareLongTripsFairly,
+    // On when the league picked a night (T-1100).
+    noLongTripsOnSchoolNights: travel.schoolNights.length > 0,
+    schoolNights: travel.schoolNights,
+    offerGymInBetween: travel.offerGymInBetween,
+    estimator,
+  };
+}
+
+/** The report with its travel's games named by their ids in the draft (T-1147). */
+function withDraftIds(report: FairnessReport, idOf: (id: string) => string): FairnessReport {
+  const travel = report.travel;
+  if (travel === undefined) return report;
+  return {
+    ...report,
+    travel: {
+      ...travel,
+      issues: travel.issues.map((issue) =>
+        'gameId' in issue ? { ...issue, gameId: idOf(issue.gameId) } : issue,
+      ),
+      offers: travel.offers.map((offer) => ({ ...offer, gameId: idOf(offer.gameId) })),
+      longGameIds: travel.longGameIds.map(idOf),
+    },
+  };
+}
+
 export async function runScheduleGeneration(
   tx: SchedulingTx,
   ids: { readonly seasonId: string; readonly generationId: string },
   newId: () => string,
+  /** How far apart two places are (T-1091): left out, travel is not weighed. */
+  estimator?: TravelEstimator,
 ): Promise<ScheduleGenerationOutcome> {
   const store = tx.scheduling;
   if (await store.seasonArchived(ids.seasonId)) return 'nothing-to-do';
@@ -67,6 +111,7 @@ export async function runScheduleGeneration(
     ...inputs.lockedGameIds,
     ...current.games.filter(played).map((g) => g.id),
   ]);
+  const travel = travelOf(inputs.travel, estimator);
   const placement = placeSchedule({
     teams: inputs.teams,
     timesEachPair: inputs.howMuch.kind === 'times-each-pair' ? inputs.howMuch.times : 1,
@@ -82,10 +127,12 @@ export async function runScheduleGeneration(
     arrangement: inputs.arrangement,
     current: { rounds: current.rounds, games: current.games },
     lockedGameIds: [...locked],
+    ...(travel === undefined ? {} : { travel }),
   });
   if (!placement.ok) return failed(placement.error);
 
-  const added = generationChanges(current, placement, locked, newId);
+  const draftIds = new Map<string, string>();
+  const added = generationChanges(current, placement, locked, newId, draftIds);
   // Every change must fit the draft as it stands, as an admin's own edit must.
   let state: ScheduleState = current;
   for (const change of added) {
@@ -101,7 +148,7 @@ export async function runScheduleGeneration(
   const generation: ScheduleGeneration = {
     ...request,
     status: 'done',
-    report: placement.report,
+    report: withDraftIds(placement.report, (id) => draftIds.get(id) ?? id),
     unplaced: placement.unplaced,
   };
   const next: DraftDocument = {

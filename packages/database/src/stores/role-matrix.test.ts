@@ -92,6 +92,7 @@ import {
   countTeamGames,
   applyDivisionSuggestion,
   checkDivisions,
+  readSeasonTravel,
   suggestDivisions,
   type DivisionMoveTx,
   getTeam,
@@ -2798,6 +2799,15 @@ const divisionAndVenueRows: readonly Row[] = [
     async (league, program) => ({ seasonId: await seasonIn(league, program) }),
     (c, i) => checkDivisions(c, i, teamsDeps),
   ),
+  // Step 2.360 (T-1146): what the schedule maker's travel reads of a season, its teams' points;
+  // written by hand: those who may edit the season's schedule, as the generator.
+  ...divisionRows(
+    'teams.read_season_travel',
+    "read the season's travel for the schedule maker",
+    'schedule.edit',
+    async (league, program) => ({ seasonId: await seasonIn(league, program) }),
+    (c, i) => readSeasonTravel(c, i, teamsDeps),
+  ),
   // Step 2.358 (T-1138, T-1139): divisions suggested by distance, and Use these divisions;
   // written by hand: those who manage the season's divisions, as the check.
   ...divisionRows(
@@ -4970,6 +4980,7 @@ const readCommands: ReadonlySet<string> = new Set([
   'teams.get_team',
   'teams.list_school_places',
   'teams.list_roster',
+  'teams.read_season_travel',
   'teams.list_table_players',
   'teams.suggest_divisions',
 ]);

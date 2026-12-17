@@ -168,6 +168,7 @@ export function travelReport(
   const offers: GymOffer[] = [];
   let longTrips = 0;
   let onSchoolNights = 0;
+  const longGameIds: string[] = [];
 
   const venuesWithPlaces = travel.venues.filter((v) => v.point !== null && validPoint(v.point));
   const offering = travel.offerGymInBetween && venuesWithPlaces.length >= 2;
@@ -198,6 +199,7 @@ export function travelReport(
     }
     if (longer <= figure) continue;
     longTrips += 1;
+    longGameIds.push(g.id);
     if (plan.isSchoolNight(g.date)) {
       onSchoolNights += 1;
       issues.push({ rule: 'no-long-trips-on-school-nights', gameId: g.id, date: g.date });
@@ -238,6 +240,7 @@ export function travelReport(
   return {
     longTripMiles: figure,
     teams: [...teams.values()],
+    longGameIds,
     longTrips,
     longTripsOnSchoolNights: onSchoolNights,
     issues,

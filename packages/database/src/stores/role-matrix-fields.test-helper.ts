@@ -1150,6 +1150,17 @@ export const readFields: Readonly<Record<string, ReadFields>> = {
       'longTripMiles',
     ],
   },
+  // Step 2.360: the matrix's teams have no place, so each point is null (read-season-travel.test.ts).
+  'teams.read_season_travel': {
+    all: [
+      'longTripMiles',
+      'schoolNights[]',
+      'teams[].homeVenueId',
+      'teams[].point',
+      'teams[].teamId',
+      'venues[]',
+    ],
+  },
   // Step 2.358: the matrix's teams have no place, so the rule answers a problem and no group;
   // with places, each group's teams and trips are filled (apply-division-suggestion.test.ts).
   'teams.suggest_divisions': {

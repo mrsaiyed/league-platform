@@ -39,6 +39,7 @@ import {
   createLeague,
   createSeason,
   createTeam,
+  createCourt,
   createVenue,
   addDraftRound,
   eventHandlers,
@@ -55,6 +56,7 @@ import {
   setLeagueStatus,
   setLeagueWording,
   setSetting,
+  travelSchoolNights,
   setSeasonRules,
   startFixtureImport,
   updateSeason,
@@ -304,6 +306,16 @@ export async function seedDemoLeagueInto(
       'league status',
       await setLeagueStatus(owner, { status: 'live', version: created.version }, setUp),
     );
+    // No long trips on school nights, Monday to Thursday (S-410, made-up setting, step 2.360):
+    // the schedule maker's travel is tried on it, as the mock of the generator shows.
+    must(
+      'school nights',
+      await setSetting(
+        owner,
+        { level: 'league', key: travelSchoolNights.key, value: [1, 2, 3, 4], version: null },
+        setUp,
+      ),
+    );
     // This association's own word for a division is "District" (S-418, made-up setting): the
     // screens that name a division follow it, as the mock of the suggestion does.
     must(
@@ -377,10 +389,12 @@ export async function seedDemoLeagueInto(
             setUp,
           ),
         );
-        must(
+        const gym = must(
           'venue',
           await createVenue(owner, { name: team.venue.name, address: team.venue.address }, setUp),
         );
+        // One court a gym, so a schedule can be generated at the schools' own gyms (step 2.360).
+        must('court', await createCourt(owner, { venueId: gym.venueId, name: 'Court 1' }, setUp));
       }
     }
     // The next season, a draft (S-442): the same schools in the same districts, no games,

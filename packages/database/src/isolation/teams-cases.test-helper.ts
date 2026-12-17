@@ -7,6 +7,7 @@ import {
   changeRosterEntry,
   applyDivisionSuggestion as applyDivisionSuggestionCommand,
   checkDivisions as checkDivisionsCommand,
+  readSeasonTravel as readSeasonTravelCommand,
   suggestDivisions as suggestDivisionsCommand,
   countTeamGames,
   createTeam,
@@ -305,6 +306,12 @@ registerCommandCase(getTeamCommand, harnessTx, {
 // refused, and none of its teams' places or miles read.
 registerCommandCase(checkDivisionsCommand, harnessTx, {
   name: "check the target's season's divisions for long trips",
+  input: (target) => ({ seasonId: target.seasonId }),
+});
+
+// The schedule maker's travel (step 2.360): the other league's season, refused, no point read.
+registerCommandCase(readSeasonTravelCommand, harnessTx, {
+  name: "read the target season's travel for the schedule maker",
   input: (target) => ({ seasonId: target.seasonId }),
 });
 

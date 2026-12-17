@@ -68,6 +68,8 @@ const reads = new Set([
   'teams.get_team',
   // Where the season's schools are (step 2.354): a read.
   'teams.list_school_places',
+  // The season's travel for the schedule maker (step 2.360): a read.
+  'teams.read_season_travel',
   'games.get_box_score_sheet',
   // The grid of a tracked game, to correct it (step 2.65): a read.
   'games.read_tracked_box_score',

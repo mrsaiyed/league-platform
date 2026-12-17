@@ -10,6 +10,35 @@ import type { PlacementError } from './rules/placement-types.ts';
 import type { ChangeError } from './rules/schedule-types.ts';
 
 const date = z.string().max(10);
+const point = z.strictObject({
+  lat: z.number().min(-90).max(90),
+  lon: z.number().min(-180).max(180),
+});
+
+/**
+ * Travel (P7 §4.1 "Travel", T-1145): the two switches the admin ticks on the generator, with
+ * what the server read for them when the request was made (each team's place and home gym,
+ * the venues' places, the league's long-trip figure and school nights). Never the form's:
+ * the request's places are the server's (T-1146). Staff only (S-405): an editor's alone.
+ */
+export const generationTravel = z.strictObject({
+  teams: z
+    .array(
+      z.strictObject({
+        teamId: z.uuid(),
+        point: point.nullable(),
+        homeVenueId: z.uuid().nullable(),
+      }),
+    )
+    .max(200),
+  venues: z.array(z.strictObject({ venueId: z.uuid(), point: point.nullable() })).max(200),
+  longTripMiles: z.number().int().min(1).max(1000),
+  shareLongTripsFairly: z.boolean(),
+  schoolNights: z.array(z.number().int().min(0).max(6)).max(7),
+  offerGymInBetween: z.boolean(),
+});
+
+export type GenerationTravel = z.infer<typeof generationTravel>;
 
 /** The inputs of P7 §4.1. Teams come with their division, as the season holds them. */
 export const generationInputs = z.strictObject({
@@ -48,6 +77,8 @@ export const generationInputs = z.strictObject({
   arrangement: z.number().int().min(0).max(1_000_000),
   /** Games of the draft that stay exactly where they are (P7 §4.2). */
   lockedGameIds: z.array(z.uuid()).max(2000),
+  /** Travel, when the league has places (step 2.360); absent, generating is as before. */
+  travel: generationTravel.optional(),
 });
 
 export type GenerationInputs = z.infer<typeof generationInputs>;

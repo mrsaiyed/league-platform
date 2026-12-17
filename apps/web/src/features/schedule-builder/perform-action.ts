@@ -14,7 +14,7 @@
 //   with old words in it) the browser is sent to the plain address.
 // A button pressed twice is the same request, answered as the first while that answer is
 // still true of the draft (gridAnswerHolds), else run again.
-import { getScheduleDraft, leagueUrl } from '@srleagues/core';
+import { getScheduleDraft, leagueUrl, readSeasonTravel } from '@srleagues/core';
 import { refresh } from 'next/cache';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
@@ -29,6 +29,7 @@ import { typedOf } from '../list-forms/index.ts';
 import { backToTeamId, backToTeamParam } from './back-to-team.ts';
 import { generateAnchor } from './generate-anchor.ts';
 import { runGenerateSchedule } from './generate-request.ts';
+import { generationTravelOf } from './travel-request.ts';
 import { answerParams, answerSaid, gridAnswerHolds, noticeOfAnswer } from './grid-answer.ts';
 import {
   runScheduleAction,
@@ -69,7 +70,24 @@ export async function performScheduleAction(
         typeof seasonId === 'string' ? seasonId : '',
       );
       const teamIds = teams.filter((team) => !team.removed && !team.left).map((team) => team.id);
-      return runGenerateSchedule(form, teamIds, context, deps);
+      // Travel's places are the server's too, read as the press is made (step 2.360, T-1146).
+      const read =
+        typeof seasonId === 'string' && seasonId !== ''
+          ? await readSeasonTravel(context, { seasonId }, ports.adminTeams.deps)
+          : undefined;
+      const travel = generationTravelOf(form, read?.ok === true ? read.value : undefined);
+      const started = await runGenerateSchedule(form, teamIds, context, deps, travel);
+      // On the made-up database no worker reaches the job: the app runs it now (step 2.360).
+      const generationId = form.get('generationId');
+      if (
+        started.kind === 'saved' &&
+        ports.scheduleAdmin.generateQueued != null &&
+        typeof seasonId === 'string' &&
+        typeof generationId === 'string'
+      ) {
+        await ports.scheduleAdmin.generateQueued(view.context.league.id, seasonId, generationId);
+      }
+      return started;
     },
     async (kept) => {
       const seasonId = form.get('seasonId');

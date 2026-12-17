@@ -293,9 +293,9 @@ export function madeUpWorld(options: WorldOptions): World {
       ) {
         const ids = { seasonId: seasonId.toLowerCase(), generationId: generationId.toLowerCase() };
         setTimeout(() => {
-          inTurn(leagueId, (tx) => runScheduleGeneration(tx, ids, randomUUID)).catch(
-            () => undefined,
-          );
+          inTurn(leagueId, (tx) =>
+            runScheduleGeneration(tx, ids, randomUUID, travelEstimator),
+          ).catch(() => undefined);
         }, generationPickedUpMs);
       }
     }
