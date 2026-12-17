@@ -1,5 +1,5 @@
 // The demo league's schools as the seed leaves them (step 2.361): loads it into a database in
-// memory and reads each school's district and point back. For tests of the apps, which wire
+// memory and reads each school's district and point back, in the played (current) season. For tests of the apps, which wire
 // the travel estimator (packages/providers) that the database never imports.
 import { PGlite } from '@electric-sql/pglite';
 import { applyMigrations, pgliteDriver } from '../migrations/index.ts';
@@ -31,7 +31,8 @@ export async function seededDemoPlaces(): Promise<SeededSchoolPlace[]> {
          join clubs c on c.league_id = t.league_id and c.id = t.club_id
          join divisions d on d.league_id = t.league_id and d.id = t.division_id
          join leagues l on l.id = t.league_id
-       where l.slug = $1 and t.deleted_at is null
+         join seasons s on s.league_id = t.league_id and s.id = t.season_id
+       where l.slug = $1 and t.deleted_at is null and s.is_current
        order by t.name`,
       [demoLeague.slug],
     );

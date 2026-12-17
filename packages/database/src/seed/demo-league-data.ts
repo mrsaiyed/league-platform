@@ -42,6 +42,11 @@ export type DemoLeague = {
   /** Grants across the whole league; the admin is the one who runs the transfer. */
   readonly members: readonly SeedMember[];
   readonly season: { readonly slug: string; readonly name: string };
+  /**
+   * The next season, a draft (S-442): the same schools, districts and gyms, no games, so
+   * redrawing the districts before a season can be tried. The played season stays as it is.
+   */
+  readonly draftSeason: { readonly slug: string; readonly name: string };
   readonly divisions: readonly DemoDivision[];
   /** The fixtures file, from the repository's root: games, times, venues, final scores. */
   readonly fixturesFile: string;
@@ -82,6 +87,7 @@ export const demoLeague: DemoLeague = {
     { email: 'scorer@larkvale.example.test', displayName: 'Lark Scorer', role: 'scorekeeper' },
   ],
   season: { slug: '2025-26', name: '2025–26' },
+  draftSeason: { slug: '2026-27', name: '2026–27' },
   divisions: [
     {
       name: 'District 1',
