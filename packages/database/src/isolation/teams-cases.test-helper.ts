@@ -395,19 +395,26 @@ registerIsolationCase({
 });
 
 // Divisions suggested by distance and Use these divisions (step 2.358): asked for the other
-// league's season, refused; none of its teams' places read and none of its teams moved.
+// league's season, refused; none of its divisions or teams' places read and none moved. The
+// target's top level has a sub-division under it, which the suggestion refuses even in its
+// own league, so both work on the level under the target's division: its sub-division.
 registerCommandCase(suggestDivisionsCommand, harnessTx, {
   name: "suggest divisions by distance for the target's season",
-  input: (target) => ({ seasonId: target.seasonId, count: 2, evenSizes: true }),
+  input: (target) => ({
+    seasonId: target.seasonId,
+    parentDivisionId: target.divisionId,
+    count: 2,
+    evenSizes: true,
+  }),
 });
 
 registerCommandCase(applyDivisionSuggestionCommand, harnessTx, {
-  name: "move the target's team by a division suggestion",
+  name: "use a division suggestion on the target's sub-division level",
   input: (target) => ({
     seasonId: target.seasonId,
-    parentDivisionId: null,
-    groups: [{ divisionId: null, name: 'Taken over', teamIds: [target.teamId] }],
-    teams: [{ teamId: target.teamId, version: 1 }],
-    divisions: [],
+    parentDivisionId: target.divisionId,
+    groups: [{ divisionId: target.subDivisionId, teamIds: [] }],
+    teams: [],
+    divisions: [{ divisionId: target.subDivisionId, version: 1 }],
   }),
 });
