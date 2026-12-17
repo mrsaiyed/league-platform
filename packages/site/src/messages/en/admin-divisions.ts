@@ -72,6 +72,7 @@ export const enAdminDivisions = {
   'adminDivisions.teams_one': '1 team: {names}',
   'adminDivisions.teams_other': '{count} teams: {names}',
   'adminDivisions.title': '{Word:divisions}',
+  'adminDivisions.toTeams': 'Go to Teams',
   // Each division checked for long trips (step 2.357; S-405, S-414, S-418): staff only.
   'adminDivisions.travel.longest': 'Longest trip: {miles}, {from} to {to} ({time}).',
   'adminDivisions.travel.noPlace': 'No place yet: {names}.',
@@ -80,5 +81,4 @@ export const enAdminDivisions = {
     '{name}: {miles}, {from} to {to} ({time}). 1 trip in this {word:division} is past {figure} miles, the league’s long trip.',
   'adminDivisions.travel.warning_other':
     '{name}: {miles}, {from} to {to} ({time}). {count} trips in this {word:division} are past {figure} miles, the league’s long trip.',
-  'adminDivisions.toTeams': 'Go to Teams',
 } as const;
