@@ -23,7 +23,9 @@ THE LINE: NONE. The founder resets at 100% (their words, 2026-12-04 about 22:10 
 
 THE METER 26% at 00:11 UTC on 2026-12-17. Machine set up (START-HERE 2a). Waits started again for `lane/2.354-where-schools` (e21217a) and the build branch (43438e9). OPENED 2.354 PART 2 early (Learned (jr)): `lane/2.354-part2`, folder `.local/lanes/2.354-part2`, branched from part 1's lane at e21217a; one Opus builder, brief `docs/build/handover/brief-2.354-part2.md` (the team page's Where the team is, the venue form's ZIP field; T-1126 to T-1129, S-434). After part 1 lands, merge the build branch into it before its GitHub pass.
 
-AT 00:35 UTC: LANDED 2.354 PART 1 (05ecaeb; S-431 to S-433, T-1125; the T4 pinned count raised to 146). 2.358's brief is written (`docs/build/handover/brief-2.358.md`; numbers T-1138 to T-1144, S-441 to S-445): it opens from 2.357's lane once that is pushed. Next free: STEP 2.363, T-1145, S-446, migration 0071, record 112.
+AT 00:18 UTC: LANDED 2.354 PART 1 (05ecaeb; S-431 to S-433, T-1125; the T4 pinned count raised to 146). 2.358's brief is written (`docs/build/handover/brief-2.358.md`; numbers T-1138 to T-1144, S-441 to S-445): it opens from 2.357's lane once that is pushed. Next free: STEP 2.363, T-1145, S-446, migration 0071, record 112.
+
+AT 00:37 UTC: 2.357 handed over pushed at f8438cb (the outgoing lead accepted its 390 picture; T-1133, T-1134, S-437 used); its GitHub wait started. OPENED 2.358 (`lane/2.358-suggest-divisions`, folder `.local/lanes/2.358-suggest-divisions`, branched from 2.357's lane at f8438cb): one Opus builder.
 
 ## Handover of 2026-12-17, about 00:15 UTC: the thirty-third Opus lead (depth 1) hands over (delete this part when everything in it is done)
 
