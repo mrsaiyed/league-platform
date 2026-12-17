@@ -69,6 +69,7 @@ import { answerQueryOf } from './answer-notice.ts';
 import { RosterLineName } from './roster-line-name.tsx';
 import { namesPrograms, teamsOfSeasonUrl, teamWithSeason } from './teams-season.ts';
 import { TeamPartsNav } from './team-parts-nav.tsx';
+import { TeamPlaceSection } from './team-place-section.tsx';
 import {
   editedEntryOf,
   editParam,
@@ -490,6 +491,17 @@ export async function TeamPage({
             />
           )}
         </Section>
+      )}
+
+      {part !== 'details' ? null : (
+        <TeamPlaceSection
+          context={context}
+          league={here.slug}
+          team={team}
+          place={team.place}
+          saved={saved === 'place'}
+          permalink={partUrl('details')}
+        />
       )}
 
       {part !== 'details' ? null : (

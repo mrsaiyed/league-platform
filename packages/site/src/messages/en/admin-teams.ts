@@ -319,4 +319,37 @@ export const enAdminTeams = {
   'adminTeams.taken.shortName':
     'Another team this season already has the web address name {shortName}. Choose another.',
   'adminTeams.team.sub': 'This team’s roster, its details, who sees its numbers, and removing it.',
+  'adminTeams.where.about':
+    'Only your league’s staff see where a team is. It is used to suggest divisions and to weigh travel in the schedule.',
+  'adminTeams.where.away': '{name}: {miles}, {time}',
+  'adminTeams.where.choice': 'Where the team is',
+  'adminTeams.where.farthest': 'Farthest',
+  'adminTeams.where.found': 'Found: {text}',
+  'adminTeams.where.foundGym': 'Found: {gym}, ZIP code {zip}',
+  'adminTeams.where.foundSchool': 'Found: {text}, the place of {school}',
+  'adminTeams.where.gym': 'Its home gym',
+  'adminTeams.where.gymField': 'Its home gym',
+  'adminTeams.where.gymGone': 'That gym is not there any more. Choose another one.',
+  'adminTeams.where.gymNeeded': 'Choose its home gym, or another of the choices.',
+  'adminTeams.where.gymNoPlace':
+    '{gym} has no ZIP code yet, so it does not say where the team is. Give it one in Schedule → Venues.',
+  'adminTeams.where.gymNone': 'Choose a gym',
+  'adminTeams.where.nearest': 'Nearest',
+  'adminTeams.where.noGyms': 'The league has no venues yet, so a home gym cannot be chosen.',
+  'adminTeams.where.none': 'No place yet: left out of distances',
+  'adminTeams.where.noOthers':
+    'No other team of this season has a place yet, so there is no distance to show.',
+  'adminTeams.where.noPlace': 'No place yet: left out of distances.',
+  'adminTeams.where.place': 'A ZIP code or a town, when it has no gym of its own',
+  'adminTeams.where.placeField': 'ZIP code or town (Town, ST)',
+  'adminTeams.where.placeHelp':
+    'A town alone is taken when only one state has a town of that name.',
+  'adminTeams.where.placeNeeded': 'Type its ZIP code or town, or pick another of the choices.',
+  'adminTeams.where.saved': 'Saved where {name} is.',
+  'adminTeams.where.school': 'The place of its school, {school}',
+  'adminTeams.where.staffOnly': 'Staff only',
+  'adminTeams.where.submit': 'Save where the team is',
+  'adminTeams.where.title': 'Where the team is',
+  'adminTeams.where.typeOne':
+    '“{text}” is the name of more than one town. Type one of them: {choices}.',
 } as const;

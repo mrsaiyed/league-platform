@@ -98,12 +98,14 @@ export async function createVenueAction(_state: FormState, form: FormData): Prom
     (context) => {
       const address = given(fields, 'address');
       const mapLink = given(fields, 'mapLink');
+      const postalCode = given(fields, 'postalCode');
       return createVenue(
         context,
         {
           name: text(fields, 'name'),
           ...(address === undefined ? {} : { address }),
           ...(mapLink === undefined ? {} : { mapLink }),
+          ...(postalCode === undefined ? {} : { postalCode }),
         },
         deps,
       );
@@ -132,6 +134,7 @@ export async function saveVenueAction(_state: FormState, form: FormData): Promis
           // Left empty clears it.
           address: given(fields, 'address') ?? null,
           mapLink: given(fields, 'mapLink') ?? null,
+          postalCode: given(fields, 'postalCode') ?? null,
         },
         deps,
       ),

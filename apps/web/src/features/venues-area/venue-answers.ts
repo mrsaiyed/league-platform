@@ -12,6 +12,7 @@ const known = [
   'court-venue-in-bin',
   'not-allowed',
   'not-confirmed',
+  'place-not-found',
   'venue-has-courts',
   'venue-has-games-to-come',
   'venue-name-taken',
@@ -28,6 +29,8 @@ export function wrongVenueBox(typed: Readonly<Record<string, string>>): string |
   if (address.length > 300) return 'address';
   const link = (typed['mapLink'] ?? '').trim();
   if (link !== '' && (link.length > 2000 || !/^https:\/\/\S+$/.test(link))) return 'mapLink';
+  const zip = (typed['postalCode'] ?? '').trim();
+  if (zip !== '' && !/^\d{5}$/.test(zip)) return 'postalCode';
   return undefined;
 }
 
@@ -38,6 +41,7 @@ export function wrongVenueFields(
   typed: Readonly<Record<string, string>>,
 ): readonly string[] {
   if (code === 'venue-name-taken' || code === 'court-name-taken') return ['name'];
+  if (code === 'place-not-found') return ['postalCode'];
   if (code !== 'invalid-input') return [];
   if (form === 'court') return ['name'];
   if (form === 'venue') {
@@ -61,6 +65,7 @@ export function venueProblemKey(
     const box = form === 'venue' ? wrongVenueBox(typed) : undefined;
     if (box === 'address') return 'adminVenues.problem.invalid-address';
     if (box === 'mapLink') return 'adminVenues.problem.invalid-map-link';
+    if (box === 'postalCode') return 'adminVenues.problem.invalid-postal-code';
     if (box === 'name') return 'adminVenues.problem.invalid-name';
     return 'adminVenues.problem.unknown';
   }
@@ -68,4 +73,9 @@ export function venueProblemKey(
   return found === undefined
     ? 'adminVenues.problem.unknown'
     : (`adminVenues.problem.${found}` as TextKey);
+}
+
+/** The five digits an address ends with, offered as its ZIP code; undefined when none. */
+export function zipOfAddress(address: string | null): string | undefined {
+  return /(?:^|\D)(\d{5})(?:-\d{4})?\s*$/u.exec(address ?? '')?.[1];
 }
