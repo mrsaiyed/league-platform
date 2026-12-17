@@ -205,7 +205,14 @@ export function memoryTeams(state: Partial<MemoryTeams> = {}) {
                 ? t.id === where.teamId
                 : t.seasonId === where.seasonId && !t.binned,
             )
-            .map((t) => ({ teamId: t.id, name: t.name, homeVenue: null, own: null, club: null })),
+            .map((t) => ({
+              teamId: t.id,
+              name: t.name,
+              divisionId: t.divisionId,
+              homeVenue: null,
+              own: null,
+              club: null,
+            })),
         setTeamPlace: async () => undefined,
         lockVenueShared: async () => undefined,
         findClub: async () => undefined,

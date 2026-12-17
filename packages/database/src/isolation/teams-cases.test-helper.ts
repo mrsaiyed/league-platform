@@ -5,6 +5,7 @@ import {
   addToRoster,
   binTablePlayer as binTablePlayerCommand,
   changeRosterEntry,
+  checkDivisions as checkDivisionsCommand,
   countTeamGames,
   createTeam,
   getTeam as getTeamCommand,
@@ -296,6 +297,13 @@ registerCommandCase(putBackOnRoster, harnessTx, {
 registerCommandCase(getTeamCommand, harnessTx, {
   name: "read the target's team with its season",
   input: (target) => ({ teamId: target.teamId }),
+});
+
+// The divisions checked for long trips (step 2.357): asked for the other league's season,
+// refused, and none of its teams' places or miles read.
+registerCommandCase(checkDivisionsCommand, harnessTx, {
+  name: "check the target's season's divisions for long trips",
+  input: (target) => ({ seasonId: target.seasonId }),
 });
 
 registerCommandCase(listSchoolPlacesCommand, harnessTx, {

@@ -5,6 +5,14 @@ export {
   type AddToRosterError,
 } from './commands/add-to-roster.ts';
 export { changeRosterEntry, type ChangeRosterEntryError } from './commands/change-roster-entry.ts';
+export { checkDivisions } from './commands/check-divisions.ts';
+export {
+  checkDivision,
+  type CheckedTeam,
+  type CheckedTrip,
+  type DivisionCheck,
+  type DivisionsCheck,
+} from './division-check.ts';
 export { countTeamGames, type CountTeamGamesError } from './commands/count-team-games.ts';
 export { getTeam, type GetTeamError, type TeamWithPlace } from './commands/get-team.ts';
 export {

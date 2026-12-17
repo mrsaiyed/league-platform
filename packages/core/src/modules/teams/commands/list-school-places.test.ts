@@ -18,6 +18,7 @@ const rows: TeamPlaceRow[] = [
   {
     teamId: teamUuid(3),
     name: 'Zebras',
+    divisionId: null,
     homeVenue: null,
     own: null,
     club: { id: clubUuid(1), name: 'School 1', binned: false, place },
@@ -25,6 +26,7 @@ const rows: TeamPlaceRow[] = [
   {
     teamId: teamUuid(1),
     name: 'Ants',
+    divisionId: null,
     homeVenue: null,
     own: null,
     club: { id: clubUuid(1), name: 'School 1', binned: false, place },
@@ -32,11 +34,12 @@ const rows: TeamPlaceRow[] = [
   {
     teamId: teamUuid(2),
     name: 'Bears',
+    divisionId: null,
     homeVenue: null,
     own: null,
     club: { id: clubUuid(2), name: 'School 2', binned: true, place: null },
   },
-  { teamId: teamUuid(4), name: 'Cats', homeVenue: null, own: place, club: null },
+  { teamId: teamUuid(4), name: 'Cats', divisionId: null, homeVenue: null, own: place, club: null },
 ];
 
 function setUp() {
