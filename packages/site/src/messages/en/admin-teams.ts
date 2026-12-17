@@ -320,7 +320,7 @@ export const enAdminTeams = {
     'Another team this season already has the web address name {shortName}. Choose another.',
   'adminTeams.team.sub': 'This team’s roster, its details, who sees its numbers, and removing it.',
   'adminTeams.where.about':
-    'Only your league’s staff see where a team is. It is used to suggest divisions and to weigh travel in the schedule.',
+    'Only your league’s staff see where a team is. It is used to suggest {word:divisions} and to weigh travel in the schedule.',
   'adminTeams.where.away': '{name}: {miles}, {time}',
   'adminTeams.where.choice': 'Where the team is',
   'adminTeams.where.farthest': 'Farthest',
@@ -336,10 +336,10 @@ export const enAdminTeams = {
   'adminTeams.where.gymNone': 'Choose a gym',
   'adminTeams.where.nearest': 'Nearest',
   'adminTeams.where.noGyms': 'The league has no venues yet, so a home gym cannot be chosen.',
-  'adminTeams.where.none': 'No place yet: left out of distances',
   'adminTeams.where.noOthers':
     'No other team of this season has a place yet, so there is no distance to show.',
   'adminTeams.where.noPlace': 'No place yet: left out of distances.',
+  'adminTeams.where.none': 'No place yet: left out of distances',
   'adminTeams.where.place': 'A ZIP code or a town, when it has no gym of its own',
   'adminTeams.where.placeField': 'ZIP code or town (Town, ST)',
   'adminTeams.where.placeHelp':
