@@ -2134,9 +2134,19 @@ fieldset:disabled .league-setup-choice {
 }
 .travel-table tbody th {
   font-weight: 400;
-  overflow-wrap: anywhere;
+  overflow-wrap: normal;
+  word-break: normal;
+  inline-size: 100%;
+}
+.travel-table thead th {
+  padding-inline: 0.25rem;
+  letter-spacing: 0.02em;
+}
+.travel-table td.travel-num {
+  white-space: normal;
 }
 .travel-table td {
+  padding-inline: 0.25rem;
   text-align: end;
 }
 .travel-table td:last-child,
@@ -2163,4 +2173,8 @@ fieldset:disabled .league-setup-choice {
 }
 .travel-offer .staff-buttons {
   margin: 0;
+}
+.travel-table [data-travel-hours] {
+  white-space: nowrap;
+  font-size: 0.75rem;
 }

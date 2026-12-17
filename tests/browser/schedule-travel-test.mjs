@@ -206,7 +206,7 @@ if (browser) {
       'six schools, each with its miles and a rough time',
       rows.length === 6 &&
         JSON.stringify(rows.map((r) => r.name).sort()) === JSON.stringify(districtThree) &&
-        rows.every((r) => r.miles > 0 && /^roughly .* by car$/u.test(r.hours)),
+        rows.every((r) => r.miles > 0 && /^about .+ (min|h)$/u.test(r.hours)),
       JSON.stringify(rows),
     );
     const line = (await group.locator('[data-travel-long-line]').innerText()).trim();

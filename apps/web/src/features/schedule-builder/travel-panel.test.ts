@@ -177,7 +177,7 @@ describe("the generator's travel (step 2.360)", () => {
     const html = draw(done, travelOf(read(2)));
     expect(html).toContain('data-travel-group="' + id(70) + '"');
     expect(html).toContain('District 3');
-    expect(html).toMatch(/data-travel-miles="72">72<span[^>]*>roughly 2 hours by car/);
+    expect(html).toMatch(/data-travel-miles="72">72<span[^>]*>about 2 h</);
     expect(html).toContain('The one long trip is on Fridays.');
     expect(html).toContain(`data-gym-offer="${id(50)}"`);
     expect(html).toContain(

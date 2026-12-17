@@ -277,7 +277,7 @@ export const enScheduleAdmin = {
   'schedule.admin.generate.travel.longTrips': 'Long trips',
   'schedule.admin.generate.travel.miles': 'Miles',
   'schedule.admin.generate.travel.milesNote':
-    "Miles: the season's away games, there and back, in a straight line. A long trip is over {miles} miles.",
+    "Miles: the season's away games, there and back, in a straight line. A long trip is over {miles} miles. Times are by car.",
   'schedule.admin.generate.travel.noPlace': 'No place yet',
   'schedule.admin.generate.travel.note':
     'Travel is weighed beside your other rules. A schedule always comes out; what could not be kept is listed.',
@@ -295,6 +295,11 @@ export const enScheduleAdmin = {
   'schedule.admin.generate.travel.share': 'Share long trips fairly',
   'schedule.admin.generate.travel.shareHelp': 'Nobody always makes the long drive',
   'schedule.admin.generate.travel.team': 'Team',
+  'schedule.admin.generate.travel.time.hours': 'about {hours} h',
+  'schedule.admin.generate.travel.time.minutes': 'about {minutes} min',
+  'schedule.admin.generate.travel.time.quarter.1': '¼',
+  'schedule.admin.generate.travel.time.quarter.2': '½',
+  'schedule.admin.generate.travel.time.quarter.3': '¾',
   'schedule.admin.generate.travel.title': 'Travel',
   'schedule.admin.generate.unknownTeam': 'A team no longer in the season',
   'schedule.admin.generate.unplaced_one':

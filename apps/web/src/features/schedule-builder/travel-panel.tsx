@@ -4,7 +4,7 @@
 // "Play it there", which moves that one game in the draft. Staff only (S-405): drawn for
 // whoever may change the schedule, never on a public page. Miles are rounded (S-406), with a
 // rough time by car beside them (S-414). Server-drawn, with no script.
-import { aboutMiles, roughTimeByCar, roughTimeNote } from '@srleagues/contracts';
+import { aboutMiles, roughMinutesByCar, roughTimeNote } from '@srleagues/contracts';
 import type { FairnessReport, GymOffer, SeasonTravel, TravelIssue } from '@srleagues/core';
 import type { ReactNode } from 'react';
 import { locale, t } from '../../server/messages.ts';
@@ -47,6 +47,26 @@ export function nightsText(nights: readonly number[]): string {
   const run = order.every((day, i) => (first + i) % 7 === day);
   if (run && order.length >= 3) return `${shortDay(first)}–${shortDay(last)}`;
   return new Intl.ListFormat(locale, { style: 'narrow', type: 'unit' }).format(order.map(shortDay));
+}
+
+/** A rough time by car in a word or two: "about 35 min", "about 2¼ h" (S-414). */
+export function shortTime(miles: number): string {
+  const minutes = roughMinutesByCar(miles);
+  if (minutes < 60) {
+    return t('schedule.admin.generate.travel.time.minutes', { minutes: String(minutes) });
+  }
+  const quarters = (minutes % 60) / 15;
+  const fraction =
+    quarters === 1
+      ? t('schedule.admin.generate.travel.time.quarter.1')
+      : quarters === 2
+        ? t('schedule.admin.generate.travel.time.quarter.2')
+        : quarters === 3
+          ? t('schedule.admin.generate.travel.time.quarter.3')
+          : '';
+  return t('schedule.admin.generate.travel.time.hours', {
+    hours: `${Math.floor(minutes / 60)}${fraction}`,
+  });
 }
 
 export function TravelSwitches({
@@ -252,13 +272,15 @@ export function TravelResult({
                             </span>
                           ) : null}
                         </th>
-                        <td>{`${played.home}–${played.away}`}</td>
-                        <td data-travel-long={row.longTripsAway}>{row.longTripsAway}</td>
-                        <td data-travel-miles={Math.round(row.seasonMiles)}>
+                        <td className="travel-num">{`${played.home}–${played.away}`}</td>
+                        <td className="travel-num" data-travel-long={row.longTripsAway}>
+                          {row.longTripsAway}
+                        </td>
+                        <td className="travel-num" data-travel-miles={Math.round(row.seasonMiles)}>
                           {Math.round(row.seasonMiles)}
                           {row.seasonMiles > 0 ? (
                             <span className="travel-row-help" data-travel-hours="">
-                              {roughTimeByCar(row.seasonMiles)}
+                              {shortTime(row.seasonMiles)}
                             </span>
                           ) : null}
                         </td>
