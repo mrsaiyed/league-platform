@@ -374,7 +374,7 @@ if (browser) {
       .locator(`[data-suggested-group="${away}"] [data-suggested-team="${mover}"]`)
       .waitFor();
     const moving = (await page.locator('[data-suggest-moved]').innerText()).trim();
-    note('the hand move makes one school move', moving.startsWith('1 team moves.'), moving);
+    note('the hand move makes one school move', moving.startsWith('1 school moves.'), moving);
     const saved = await today();
     // Another tab: the school is given a game in the draft season's schedule.
     await other.goto(`${origin}/${slug}/admin/schedule?season=${draft}`);
