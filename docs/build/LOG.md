@@ -4,6 +4,8 @@ Moved out of `STATUS.md` on 2026-11-22 so that the status stays short (USAGE.md,
 
 ## Entries
 
+- 2026-12-17 04:55 UTC — Front doors to the Districts page (Season settings, Teams, Where schools are); the walk by taps at 390 from Admin home through paste, place, the 75-mile warning, Suggest, Use these districts, Generate with travel, Play it there; 159 public pages hold no place, ZIP, point or mile figure, proved able to fail. A gym in between names the team whose trip is long as placed (the window's find). S-443 Decided for you; T-1141.
+
 - 2026-12-17 03:55 UTC — The generator's travel switches (home gym first, share long trips, no long trips on school nights, offer a gym in between), each school's travel in miles and rough hours, and Play it there moving one game in the draft. S-446 Decided for you; T-1145 to T-1147. GitHub's one-form test mended (weekday names).
 
 - 2026-12-17 02:40 UTC — Step 2.358 landed (lane/2.358-suggest-divisions, 050f46c; one GitHub pass, rule 17; three rounds: commands and screen, the draft season and browser test, a Sonnet look round accepted against the mock): how many, keep sizes even, today's and the suggested longest trip, the dot picture in the suggested colours, a card a group with Move and Pin a school, Suggest again keeps pinned and hand-moved, Use these divisions saves all or none (refused when a moving team got a game). S-441, S-442 (Larkvale's draft 2026-27 season), T-1138 to T-1140; Larkvale's made-up words district/districts.
