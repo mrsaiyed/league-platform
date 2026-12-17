@@ -3,7 +3,7 @@
 // one program is refused another program's team, then found among the seasons whose
 // teams this person may manage. Here, not in features/teams-area, so the admin frame
 // (features/staff) uses it without importing the Teams screens.
-import { getTeam, type CommandContext, type TeamRecord } from '@srleagues/core';
+import { getTeam, type CommandContext, type TeamWithPlace } from '@srleagues/core';
 import type { AdminTeamsPorts, ManagedSeason } from './admin-teams.ts';
 
 /**
@@ -16,7 +16,8 @@ export async function teamWithSeason(
   teamId: string,
 ): Promise<
   | {
-      readonly team: TeamRecord;
+      /** With its place, which only staff see (teams.get_team, S-404). */
+      readonly team: TeamWithPlace;
       readonly season: ManagedSeason;
       readonly seasons: readonly ManagedSeason[];
     }

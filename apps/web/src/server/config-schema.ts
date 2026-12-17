@@ -81,6 +81,7 @@ export const fields = {
   LOCAL_SIMULATED_ASSOCIATION: { secret: false },
   LOCAL_SOURCE_EXPORT: { secret: false },
   LOCAL_FORFEIT_NUMBERS: { secret: false },
+  LOCAL_SCHOOLS: { secret: false },
   LOCAL_DESIGN: { secret: false },
   LOCAL_NOW: { secret: false },
   LOCAL_NO_CURRENT_SEASON: { secret: false },
@@ -241,6 +242,8 @@ const schema = z.object({
   // (the default) or not counted, the same choice as transfer:source --forfeit-numbers.
   // Only with LOCAL_SOURCE_EXPORT; only local and test.
   LOCAL_FORFEIT_NUMBERS: z.enum(['as-old-site', 'not-counted']).optional(),
+  // Step 2.354: made-up schools, each with a team, in every seed league's current season.
+  LOCAL_SCHOOLS: z.coerce.number().int().min(1).max(60).optional(),
   // The design the first made-up league of the stand-in is drawn under, so that every
   // page can be pictured in every color set (scripts/shots.mjs --design, step 2.147): a
   // starting design, or a made-up one kept for pictures. Only local and test read it.
@@ -383,6 +386,7 @@ const optional: readonly ConfigName[] = [
   'LOCAL_SIMULATED_ASSOCIATION',
   'LOCAL_SOURCE_EXPORT',
   'LOCAL_FORFEIT_NUMBERS',
+  'LOCAL_SCHOOLS',
   'LOCAL_DESIGN',
   'LOCAL_NOW',
   'LOCAL_NO_CURRENT_SEASON',
@@ -438,6 +442,7 @@ const onlyIn: Readonly<Partial<Record<ConfigName, readonly string[]>>> = {
   LOCAL_SIMULATED_ASSOCIATION: ['local', 'test'],
   LOCAL_SOURCE_EXPORT: ['local', 'test'],
   LOCAL_FORFEIT_NUMBERS: ['local', 'test'],
+  LOCAL_SCHOOLS: ['local', 'test'],
   LOCAL_DESIGN: ['local', 'test'],
   LOCAL_NOW: ['local', 'test'],
   LOCAL_NO_CURRENT_SEASON: ['local', 'test'],
@@ -727,6 +732,18 @@ export function loadConfig(
     invalid.set(
       'LOCAL_FORFEIT_NUMBERS',
       'LOCAL_FORFEIT_NUMBERS: invalid, it chooses how the export brought in at start counts its ruled forfeits, so it may be set only with LOCAL_SOURCE_EXPORT',
+    );
+  }
+  // The schools are made in the made-up database only.
+  if (
+    given['LOCAL_SCHOOLS'] !== undefined &&
+    given['LOCAL_SCHOOLS'].trim() !== '' &&
+    given['LOCAL_DATA'] !== 'made-up-database' &&
+    !invalid.has('LOCAL_SCHOOLS')
+  ) {
+    invalid.set(
+      'LOCAL_SCHOOLS',
+      'LOCAL_SCHOOLS: invalid, the schools are made in the made-up database only, so it may be set only with LOCAL_DATA=made-up-database',
     );
   }
   const result = schema.safeParse(given);

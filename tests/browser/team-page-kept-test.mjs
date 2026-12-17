@@ -90,7 +90,7 @@ async function postedTwice(page, origin, how, linesNow) {
   );
 
   await page.goto(`${origin}/north-valley/admin/teams`);
-  const links = page.locator('main a[href*="/north-valley/admin/teams/"]');
+  const links = page.locator('main [data-team-row] a[href*="/north-valley/admin/teams/"]');
   const teamsBefore = await links.count();
   const create = page.locator('form[data-form=create-team]');
   await create.locator('input[name=name]').fill('Posted Twice');
@@ -127,7 +127,7 @@ async function journey(browser, origin, scripts) {
   };
   try {
     await page.goto(`${origin}/north-valley/admin/teams`);
-    const links = page.locator('main a[href*="/north-valley/admin/teams/"]');
+    const links = page.locator('main [data-team-row] a[href*="/north-valley/admin/teams/"]');
     const names = await links.allInnerTexts();
     note(`${how}: the league has two teams or more`, names.length >= 2, String(names.length));
     // Scripts on takes the first team, scripts off the second, so each starts afresh.

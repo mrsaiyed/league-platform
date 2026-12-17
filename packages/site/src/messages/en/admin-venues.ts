@@ -37,6 +37,9 @@ export const enAdminVenues = {
   'adminVenues.field.mapLinkHelp': 'A web address that starts with https://, from any map.',
   'adminVenues.field.name': 'Name',
   'adminVenues.field.nameHelp': 'Such as Central Gym. Up to 120 letters.',
+  'adminVenues.field.postalCode': 'ZIP code (if you like)',
+  'adminVenues.field.postalCodeHelp':
+    'Five digits. Only your league’s staff see it: it says where the venue is for distances between teams.',
   'adminVenues.games': 'Games here: {played} played, {toCome} to come.',
   'adminVenues.gamesNone': 'No games here yet.',
   'adminVenues.heldByCourts':
@@ -69,8 +72,11 @@ export const enAdminVenues = {
   'adminVenues.problem.invalid-map-link':
     'A map link is a web address that starts with https://. Copy it from the map, or leave it empty.',
   'adminVenues.problem.invalid-name': 'Give the venue a name, of up to 120 letters.',
+  'adminVenues.problem.invalid-postal-code': 'A ZIP code is five digits, or leave it empty.',
   'adminVenues.problem.not-allowed': 'You cannot change the league’s venues.',
   'adminVenues.problem.not-confirmed': 'Tick the box first, to say you are sure.',
+  'adminVenues.problem.place-not-found':
+    'That ZIP code is not one we know. Check its five digits, or leave it empty.',
   'adminVenues.problem.restore-court-name-taken':
     'Another court of the venue has its name now. Rename that one, then put this one back.',
   'adminVenues.problem.restore-venue-name-taken':

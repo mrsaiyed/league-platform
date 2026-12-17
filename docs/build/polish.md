@@ -455,3 +455,9 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 - The gym-in-between offer can save only a mile or two: offer it only past a real saving (2.359).
 
 - The walk pages quote the travel screens' words in curly quotes so the screen-words test skips them: put straight quotes back as 2.354, 2.357, 2.358 and 2.360 land (2.361).
+
+- After saving a Season setting the page returns to admin/season?section=season without season=: a league with several seasons may lose its pick (2.356).
+
+- Where schools are is about 5,900 px for 24 schools at 390: a denser card (2.354).
+
+- The team page's three place choices are plain radio rows; the mock draws each as a card with the gym list inside the chosen one, and No place yet as a choice (2.354).
