@@ -16,6 +16,8 @@ export type KeptPlace = { readonly text: string; readonly point: PlacePoint | nu
 export type TeamPlaceRow = {
   readonly teamId: string;
   readonly name: string;
+  /** The team's division, or null for none (step 2.357, the divisions check). */
+  readonly divisionId: string | null;
   readonly homeVenue: {
     readonly id: string;
     readonly name: string;

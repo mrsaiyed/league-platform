@@ -90,6 +90,7 @@ import {
   commands,
   countPlaceGames,
   countTeamGames,
+  checkDivisions,
   getTeam,
   createCourt,
   correctTrackedBoxScore,
@@ -2761,6 +2762,15 @@ const divisionAndVenueRows: readonly Row[] = [
     prepare: async () => ({ input: { words: 'a' } }),
     run: (c, i) => searchByName(c, i, searchDeps),
   },
+  // Step 2.357 (T-1133): each division checked for long trips, its points and miles; staff
+  // who manage the season's divisions only, as the list of divisions.
+  ...divisionRows(
+    'teams.check_divisions',
+    'see the divisions checked for long trips',
+    'divisions.manage',
+    async (league, program) => ({ seasonId: await seasonIn(league, program) }),
+    (c, i) => checkDivisions(c, i, teamsDeps),
+  ),
   ...divisionRows(
     'leagues.list_divisions',
     'see the divisions',
@@ -4902,6 +4912,7 @@ const readCommands: ReadonlySet<string> = new Set([
   'scheduling.get_schedule_draft',
   'scheduling.list_venues',
   'scheduling.preview_schedule_publish',
+  'teams.check_divisions',
   'teams.count_team_games',
   'teams.get_team',
   'teams.list_roster',

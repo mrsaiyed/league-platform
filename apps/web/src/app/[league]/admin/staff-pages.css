@@ -1721,3 +1721,31 @@ fieldset:disabled .league-setup-choice {
 .admin-roster > li:not([data-editing]) {
   padding-block: var(--step-2);
 }
+
+/* Season → Divisions: the dot picture and each division's trips (step 2.357, T-1099). */
+.admin-dots {
+  display: block;
+  max-inline-size: 30rem;
+  block-size: auto;
+}
+.admin-dots-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--step-1) var(--step-3);
+  padding: 0;
+  list-style: none;
+}
+.admin-dots-swatch {
+  display: inline-block;
+  inline-size: 0.9em;
+  block-size: 0.9em;
+  border-radius: 50%;
+  vertical-align: -0.1em;
+}
+.admin-division-travel > p {
+  margin-block: var(--step-1);
+  overflow-wrap: anywhere;
+}
+.admin-division-travel > [data-travel='warning'] {
+  font-weight: 600;
+}

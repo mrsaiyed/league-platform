@@ -29,6 +29,7 @@ export async function listTeamPlaces(
     .select([
       't.id as team_id',
       't.name as team_name',
+      't.division_id',
       't.place_text',
       't.place_lat',
       't.place_lon',
@@ -55,6 +56,7 @@ export async function listTeamPlaces(
   return rows.map((row) => ({
     teamId: row.team_id,
     name: row.team_name,
+    divisionId: row.division_id,
     homeVenue:
       row.venue_id === null || row.venue_name === null
         ? null

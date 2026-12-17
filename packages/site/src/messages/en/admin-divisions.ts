@@ -29,6 +29,11 @@ export const enAdminDivisions = {
     'The league has no season yet. {Word:divisions} belong to a season, so they come once it has one.',
   'adminDivisions.none':
     'This season has no {word:divisions}, so all its teams play in one group. Add a {word:division} to split them.',
+  // The dot picture (step 2.357, T-1099): a sketch of where the placed teams are, staff only.
+  'adminDivisions.picture.bar': '10 miles',
+  'adminDivisions.picture.label':
+    'A sketch of where the {count} placed teams are, one color a {word:division}, with no map behind it. The same facts are in the lists below.',
+  'adminDivisions.picture.title': 'Where the teams are',
   'adminDivisions.problem.changed-since-read':
     'Someone else changed this just now. The screen shows it as it is now: try again.',
   'adminDivisions.problem.division-has-subdivisions':
@@ -67,5 +72,13 @@ export const enAdminDivisions = {
   'adminDivisions.teams_one': '1 team: {names}',
   'adminDivisions.teams_other': '{count} teams: {names}',
   'adminDivisions.title': '{Word:divisions}',
+  // Each division checked for long trips (step 2.357; S-405, S-414, S-418): staff only.
+  'adminDivisions.travel.longest': 'Longest trip: {miles}, {from} to {to} ({time}).',
+  'adminDivisions.travel.noPlace': 'No place yet: {names}.',
+  'adminDivisions.travel.usual': 'Usual trip: {miles} ({time}).',
+  'adminDivisions.travel.warning_one':
+    '{name}: {miles}, {from} to {to} ({time}). 1 trip in this {word:division} is past {figure} miles, the league’s long trip.',
+  'adminDivisions.travel.warning_other':
+    '{name}: {miles}, {from} to {to} ({time}). {count} trips in this {word:division} are past {figure} miles, the league’s long trip.',
   'adminDivisions.toTeams': 'Go to Teams',
 } as const;

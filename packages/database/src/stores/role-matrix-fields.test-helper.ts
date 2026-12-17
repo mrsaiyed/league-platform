@@ -1136,6 +1136,20 @@ export const readFields: Readonly<Record<string, ReadFields>> = {
       'unusedFlips[].teamIds[]',
     ],
   },
+  // Step 2.357: the matrix's teams have no place, so no trip and no point is given here;
+  // with places, `longest` and `teams[].point` are filled (check-divisions.test.ts).
+  'teams.check_divisions': {
+    all: [
+      'divisions[].divisionId',
+      'divisions[].longTrips',
+      'divisions[].longest',
+      'divisions[].teams[].name',
+      'divisions[].teams[].point',
+      'divisions[].teams[].teamId',
+      'divisions[].usualMiles',
+      'longTripMiles',
+    ],
+  },
   'teams.count_team_games': {
     all: ['played', 'removedInDraft', 'toPlay', 'which[].date', 'which[].round'],
   },

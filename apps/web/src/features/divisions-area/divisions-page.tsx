@@ -11,8 +11,10 @@
 // module's own command (listDivisions, `divisions.manage`), in the league of the session.
 import {
   allows,
+  checkDivisions,
   leagueUrl,
   listDivisions,
+  type DivisionCheck,
   type DivisionRecord,
   type TeamRecord,
 } from '@srleagues/core';
@@ -37,6 +39,9 @@ import {
   saveDivisionAction,
 } from './actions.ts';
 import { divisionProblemKey } from './division-answers.ts';
+import { divisionTravelLines, type TravelLine } from './division-travel.ts';
+import { DivisionsPicture } from './divisions-picture.tsx';
+import { divisionColor, layOutDots } from './dot-picture.ts';
 import { siblingsOf } from './division-order.ts';
 import {
   addDivisionAnchor,
@@ -84,9 +89,11 @@ export async function DivisionsPage({
     );
   }
   const deps = ports.adminSettings.deps;
-  const [listed, teams] = await Promise.all([
+  const [listed, teams, checked] = await Promise.all([
     listDivisions(context, { seasonId: season.id }, deps),
     ports.adminTeams.teams(context, season.id),
+    // Each division checked for long trips (step 2.357): staff only, as the list is.
+    checkDivisions(context, { seasonId: season.id }, ports.adminTeams.deps),
   ]);
   const notice = await takeNotice(context, 'divisions');
   const page = divisionsAddress(addressee, season.slug);
@@ -111,6 +118,24 @@ export async function DivisionsPage({
   const top = divisions.filter((d) => d.parentDivisionId === null);
   const under = (parent: DivisionRecord) =>
     divisions.filter((d) => d.parentDivisionId === parent.id);
+  const ordered = top.flatMap((division) => [division, ...under(division)]);
+  const longTrip = checked.ok ? checked.value.longTripMiles : 0;
+  const checkOf = (id: string): DivisionCheck | undefined =>
+    checked.ok ? checked.value.divisions.find((d) => d.divisionId === id) : undefined;
+  const travelOf = (division: DivisionRecord) =>
+    divisionTravelLines(t, division.name, checkOf(division.id), longTrip);
+  const legend = ordered.map((division, place) => ({
+    id: division.id,
+    name: division.name,
+    color: divisionColor(division.color, place),
+  }));
+  const picture = layOutDots(
+    legend.flatMap(({ id, color }) =>
+      (checkOf(id)?.teams ?? []).flatMap((team) =>
+        team.point === null ? [] : [{ ...team, point: team.point, color }],
+      ),
+    ),
+  );
   const panel = (division: DivisionRecord) => (
     <DivisionPanel
       key={division.id}
@@ -122,6 +147,7 @@ export async function DivisionsPage({
       page={page}
       hidden={hidden}
       teamsHref={leagueUrl(addressee, 'admin-area', { area: 'teams' })}
+      travel={travelOf(division)}
     />
   );
   return (
@@ -168,15 +194,15 @@ export async function DivisionsPage({
           />
         ) : null}
       </div>
+      {ordered.length === 0 ? null : <DivisionsPicture picture={picture} legend={legend} />}
       {frozen ? (
         <ul className="staff-rows" data-divisions-read-only="">
-          {top
-            .flatMap((division) => [division, ...under(division)])
-            .map((division) => (
-              <li key={division.id} className="staff-row" dir="auto">
-                {division.name}
-              </li>
-            ))}
+          {ordered.map((division) => (
+            <li key={division.id} className="staff-row" dir="auto" data-division={division.name}>
+              {division.name}
+              <TravelLines lines={travelOf(division)} />
+            </li>
+          ))}
         </ul>
       ) : (
         top.flatMap((division) => [panel(division), ...under(division).map(panel)])
@@ -226,6 +252,25 @@ function divisionFields(division: Pick<DivisionRecord, 'name' | 'color'>): reado
   ];
 }
 
+/** A division's trips (step 2.357), each line with its own mark. */
+function TravelLines({ lines }: { readonly lines: readonly TravelLine[] }) {
+  if (lines.length === 0) return null;
+  return (
+    <div className="admin-division-travel" data-division-travel="">
+      {lines.map((line) => (
+        <p
+          key={line.kind}
+          data-travel={line.kind}
+          className={line.kind === 'warning' ? undefined : 'staff-quiet'}
+          dir="auto"
+        >
+          {line.text}
+        </p>
+      ))}
+    </div>
+  );
+}
+
 function DivisionPanel({
   division,
   teams,
@@ -235,6 +280,7 @@ function DivisionPanel({
   page,
   hidden,
   teamsHref,
+  travel,
 }: {
   readonly division: DivisionRecord;
   readonly teams: readonly TeamRecord[];
@@ -244,6 +290,7 @@ function DivisionPanel({
   readonly page: string;
   readonly hidden: (more?: Readonly<Record<string, string>>) => Record<string, string>;
   readonly teamsHref: string;
+  readonly travel: readonly TravelLine[];
 }) {
   const name = division.name;
   const anchor = divisionAnchor(division.id);
@@ -282,6 +329,7 @@ function DivisionPanel({
           ? t('adminDivisions.teamsNone')
           : t.plural('adminDivisions.teams', teams.length, { names: teamNames })}
       </p>
+      <TravelLines lines={travel} />
       {said === undefined ? null : (
         <SaidLine kind="saved">
           <p>{t(said, { name })}</p>
