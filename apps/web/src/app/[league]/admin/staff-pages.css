@@ -1749,3 +1749,78 @@ fieldset:disabled .league-setup-choice {
 .admin-division-travel > [data-travel='warning'] {
   font-weight: 600;
 }
+
+/* Suggest divisions by distance (step 2.358): each suggested group a card, as the mock. */
+.admin-suggest-ask {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: end;
+}
+.admin-suggest-ask input[type='number'] {
+  inline-size: 5rem;
+  min-block-size: var(--tap);
+}
+.admin-suggest-compare,
+.admin-suggest-past,
+.admin-suggest-refused {
+  overflow-wrap: anywhere;
+}
+.admin-suggest-groups {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+}
+.admin-suggest-group {
+  border: 1px solid var(--color-line);
+  border-inline-start-width: 6px;
+  border-radius: var(--radius);
+  background: var(--color-panel);
+  padding: 0.75rem;
+  min-inline-size: 0;
+}
+.admin-suggest-group h4 {
+  margin: 0;
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.admin-suggest-group h4 span,
+.admin-suggest-group p {
+  color: var(--color-muted);
+  overflow-wrap: anywhere;
+}
+.admin-suggest-teams {
+  list-style: none;
+  margin: 0.5rem 0 0;
+  padding: 0;
+}
+.admin-suggest-teams > li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-block: 0.5rem;
+  border-block-start: 1px solid var(--color-line);
+}
+.admin-suggest-team {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.admin-suggest-team small {
+  color: var(--color-muted);
+}
+.admin-suggest-actions,
+.admin-suggest-actions form,
+.admin-suggest-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+.admin-suggest-actions select {
+  min-block-size: var(--tap);
+  max-inline-size: 10rem;
+}

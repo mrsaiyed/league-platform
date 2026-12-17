@@ -7,6 +7,19 @@ export {
 export { changeRosterEntry, type ChangeRosterEntryError } from './commands/change-roster-entry.ts';
 export { checkDivisions } from './commands/check-divisions.ts';
 export {
+  applyDivisionSuggestion,
+  type ApplyDivisionSuggestionError,
+  type DivisionSuggestionApplied,
+} from './commands/apply-division-suggestion.ts';
+export { suggestDivisions, type SuggestDivisionsError } from './commands/suggest-divisions.ts';
+export type { DivisionMoveTx } from './division-level.ts';
+export type {
+  DivisionsSuggested,
+  PlacedByHand,
+  SuggestedDivision,
+  SuggestedTeam,
+} from './division-suggestion.ts';
+export {
   checkDivision,
   type CheckedTeam,
   type CheckedTrip,

@@ -70,6 +70,7 @@ export const enActivity = {
   'activity.imports.start_people_import': 'Uploaded a people and teams file to import',
   'activity.imports.undo_fixture_import': 'Undid a fixtures import',
   'activity.imports.undo_people_import': 'Undid a people and teams import',
+  'activity.leagues.apply_division_suggestion': 'Used a suggestion of {word:divisions} by distance',
   'activity.leagues.apply_type': "Chose the league's kind",
   'activity.leagues.archive_season': 'Archived a season',
   'activity.leagues.choose_type': "Chose the league's kind and its starting settings",

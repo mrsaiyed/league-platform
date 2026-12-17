@@ -68,10 +68,58 @@ export const enAdminDivisions = {
   'adminDivisions.said.removed': 'Removed: {name}. It is kept in the bin for 30 days.',
   'adminDivisions.said.restored': 'Put back: {name}.',
   'adminDivisions.said.saved': 'Saved: {name}.',
+  // Suggest by distance (step 2.358; design divisions-by-place §6, S-417, S-418): staff only.
+  'adminDivisions.suggest.again': 'Suggest again',
+  'adminDivisions.suggest.cancel': 'Cancel',
+  'adminDivisions.suggest.compare': 'Longest trip: {today} today, {suggested} suggested.',
+  'adminDivisions.suggest.count': 'How many {word:divisions}',
+  'adminDivisions.suggest.empty': '{name} will be empty. Remove it by hand if you wish.',
+  'adminDivisions.suggest.even': 'Keep sizes even',
+  'adminDivisions.suggest.from': 'From {name}',
+  'adminDivisions.suggest.groups': 'The suggestion',
+  'adminDivisions.suggest.hasGames': 'Has games: stays',
+  'adminDivisions.suggest.intro': 'Near teams together. You decide.',
+  'adminDivisions.suggest.leftOut': 'Not in the suggestion, staying where they are: {names}.',
+  'adminDivisions.suggest.longTrip': 'A long trip is over {figure} miles (League settings).',
+  'adminDivisions.suggest.longest': 'Longest trip {miles} ({time}) · usual {usual}',
+  'adminDivisions.suggest.make': 'Suggest',
+  'adminDivisions.suggest.move': 'Move',
+  'adminDivisions.suggest.moveTo': 'Move {team} to',
+  'adminDivisions.suggest.moved_one': '1 team moves.',
+  'adminDivisions.suggest.moved_other': '{count} teams move.',
+  'adminDivisions.suggest.newName': '{Word:division} {number}',
+  'adminDivisions.suggest.nothingYet':
+    'Nothing changes until you press Use these {word:divisions}.',
+  'adminDivisions.suggest.open': 'Suggest {word:divisions} by distance',
+  'adminDivisions.suggest.past': 'Past your {figure} miles: {from} to {to}.',
+  'adminDivisions.suggest.pin': 'Pin {team}',
+  'adminDivisions.suggest.pinButton': 'Pin',
+  'adminDivisions.suggest.pinned': 'Pinned',
+  'adminDivisions.suggest.problem.moreDivisionsThanTeams':
+    'There are more {word:divisions} than teams with a place. Ask for fewer.',
+  'adminDivisions.suggest.problem.staysAcrossKeptApart':
+    'Teams kept apart are pinned to the same {word:division}. Unpin one.',
+  'adminDivisions.suggest.problem.staysDoNotFit':
+    'The teams that stay where they are do not fit these sizes. Turn off Keep sizes even, or ask for another number.',
+  'adminDivisions.suggest.problem.tooFewDivisions': 'Ask for more {word:divisions}.',
+  'adminDivisions.suggest.refused.changed-since-read':
+    'The teams or {word:divisions} changed since the suggestion, so nothing was saved. Here is the suggestion again.',
+  'adminDivisions.suggest.refused.division-name-taken':
+    'A {word:division} already has the name of a new one, so nothing was saved. Rename it, then try again.',
+  'adminDivisions.suggest.refused.other': 'Nothing was saved. Here is the suggestion again.',
+  'adminDivisions.suggest.refused.team-has-games':
+    'A team got a game since the suggestion, so nothing was saved. It stays where it is: here is the suggestion again.',
+  'adminDivisions.suggest.teams_one': '1 team',
+  'adminDivisions.suggest.teams_other': '{count} teams',
+  'adminDivisions.suggest.title': 'Suggest {word:divisions} by distance',
+  'adminDivisions.suggest.use': 'Use these {word:divisions}',
+  'adminDivisions.suggest.used_one': 'Done: 1 team moved.',
+  'adminDivisions.suggest.used_other': 'Done: {count} teams moved.',
   'adminDivisions.teamsNone': 'No teams in it yet.',
   'adminDivisions.teams_one': '1 team: {names}',
   'adminDivisions.teams_other': '{count} teams: {names}',
   'adminDivisions.title': '{Word:divisions}',
+  'adminDivisions.toTeams': 'Go to Teams',
   // Each division checked for long trips (step 2.357; S-405, S-414, S-418): staff only.
   'adminDivisions.travel.longest': 'Longest trip: {miles}, {from} to {to} ({time}).',
   'adminDivisions.travel.noPlace': 'No place yet: {names}.',
@@ -80,5 +128,4 @@ export const enAdminDivisions = {
     '{name}: {miles}, {from} to {to} ({time}). 1 trip in this {word:division} is past {figure} miles, the league’s long trip.',
   'adminDivisions.travel.warning_other':
     '{name}: {miles}, {from} to {to} ({time}). {count} trips in this {word:division} are past {figure} miles, the league’s long trip.',
-  'adminDivisions.toTeams': 'Go to Teams',
 } as const;

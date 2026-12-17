@@ -7,6 +7,7 @@
 // (../list-forms): refused in the response to the post with what was typed, or saved with a
 // one-time notice beside the division.
 import {
+  applyDivisionSuggestion,
   createDivision,
   listDivisions,
   removeDivision,
@@ -16,6 +17,7 @@ import {
   type CommandContext,
   type Result,
 } from '@srleagues/core';
+import { redirect } from 'next/navigation';
 import { commandContextOf } from '../../server/context.ts';
 import { webPorts } from '../../server/container.ts';
 import { loadLeaguePage } from '../../server/load-league-page.ts';
@@ -194,4 +196,43 @@ export async function restoreDivisionAction(_state: FormState, form: FormData): 
     () => ({ thing: divisionId, said: 'restored', at: divisionAnchor(divisionId) }),
     true,
   );
+}
+
+/**
+ * Use these divisions (step 2.358, T-1096): the plan the screen drew, saved all or none. Saved:
+ * back to the divisions with how many moved. Refused: back to the suggestion, made again from
+ * the season as it is now, with a line saying why (the team with games now stays).
+ */
+export async function applyDivisionSuggestionAction(
+  _state: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const fields = typedOf(form);
+  const { context, page } = await divisionsOf(fields);
+  const back = text(fields, 'back');
+  // Only this screen's own address is gone back to.
+  const again = back.startsWith(page.split('?')[0] ?? page) ? back : page;
+  let plan: unknown;
+  try {
+    plan = JSON.parse(text(fields, 'plan'));
+  } catch {
+    plan = {};
+  }
+  const teamsDeps = (await webPorts()).adminTeams.deps;
+  const outcome = await requests().once(requestKeyOf(context, fields), () =>
+    applyDivisionSuggestion(
+      context,
+      { ...(plan as object), seasonId: text(fields, 'seasonId'), parentDivisionId: null },
+      teamsDeps,
+    ),
+  );
+  if (!outcome.ok) {
+    const url = new URL(again, 'http://here');
+    url.searchParams.set('refused', outcome.error.code);
+    redirect(`${url.pathname}${url.search}#suggest`);
+  }
+  const moved = (outcome.value as { moved: number }).moved;
+  const url = new URL(page, 'http://here');
+  url.searchParams.set('used', String(moved));
+  redirect(`${url.pathname}${url.search}#${divisionsListAnchor}`);
 }

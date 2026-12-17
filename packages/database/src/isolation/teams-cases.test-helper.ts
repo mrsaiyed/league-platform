@@ -5,7 +5,9 @@ import {
   addToRoster,
   binTablePlayer as binTablePlayerCommand,
   changeRosterEntry,
+  applyDivisionSuggestion as applyDivisionSuggestionCommand,
   checkDivisions as checkDivisionsCommand,
+  suggestDivisions as suggestDivisionsCommand,
   countTeamGames,
   createTeam,
   getTeam as getTeamCommand,
@@ -390,4 +392,22 @@ registerIsolationCase({
   subject: lockTableEntry,
   name: "lock the target's walk-up entry and read whether it still waits for review",
   run: (scope, target) => lockTableEntry(scope, target.walkUpRosterEntryId, 1),
+});
+
+// Divisions suggested by distance and Use these divisions (step 2.358): asked for the other
+// league's season, refused; none of its teams' places read and none of its teams moved.
+registerCommandCase(suggestDivisionsCommand, harnessTx, {
+  name: "suggest divisions by distance for the target's season",
+  input: (target) => ({ seasonId: target.seasonId, count: 2, evenSizes: true }),
+});
+
+registerCommandCase(applyDivisionSuggestionCommand, harnessTx, {
+  name: "move the target's team by a division suggestion",
+  input: (target) => ({
+    seasonId: target.seasonId,
+    parentDivisionId: null,
+    groups: [{ divisionId: null, name: 'Taken over', teamIds: [target.teamId] }],
+    teams: [{ teamId: target.teamId, version: 1 }],
+    divisions: [],
+  }),
 });
