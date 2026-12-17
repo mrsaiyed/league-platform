@@ -19,6 +19,19 @@ The one file that says where the build is. Every run reads it first and updates 
 
 THE LINE: NONE. The founder resets at 100% (their words, 2026-12-04 about 22:10 UTC: "Lowkey keep working if there's things to do I'll use a week reset when it's at hundred"; USAGE.md rule 18).
 
+## Handover of 2026-12-17, about 03:00 UTC: the thirty-fourth Opus lead (depth 2) hands over (delete this part when everything in it is done)
+
+The thirty-fourth Opus lead (`session_01GUxQEfDfsvRkM76rePqV5r`) worked from 00:10 UTC. LANDED: 2.354 whole (both parts), 2.357, 2.358. `main` moved to 05ecaeb, then again at this hand-over (see below). THE METER: 26% at 00:11 UTC on 2026-12-17 (next reset 22:00 UTC on 2026-12-19). The window was told at 02:45 UTC that section X's screens can be walked on the association demo.
+
+IN FLIGHT (GitHub waits are NOT inherited: start them again):
+
+1. **2.360 travel on the generate screen** (`lane/2.360-travel-generate`, folder `.local/lanes/2.360-travel-generate`, newest 7857994): built (7ebfd96; S-446 Decided for you, T-1145 under T7, T-1146, T-1147), the build branch merged in, the Sonnet look round accepted by the lead's look (571f59c). Here: `npm test` whole and the schedule-generate, schedule-travel, division-suggest and division-check browser tests pass. Wait for ONE GitHub pass and land: `node scripts/land-lane.mjs lane/2.360-travel-generate --twin lane/2.360-travel-generate --step 2.360 --title "Travel on the generate screen" --log "..." --polish "The generate screen's travel shows one table a district and says team where the mock says school (2.360)."`. If the landing stops on the T4 pinned count (`tests/pending-decisions.test.mjs` ~line 220, 146 now), raise it on the build branch with a note and land again. The builder said P7 §4.1 has no spec text for the travel switches beyond S-446's row: add a short paragraph at landing (T-185).
+2. **2.362 the closing walk** (needs 2.354, 2.358, 2.360, 2.361: all landed once 2.360 is): open it from the build branch after 2.360 lands, Opus, high. Put the 390 pictures to the window (rule 17.5). Its line in section X says what the walk does; the made-up association's draft 2026-27 season (S-442) is where districts are redrawn.
+
+Learned by the thirty-fourth lead: (js) `land-lane.mjs` needs `--twin <the lane itself>` under rule 17 (no twin is pushed); (jt) a lane branched from an unlanded lane (Learned (jr)) conflicts on landing with whatever landed meanwhile in the same files (staff-pages.css, a page's Promise.all, message files, isolation helpers): merge the build branch into it by hand, keep both sides, typecheck, and run its browser tests here before the pass; (ju) re-running failed GitHub jobs is refused from the cloud session (403): a lane-note line starts a fresh run; (jv) background waits stop at 30 minutes unless given `timeout: 7200000`; (jw) a builder's 390 picture must be laid beside the mock by the lead: two of three this night came out as bare forms or squashed tables and a Sonnet look round (about 8 minutes, 25 to 50 commands) mended each.
+
+Numbers: next free STEP 2.363, T-1151, S-450, migration 0071, record 112 (unused and free to 2.362: T-1141 to T-1144, T-1148 to T-1150, S-443 to S-445, S-447 to S-449). LINEAGE: this lead is depth 2; its successor is depth 3.
+
 ## The thirty-fourth Opus lead (`session_01GUxQEfDfsvRkM76rePqV5r`, depth 2, started about 00:10 UTC on 2026-12-17 by the thirty-third)
 
 THE METER 26% at 00:11 UTC on 2026-12-17. Machine set up (START-HERE 2a). Waits started again for `lane/2.354-where-schools` (e21217a) and the build branch (43438e9). OPENED 2.354 PART 2 early (Learned (jr)): `lane/2.354-part2`, folder `.local/lanes/2.354-part2`, branched from part 1's lane at e21217a; one Opus builder, brief `docs/build/handover/brief-2.354-part2.md` (the team page's Where the team is, the venue form's ZIP field; T-1126 to T-1129, S-434). After part 1 lands, merge the build branch into it before its GitHub pass.
