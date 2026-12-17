@@ -1,0 +1,12 @@
+# Brief: step 2.360, Travel on the generate screen (builder, Opus)
+
+Read `/home/user/league-platform/.local/briefs/builder-common.md` and follow it. Folder `/home/user/league-platform/.local/lanes/2.360-travel-generate`, branch `lane/2.360-travel-generate` (branched from 2.358's lane, which holds 2.357, 2.356 and 2.359; it lands while you work: do not merge anything in; the lead does). Start every command with `. /home/user/league-platform/.local/env.sh &&`.
+
+Your step is the line `**2.360 ` in `docs/build/STAGE-2.md`: its Done test is your list, every sentence a test. The design is `docs/design/divisions-by-place.md` sections 8 and 9 (picture `docs/design/mocks/pictures/schedule-travel-390.png`); the window's points above section X (S-414: rough hours beside every mile figure). 2.359 built the pure travel rule and 2.356 the travel settings (League settings → Season; their lane notes `docs/build/handover/lanes/2.359.md`, `2.356.md`): wire them, do not write a second rule. The made-up association (Larkvale) has a played season and a draft 2026-27 season without games (S-442, lane note 2.358): generate on the draft season.
+
+THE LOOK LANDS ONLY WHEN DRAWN AGAINST ITS TARGET: put your 390 picture in `test-results/schedule-travel-390.png` beside the mock; travel lines and the "A gym in between?" offer are cards like the mock, not bare lists. Pictures at 390, 768, 1024, 1440.
+
+Keep in mind: travel is weighed, never a wall (a schedule always comes out; what could not be kept is listed); with fewer than two placed venues the offer switch is absent; "Play it there" moves only that one game in the draft; nothing about places on public pages. Find rows in browser tests by their data mark, never a bare `href*=`. Page-step checks in `scripts/check-web-shell.mjs` if you add a page step. `npm run build:web` then `node scripts/page-size-budget.mjs` (the schedule builder is browser code: keep it small).
+
+Before your last commit: `npm test` WHOLE, vitest of `packages/core` (scheduling whole), `apps/web` whole, `packages/database/src/stores` where touched, `npm run check`, `npm run typecheck`, `npm run test:web`, prettier on every file you commit, `node scripts/secret-scan.mjs`. Do not edit DECISIONS.md; new read fields go in `role-matrix-fields.test-helper.ts`. NEVER `npx playwright install`. At most 120 commands.
+Your numbers: T-1145 to T-1150, S-446 to S-449. Lane note `docs/build/handover/lanes/2.360.md`. Push with `node scripts/push-lane.mjs`. Report in at most 16 lines.
