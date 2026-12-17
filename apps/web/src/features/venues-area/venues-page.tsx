@@ -50,6 +50,7 @@ import {
   addVenueAnchor,
   courtAnchor,
   venueAnchor,
+  venueCourtsAnchor,
   venuesAddress,
   venuesListAnchor,
 } from './venues-address.ts';
@@ -307,7 +308,7 @@ function VenuePanel({
         fields={venueFields(venue)}
         button={t('adminVenues.change.submit')}
       />
-      <h3>{t('adminVenues.courts')}</h3>
+      <h3 id={venueCourtsAnchor(venue.id)}>{t('adminVenues.courts')}</h3>
       {courtRemoved === undefined ? null : (
         <SaidLine kind="removed">
           <p>{t('adminVenues.said.courtRemoved', { name: courtRemoved.name })}</p>

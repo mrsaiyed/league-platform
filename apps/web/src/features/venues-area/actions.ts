@@ -33,7 +33,13 @@ import {
   type TypedFields,
 } from '../list-forms/index.ts';
 import { venueProblemKey, wrongVenueFields, type VenueForm } from './venue-answers.ts';
-import { courtAnchor, venueAnchor, venuesAddress, venuesListAnchor } from './venues-address.ts';
+import {
+  courtAnchor,
+  venueAnchor,
+  venueCourtsAnchor,
+  venuesAddress,
+  venuesListAnchor,
+} from './venues-address.ts';
 
 type Outcome = Result<unknown, { readonly code: string }> & { readonly name?: string };
 const requests = () => sameRequestsHere<Outcome>();
@@ -260,8 +266,12 @@ export async function removeCourtAction(_state: FormState, form: FormData): Prom
       const result = await removeCourt(context, { courtId }, deps);
       return name === undefined ? result : { ...result, name };
     },
-    // Said in its venue's panel, which still holds the way back to the court.
-    () => ({ thing: `${venueId}/${courtId}`, said: 'courtRemoved', at: venueAnchor(venueId) }),
+    // Said in its venue's panel, under Courts, which still holds the way back to the court.
+    () => ({
+      thing: `${venueId}/${courtId}`,
+      said: 'courtRemoved',
+      at: venueCourtsAnchor(venueId),
+    }),
   );
 }
 
