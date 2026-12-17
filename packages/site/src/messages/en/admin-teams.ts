@@ -145,6 +145,48 @@ export const enAdminTeams = {
   'adminTeams.part.remove': 'Remove this team',
   'adminTeams.part.roster': 'Roster',
   'adminTeams.personName': '{firstName} {lastName}',
+  'adminTeams.places.atGym': 'At its home gym, {gym}',
+  'adminTeams.places.back': 'Back to the teams',
+  'adminTeams.places.changed':
+    'Someone changed this since the page was drawn. The page now shows what is saved; try again.',
+  'adminTeams.places.choices': '“{text}” is the name of more than one town. Which one?',
+  'adminTeams.places.cleared': 'Saved: no place yet.',
+  'adminTeams.places.count_one': '{placed} of {count} school has a place',
+  'adminTeams.places.count_other': '{placed} of {count} schools have a place',
+  'adminTeams.places.empty': 'This season has no teams yet.',
+  'adminTeams.places.field': 'ZIP code or town of {name} (Town, ST)',
+  'adminTeams.places.fieldShort': 'ZIP code or town',
+  'adminTeams.places.found': 'Found: {text}',
+  'adminTeams.places.groupNeeding': 'No place yet',
+  'adminTeams.places.groupPlaced': 'Has a place',
+  'adminTeams.places.itsTeams': 'Its teams: {teams}',
+  'adminTeams.places.link': 'Where schools are',
+  'adminTeams.places.lone': 'Teams in no school',
+  'adminTeams.places.needing': 'Still needing a place: {names}',
+  'adminTeams.places.none': 'No place yet',
+  'adminTeams.places.notFound':
+    'We don’t know “{text}”. Try the gym’s ZIP code, or the town as Town, ST.',
+  'adminTeams.places.paste.hint':
+    'One school a line: its name, then its ZIP code or town. For example: Amberwick Collegiate, 76502',
+  'adminTeams.places.paste.label': 'The list',
+  'adminTeams.places.paste.noName':
+    'No school or team of this season has this name, so it was not saved.',
+  'adminTeams.places.paste.noPlace': 'No ZIP code or town after the name, so it was not saved.',
+  'adminTeams.places.paste.saved_one': 'Saved {count} place.',
+  'adminTeams.places.paste.saved_other': 'Saved {count} places.',
+  'adminTeams.places.paste.submit': 'Save the list',
+  'adminTeams.places.paste.title': 'Paste a list',
+  'adminTeams.places.paste.unsaved': 'Not saved',
+  'adminTeams.places.pick': 'Which town?',
+  'adminTeams.places.refused':
+    'Not saved: your role in this league does not include saying where its schools are.',
+  'adminTeams.places.save': 'Save the place',
+  'adminTeams.places.saved': 'Saved: {text}',
+  'adminTeams.places.sub':
+    'Where each school plays, given once for all its teams, so {word:divisions} and schedules can keep trips short. Staff only: it is never on a public page.',
+  'adminTeams.places.title': 'Where schools are',
+  'adminTeams.places.tooLong': 'A place is at most 80 letters: a ZIP code, or a town as Town, ST.',
+  'adminTeams.places.usePick': 'Use this town',
   // Step 2.293 (S-288): the program a season or team is of, said to someone who manages
   // more than one (a school's boys' and girls' teams, say).
   'adminTeams.programLine': 'Program: {program}',

@@ -1160,6 +1160,24 @@ const cases = [
     [adminPlaceholder, 'data-team-left-button="undo"'],
   ],
   ['owner', '/north-valley/admin/teams/not-a-team', 404, [notFound]],
+  // Step 2.354 (S-416): Where schools are, the front door to divisions by place. The stand-in
+  // keeps no place, so every team is in no school and has none; staff only (S-405).
+  [
+    'owner',
+    '/north-valley/admin/teams/places',
+    200,
+    [
+      'Where schools are',
+      'schools have a place',
+      'Teams in no school',
+      'Paste a list',
+      'No place yet',
+    ],
+    [adminPlaceholder],
+  ],
+  ['coach', '/north-valley/admin/teams/places', 403, [noAccess], ['Paste a list']],
+  ['scorekeeper', '/north-valley/admin/teams/places', 403, [noAccess], ['Paste a list']],
+  ['owner', '/north-valley/admin/teams', 200, ['href="/north-valley/admin/teams/places?season=']],
   ['scheduler', '/harbor-city/admin', 403, [noAccess]],
   // Since step 2.267 each section is its own page (`?section=`) and each setting's form its
   // own page in it (`&setting=`, T-822): the rows below read each where it now is.

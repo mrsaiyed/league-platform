@@ -106,7 +106,7 @@ if (built) {
       await page.goto(`${origin}/north-valley/admin/teams?season=spring-2026&said=x`);
       await Promise.all([
         page.waitForEvent('load'),
-        page.locator('main a[href*="/admin/teams/"]').first().click(),
+        page.locator('main [data-team-row] a[href*="/admin/teams/"]').first().click(),
       ]);
       await page.goto(`${page.url().split('?')[0]}?season=fall-2026`);
       note(
@@ -153,7 +153,7 @@ if (built) {
         note(
           `${how}: the team added is not in Fall 2026, the current season`,
           (await page.getByRole('link', { name: added }).count()) === 0 &&
-            (await page.locator('main a[href*="/admin/teams/"]').count()) > 0,
+            (await page.locator('main [data-team-row] a[href*="/admin/teams/"]').count()) > 0,
         );
       }
       await context.close();

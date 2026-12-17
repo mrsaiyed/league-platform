@@ -29,6 +29,9 @@ export const enAdminDivisions = {
     'The league has no season yet. {Word:divisions} belong to a season, so they come once it has one.',
   'adminDivisions.none':
     'This season has no {word:divisions}, so all its teams play in one group. Add a {word:division} to split them.',
+  // While a school or team of the season has no place (step 2.354, S-416).
+  'adminDivisions.placesMissing_one': '{placed} of {count} school has a place.',
+  'adminDivisions.placesMissing_other': '{placed} of {count} schools have a place.',
   'adminDivisions.problem.changed-since-read':
     'Someone else changed this just now. The screen shows it as it is now: try again.',
   'adminDivisions.problem.division-has-subdivisions':

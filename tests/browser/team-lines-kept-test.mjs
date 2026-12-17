@@ -82,7 +82,7 @@ async function journey(browser, origin, scripts) {
   };
   try {
     await page.goto(`${origin}/north-valley/admin/teams`);
-    const links = page.locator('main a[href*="/north-valley/admin/teams/"]');
+    const links = page.locator('main [data-team-row] a[href*="/north-valley/admin/teams/"]');
     // Scripts on takes the first team, scripts off the second, so each starts afresh.
     const teamPage = await links.nth(scripts ? 0 : 1).getAttribute('href');
     await page.goto(`${origin}${teamPage}`);

@@ -162,6 +162,7 @@ const pagesAsk: Readonly<Record<string, LeagueWant | null>> = {
   'admin/standings': { page: 'admin', area: 'standings' },
   'admin/teams': { page: 'admin', area: 'teams' },
   'admin/teams/[team]': { page: 'admin', area: 'teams' },
+  'admin/teams/places': { page: 'admin', area: 'teams' },
   invitation: null,
   'invitation/[token]': null,
   'logos/[logo]': null,

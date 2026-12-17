@@ -6,6 +6,7 @@ import {
   createVenue,
   emptyBin,
   getTeam,
+  listSchoolPlaces,
   removeVenue,
   setClubPlace,
   setTeamClub,
@@ -363,5 +364,52 @@ describe('making a school and putting a team in it or out (S-428)', () => {
       [teamId],
     );
     expect(team.rows).toEqual([{ club_id: null }]);
+  });
+});
+
+describe('where the schools are, the front door (step 2.354, S-416)', () => {
+  it('lists each school once with its version and place, and each team in no school', async () => {
+    const l = await league();
+    const other = await league();
+    const a = await newTeam(pglite, l.leagueId, l.seasonId, { name: 'Amber Varsity' });
+    const b = await newTeam(pglite, l.leagueId, l.seasonId, { name: 'Amber JV' });
+    const lone = await newTeam(pglite, l.leagueId, l.seasonId, { name: 'Zed Lone' });
+    const binnedSchoolTeam = await newTeam(pglite, l.leagueId, l.seasonId, { name: 'Moss' });
+    await newTeam(pglite, other.leagueId, other.seasonId, { name: 'Theirs' });
+    const { clubId } = value(await createClub(l.as, { name: 'Amber', shortName: 'amber' }, deps));
+    const { clubId: gone } = value(
+      await createClub(l.as, { name: 'Gone', shortName: 'gone' }, deps),
+    );
+    value(await setTeamClub(l.as, { teamId: a, version: 1, clubId }, deps));
+    value(await setTeamClub(l.as, { teamId: b, version: 1, clubId }, deps));
+    value(await setTeamClub(l.as, { teamId: binnedSchoolTeam, version: 1, clubId: gone }, deps));
+    await pglite.query('update public.clubs set deleted_at = now() where id = $1', [gone]);
+    value(await setClubPlace(l.as, { clubId, version: 1, placeText: '76501' }, deps));
+    value(
+      await setTeamPlace(
+        l.as,
+        { teamId: lone, version: 1, homeVenueId: null, placeText: '76502' },
+        deps,
+      ),
+    );
+
+    const listed = value(await listSchoolPlaces(l.as, { seasonId: l.seasonId }, deps));
+    expect(listed.schools).toEqual([
+      {
+        clubId,
+        name: 'Amber',
+        version: 2,
+        place: { text: '76501', point: madeUpPoints['76501'] },
+        teams: ['Amber JV', 'Amber Varsity'],
+      },
+    ]);
+    expect(listed.loneTeams.map((t) => [t.name, t.version, t.from, t.own?.text ?? null])).toEqual([
+      ['Moss', 2, null, null],
+      ['Zed Lone', 2, 'team', '76502'],
+    ]);
+    // Another league's season is not found from here, and its teams are never listed.
+    expect(await listSchoolPlaces(l.as, { seasonId: other.seasonId }, deps)).toMatchObject({
+      ok: false,
+    });
   });
 });

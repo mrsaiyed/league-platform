@@ -161,6 +161,8 @@ const FIELDS = {
     sportName: "the set-up's sport",
   },
   '/[league]/admin/teams': { name: 'a team is added', shortName: 'a team is added' },
+  // Step 2.354 (S-416): a place typed, refused naming it; a pasted list, its lines given back.
+  '/[league]/admin/teams/places': { place: POSTED, list: POSTED },
   '/[league]/admin/teams/[team]': {
     name: "a team's own page",
     shortName: "a team's own page",
@@ -1408,6 +1410,8 @@ const ROUTES = {
   '/[league]/admin/site': () => '/north-valley/admin/site',
   '/[league]/admin/standings': () => '/north-valley/admin/standings',
   '/[league]/admin/teams': () => '/north-valley/admin/teams',
+  // Step 2.354: Where schools are (each school's or lone team's place box, the pasted list).
+  '/[league]/admin/teams/places': () => '/north-valley/admin/teams/places',
   '/[league]/admin/teams/[team]': () => teamAdmin,
   '/[league]/games/[game]': () => `/north-valley/games/${liveGame}`,
   // The invitation's accept page (step 2.97): no link held, so the one "does not work" page.
