@@ -1796,3 +1796,24 @@ fieldset:disabled .league-setup-choice {
   display: block;
   font-weight: 600;
 }
+/* Where the team is (step 2.354): what was found, then its nearest and farthest as a card. */
+.staff .team-place-found {
+  display: grid;
+  gap: var(--step-2);
+}
+.staff .team-place-found > p {
+  margin: 0;
+}
+.staff .team-place-found [data-place-kept][data-found='yes'] {
+  color: var(--color-primary);
+  font-weight: 600;
+}
+.staff .team-place-found [data-place-kept][data-found='no'] {
+  font-weight: 600;
+}
+.staff .team-place-found [data-place-away] {
+  display: grid;
+  gap: var(--step-1);
+  margin: 0;
+  overflow-wrap: anywhere;
+}

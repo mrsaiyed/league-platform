@@ -33,7 +33,13 @@ import {
   type TypedFields,
 } from '../list-forms/index.ts';
 import { venueProblemKey, wrongVenueFields, type VenueForm } from './venue-answers.ts';
-import { courtAnchor, venueAnchor, venuesAddress, venuesListAnchor } from './venues-address.ts';
+import {
+  courtAnchor,
+  venueAnchor,
+  venueCourtsAnchor,
+  venuesAddress,
+  venuesListAnchor,
+} from './venues-address.ts';
 
 type Outcome = Result<unknown, { readonly code: string }> & { readonly name?: string };
 const requests = () => sameRequestsHere<Outcome>();
@@ -98,12 +104,14 @@ export async function createVenueAction(_state: FormState, form: FormData): Prom
     (context) => {
       const address = given(fields, 'address');
       const mapLink = given(fields, 'mapLink');
+      const postalCode = given(fields, 'postalCode');
       return createVenue(
         context,
         {
           name: text(fields, 'name'),
           ...(address === undefined ? {} : { address }),
           ...(mapLink === undefined ? {} : { mapLink }),
+          ...(postalCode === undefined ? {} : { postalCode }),
         },
         deps,
       );
@@ -132,6 +140,7 @@ export async function saveVenueAction(_state: FormState, form: FormData): Promis
           // Left empty clears it.
           address: given(fields, 'address') ?? null,
           mapLink: given(fields, 'mapLink') ?? null,
+          postalCode: given(fields, 'postalCode') ?? null,
         },
         deps,
       ),
@@ -257,8 +266,12 @@ export async function removeCourtAction(_state: FormState, form: FormData): Prom
       const result = await removeCourt(context, { courtId }, deps);
       return name === undefined ? result : { ...result, name };
     },
-    // Said in its venue's panel, which still holds the way back to the court.
-    () => ({ thing: `${venueId}/${courtId}`, said: 'courtRemoved', at: venueAnchor(venueId) }),
+    // Said in its venue's panel, under Courts, which still holds the way back to the court.
+    () => ({
+      thing: `${venueId}/${courtId}`,
+      said: 'courtRemoved',
+      at: venueCourtsAnchor(venueId),
+    }),
   );
 }
 

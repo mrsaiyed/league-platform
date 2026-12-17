@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { venueProblemKey, wrongVenueBox, wrongVenueFields } from './venue-answers.ts';
+import { venueProblemKey, wrongVenueBox, wrongVenueFields, zipOfAddress } from './venue-answers.ts';
 
 describe('a refused change to a venue or court', () => {
   it('finds the box the command would refuse, by its limits', () => {
@@ -25,5 +25,26 @@ describe('a refused change to a venue or court', () => {
       'adminVenues.problem.court-has-games-to-come',
     );
     expect(venueProblemKey('nothing-we-know', 'other')).toBe('adminVenues.problem.unknown');
+  });
+});
+
+describe("a venue's ZIP code (step 2.354)", () => {
+  it('is offered from an address that ends with five digits, and from no other', () => {
+    expect(zipOfAddress('12 Elm St, Temple, TX 76501')).toBe('76501');
+    expect(zipOfAddress('12 Elm St, Temple, TX 76501-1234 ')).toBe('76501');
+    expect(zipOfAddress('76501')).toBe('76501');
+    expect(zipOfAddress('Suite 123456')).toBeUndefined();
+    expect(zipOfAddress('12345 Elm St')).toBeUndefined();
+    expect(zipOfAddress(null)).toBeUndefined();
+  });
+
+  it('marks the ZIP box when it is not five digits, or not one we know', () => {
+    expect(wrongVenueBox({ name: 'Gym', postalCode: '7650' })).toBe('postalCode');
+    expect(wrongVenueBox({ name: 'Gym', postalCode: '76501' })).toBeUndefined();
+    expect(wrongVenueFields('place-not-found', 'venue', { name: 'Gym' })).toEqual(['postalCode']);
+    expect(venueProblemKey('invalid-input', 'venue', { name: 'Gym', postalCode: 'x' })).toBe(
+      'adminVenues.problem.invalid-postal-code',
+    );
+    expect(venueProblemKey('place-not-found', 'venue')).toBe('adminVenues.problem.place-not-found');
   });
 });

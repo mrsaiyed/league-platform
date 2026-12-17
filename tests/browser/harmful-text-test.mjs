@@ -171,6 +171,8 @@ const FIELDS = {
     jerseyNumber: 'a person is added',
     // Step 2.90: "Find a person by name" for the roster, a plain question shown back.
     q: POSTED,
+    // Step 2.354: "Where the team is", a ZIP code or town refused naming what was typed.
+    place: 'a team place is refused',
   },
   // People: the search box (a plain question, shown back) and the add-a-person form, each
   // posted the attack by hand; what is kept is read back by the walk below.
@@ -204,6 +206,8 @@ const FIELDS = {
     name: 'a venue and its court are added',
     address: 'a venue and its court are added',
     mapLink: 'a venue and its court are added',
+    // Step 2.354: the venue's ZIP code, refused with what was typed kept in its box.
+    postalCode: "a venue's ZIP code is refused",
   },
   // Step 2.130: "Start a new season" in Season settings: its name and its short name; step
   // 2.245: its mercy lead, refused first with the attack in it.
@@ -602,6 +606,26 @@ if (browser) {
     );
   });
 
+  // Step 2.354: "Where the team is (staff only)", a ZIP code or town: the attack is not a
+  // place, so it is refused naming what was typed, and the box keeps it.
+  await step('a team place is refused with the attack in its box', async () => {
+    await openTeamPart(page, 'details');
+    const form = page.locator('form', { has: page.locator('input[name=place]') });
+    await form.locator('input[name=where][value=place]').check();
+    await form.locator('input[name=place]').fill(attack('place').slice(0, 80));
+    await Promise.all([
+      page.waitForLoadState('load'),
+      form.getByRole('button', { name: 'Save where the team is' }).click(),
+    ]);
+    await form.locator('input[name=place][aria-invalid=true]').waitFor({ timeout: 10_000 });
+    const found = await harm(page);
+    note(
+      'a refused team place made no element',
+      found.made.length === 0 && found.ran === null,
+      found.made.join(' | '),
+    );
+  });
+
   // Step 2.168: the made-up coach (Amal Nasser, the coach token's person) is put on the attack
   // team's roster too, so the coach's own "my teams" read (/my-team) answers with its name.
   await step("the coach is put on the attack team's roster", async () => {
@@ -741,6 +765,35 @@ if (browser) {
     await form.locator('input[name=mercyLead]').fill('');
     await form.getByRole('button', { name: 'Start the season', exact: true }).click();
     await page.locator('[data-notice=done]', { hasText: typed.seasonName }).waitFor();
+  });
+
+  // Step 2.354: a venue's ZIP code is five digits; the attack, posted past the browser's own
+  // check, is refused in the form with what was typed kept, and makes nothing.
+  await step("a venue's ZIP code is refused with the attack in its box", async () => {
+    await page.goto(`${origin}/north-valley/admin/schedule/venues`);
+    const form = page.locator('form', {
+      has: page.getByRole('button', { name: 'Add the venue', exact: true }),
+    });
+    await form.locator('input[name=name]').fill('Made-up ZIP Gym');
+    await form.locator('input[name=postalCode]').evaluate((input, text) => {
+      input.removeAttribute('pattern');
+      input.removeAttribute('maxlength');
+      input.value = text;
+    }, attack('postalCode'));
+    await form.evaluate((element) => {
+      element.noValidate = true;
+    });
+    await Promise.all([
+      page.waitForLoadState('load'),
+      form.getByRole('button', { name: 'Add the venue', exact: true }).click(),
+    ]);
+    await form.locator('input[name=postalCode][aria-invalid=true]').waitFor({ timeout: 10_000 });
+    const found = await harm(page);
+    note(
+      'a refused venue ZIP code made no element',
+      found.made.length === 0 && found.ran === null,
+      found.made.join(' | '),
+    );
   });
 
   await step('a venue and its court are added with the attack in every box', async () => {
