@@ -10,15 +10,10 @@
 // by the first upcoming block (step 2.347).
 import type { Block, PageDocument } from '@srleagues/contracts';
 import { Fragment, type ReactNode } from 'react';
-import type {
-  AwardsBlockData,
-  HomeBlockData,
-  StandingsBlockData,
-  TeamBlockData,
-} from './block-data.ts';
+import type { AwardsBlockData, HomeBlockData, StandingsBlockData } from './block-data.ts';
 import { LiveGames } from './banner/live-games.tsx';
 import { NoGamesPanel } from './recent-results/recent-results-block.tsx';
-import { awardsViews, drawBlock, homeViews, standingsViews, teamViews } from './registry.tsx';
+import { awardsViews, drawBlock, homeViews, standingsViews } from './registry.tsx';
 
 export function HomeBlocks({
   page,
@@ -146,23 +141,6 @@ export function StandingsBlocks({
     <>
       {page.sections.map((block) => (
         <Fragment key={block.id}>{drawBlock(standingsViews, block, data)}</Fragment>
-      ))}
-    </>
-  );
-}
-
-/** A team page's blocks, under the team's heading. */
-export function TeamBlocks({
-  page,
-  data,
-}: {
-  readonly page: PageDocument;
-  readonly data: TeamBlockData;
-}) {
-  return (
-    <>
-      {page.sections.map((block) => (
-        <Fragment key={block.id}>{drawBlock(teamViews, block, data)}</Fragment>
       ))}
     </>
   );

@@ -10,35 +10,10 @@
 // in then. A read that fails leaves the page as it came, with no buttons; nothing on it
 // waits for this. A page restored whole by the browser, or shown again, asks again, and an
 // answer takes away a button it no longer gives (step 2.190).
-import { z } from 'zod';
 import { fill } from './game-link-text.ts';
 
-/** Where a button leads: an address on this site, never another's. */
-const ownAddress = z.string().refine((href) => href.startsWith('/') && !href.startsWith('//'));
-
-/** The endpoint's answer: the games the person may score, and, with them, the buttons' words. */
-export const scoringOfferReply = z.object({
-  games: z.array(
-    z.object({
-      gameId: z.string(),
-      /**
-       * The main one of the two ways to score it (S-222, S-245). `score`: "Live", the
-       * tracker's opening screen. `enter`: "Fill in stats", the game's box score grid in Games.
-       */
-      kind: z.enum(['score', 'enter']),
-      href: ownAddress,
-      /** The other way, when it is offered too: never "Live" once the game's day has passed. */
-      also: z.object({ kind: z.enum(['score', 'enter']), href: ownAddress }).optional(),
-    }),
-  ),
-  words: z.object({ score: z.string(), enter: z.string(), which: z.string() }).optional(),
-  /**
-   * Asked with `correct={id}` only (the public game page): "Correct this result" for the
-   * person who may reopen that decided game, and where it leads (step 2.56, H5).
-   */
-  pencil: z.object({ gameId: z.string(), href: ownAddress, label: z.string() }).optional(),
-});
-export type ScoringOfferReply = z.infer<typeof scoringOfferReply>;
+export type { ScoringOfferReply } from './scoring-offer-reply.ts';
+import type { ScoringOfferReply } from './scoring-offer-reply.ts';
 export type ScoringOffer = ScoringOfferReply['games'][number];
 export type OfferWords = NonNullable<ScoringOfferReply['words']>;
 
@@ -212,6 +187,7 @@ export const browserReadOffers: ReadOffers = async (address, gameIds) => {
     headers: { accept: 'application/json' },
   });
   if (!response.ok) return null;
+  const { scoringOfferReply } = await import('./scoring-offer-reply.ts');
   const parsed = scoringOfferReply.safeParse(await response.json());
   return parsed.success ? parsed.data : null;
 };

@@ -13,6 +13,6 @@ export {
 } from './build-team.ts';
 export { MyPage } from './my-page.tsx';
 export { YourTeamLine } from './my-team-marks.tsx';
-export { myTeamReply, type MyTeamReply } from './my-team-read.ts';
+export { myTeamReply, type MyTeamReply } from './my-team-reply.ts';
 export { chosenTeamOf, myTeamsOf, type MyTeam, type MyTeams } from './my-teams.ts';
 export { leagueHomeStayUrl, stayAtHome } from './start-page.ts';

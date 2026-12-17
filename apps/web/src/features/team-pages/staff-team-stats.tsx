@@ -3,10 +3,15 @@
 // gets them, drawn on the server, until the signed-in request says this person may see the
 // team's players (its coach or captain, or the league's admin); then the note that these are
 // not public and the team's numbers read for them, drawn by the same piece.
-import type { ReactNode } from 'react';
+import { lazy, Suspense, type ReactNode } from 'react';
 import { StaffNumbersNote, useStaffNumbers } from '../staff-numbers/index.ts';
-import { TeamStatsDrawn } from './team-stats-drawn.tsx';
 import type { TeamStatsDrawnView } from './team-stats-view.ts';
+
+// The table for a signed-in person allowed more is fetched only when the read says so (step
+// 2.364, T-1151): everyone else's page never loads it, and stays inside the size budget.
+const TeamStatsDrawn = lazy(() =>
+  import('./team-stats-drawn.tsx').then(({ TeamStatsDrawn: drawn }) => ({ default: drawn })),
+);
 
 export function StaffTeamStats({
   address,
@@ -24,7 +29,9 @@ export function StaffTeamStats({
   return (
     <>
       <StaffNumbersNote notice={more.notice} />
-      <TeamStatsDrawn view={view} />
+      <Suspense fallback={children}>
+        <TeamStatsDrawn view={view} />
+      </Suspense>
     </>
   );
 }

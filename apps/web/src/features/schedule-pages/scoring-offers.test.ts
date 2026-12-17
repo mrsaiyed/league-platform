@@ -6,12 +6,12 @@ import {
   offersAskedAtOnce,
   offerWhich,
   onReturn,
-  scoringOfferReply,
   sharedScoringOffers,
   type PageOffers,
   type ReadOffers,
   type ScoringOfferReply,
 } from './scoring-offers.ts';
+import { scoringOfferReply } from './scoring-offer-reply.ts';
 
 const words = {
   score: 'Live',

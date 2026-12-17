@@ -5,9 +5,9 @@ export {
   FramedBlocks,
   HomeBlocks,
   StandingsBlocks,
-  TeamBlocks,
   type BlockFrame,
 } from './draw-pages.tsx';
+export { TeamBlocks } from './team-blocks.tsx';
 export { numbersShown } from './headline-numbers/headline-numbers-block.tsx';
 export type {
   AwardsBlockData,
