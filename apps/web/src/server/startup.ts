@@ -280,6 +280,7 @@ export async function startWebApp(config: Config, deps: StartupDeps): Promise<We
             : config.LOCAL_SIMULATED_ASSOCIATION,
         sourceExport: config.LOCAL_SOURCE_EXPORT,
         forfeitNumbers: config.LOCAL_FORFEIT_NUMBERS,
+        schools: config.LOCAL_SCHOOLS,
       });
     }
     const ports = standInPorts(options);
@@ -751,6 +752,8 @@ type MadeUpChoices = {
   readonly sourceExport?: string | undefined;
   /** LOCAL_FORFEIT_NUMBERS: how the export's ruled forfeits count (S-300; as the old site). */
   readonly forfeitNumbers?: 'as-old-site' | 'not-counted' | undefined;
+  /** LOCAL_SCHOOLS: made-up schools, each with a team, in each current season (2.354). */
+  readonly schools?: number | undefined;
 };
 
 /** Local work and tests on the made-up database in memory (record 055). */
@@ -764,6 +767,7 @@ async function onMadeUpDatabase(
     simulatedAssociation,
     sourceExport,
     forfeitNumbers,
+    schools,
   }: MadeUpChoices,
 ): Promise<WebPorts> {
   // The sign-in stand-in first: it refuses a site address that is not local or a test name.
@@ -814,6 +818,7 @@ async function onMadeUpDatabase(
     underWay: true,
     tracked: true,
     demo: demoLeague,
+    ...(schools === undefined ? {} : { schools }),
     ...(size === undefined ? {} : { simulate: size }),
     ...(association === undefined ? {} : { association }),
     ...(exported === undefined

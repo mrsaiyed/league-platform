@@ -95,6 +95,7 @@ import {
   suggestDivisions,
   type DivisionMoveTx,
   getTeam,
+  listSchoolPlaces,
   createCourt,
   correctTrackedBoxScore,
   createDivision,
@@ -847,6 +848,27 @@ const teamCommandRows: readonly Row[] = [
     'see a team with its own season',
     async (league, program) => ({ teamId: await teamIn(league, program) }),
     (c, i) => getTeam(c, i, teamsDeps),
+  ),
+  // Where the season's schools are (step 2.354, S-416): staff who manage its teams.
+  ...teamRows(
+    'teams.list_school_places',
+    "see where a season's schools are",
+    // A school with a team of the season, so a school's fields are given and checked.
+    async (league, program) => {
+      const seasonId = await seasonIn(league, program);
+      const teamId = await newTeam(pglite, league.leagueId, seasonId);
+      const made = await pglite.query<{ id: string }>(
+        `insert into public.clubs (league_id, slug, name) values ($1, $2, 'School') returning id`,
+        [league.leagueId, `school-${randomUUID().slice(0, 8)}`],
+      );
+      await pglite.query(`update public.teams set club_id = $1 where league_id = $2 and id = $3`, [
+        made.rows[0]?.id,
+        league.leagueId,
+        teamId,
+      ]);
+      return { seasonId };
+    },
+    (c, i) => listSchoolPlaces(c, i, teamsDeps),
   ),
   ...teamRows(
     'teams.remove_team',
@@ -4946,6 +4968,7 @@ const readCommands: ReadonlySet<string> = new Set([
   'teams.check_divisions',
   'teams.count_team_games',
   'teams.get_team',
+  'teams.list_school_places',
   'teams.list_roster',
   'teams.list_table_players',
   'teams.suggest_divisions',

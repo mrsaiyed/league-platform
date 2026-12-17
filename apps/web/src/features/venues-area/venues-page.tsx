@@ -45,11 +45,12 @@ import {
   saveCourtAction,
   saveVenueAction,
 } from './actions.ts';
-import { venueProblemKey } from './venue-answers.ts';
+import { venueProblemKey, zipOfAddress } from './venue-answers.ts';
 import {
   addVenueAnchor,
   courtAnchor,
   venueAnchor,
+  venueCourtsAnchor,
   venuesAddress,
   venuesListAnchor,
 } from './venues-address.ts';
@@ -175,7 +176,7 @@ export async function VenuesPage({ league }: { readonly league: string }) {
           action={createVenueAction}
           permalink={`${page}#${addVenueAnchor}`}
           hidden={hidden()}
-          fields={venueFields({ name: '', address: null, mapLink: null })}
+          fields={venueFields({ name: '', address: null, mapLink: null, postalCode: null })}
           button={t('adminVenues.add.submit')}
         />
       </section>
@@ -184,7 +185,7 @@ export async function VenuesPage({ league }: { readonly league: string }) {
 }
 
 function venueFields(
-  venue: Pick<VenueWithCourts, 'name' | 'address' | 'mapLink'>,
+  venue: Pick<VenueWithCourts, 'name' | 'address' | 'mapLink' | 'postalCode'>,
 ): readonly ListField[] {
   return [
     {
@@ -211,6 +212,17 @@ function venueFields(
       value: venue.mapLink ?? '',
       maxLength: 2000,
       help: t('adminVenues.field.mapLinkHelp'),
+    },
+    {
+      // Its ZIP code (step 2.354, P7 §2.1): where the venue is for distances, staff only.
+      // Offered from the address when the address ends with five digits.
+      kind: 'text',
+      name: 'postalCode',
+      label: t('adminVenues.field.postalCode'),
+      value: venue.postalCode ?? zipOfAddress(venue.address) ?? '',
+      maxLength: 5,
+      pattern: '[0-9]{5}',
+      help: t('adminVenues.field.postalCodeHelp'),
     },
   ];
 }
@@ -296,7 +308,7 @@ function VenuePanel({
         fields={venueFields(venue)}
         button={t('adminVenues.change.submit')}
       />
-      <h3>{t('adminVenues.courts')}</h3>
+      <h3 id={venueCourtsAnchor(venue.id)}>{t('adminVenues.courts')}</h3>
       {courtRemoved === undefined ? null : (
         <SaidLine kind="removed">
           <p>{t('adminVenues.said.courtRemoved', { name: courtRemoved.name })}</p>

@@ -16,6 +16,7 @@ import {
   listDivisions,
   suggestDivisions,
   type DivisionCheck,
+  listSchoolPlaces,
   type DivisionRecord,
   type TeamRecord,
 } from '@srleagues/core';
@@ -23,6 +24,7 @@ import { Emblem, EmptyPanel, PageHead } from '@srleagues/ui';
 import { randomUUID } from 'node:crypto';
 import { commandContextOf } from '../../server/context.ts';
 import { webPorts } from '../../server/container.ts';
+import { placedCount, schoolPlacesUrl } from '../school-places/index.ts';
 import { loadLeaguePage } from '../../server/load-league-page.ts';
 import { leagueLocked } from '../../server/league-locked.ts';
 import { t, type TextKey } from '../../server/messages.ts';
@@ -93,12 +95,18 @@ export async function DivisionsPage({
     );
   }
   const deps = ports.adminSettings.deps;
-  const [listed, teams, checked] = await Promise.all([
+  const [listed, teams, checked, places] = await Promise.all([
     listDivisions(context, { seasonId: season.id }, deps),
     ports.adminTeams.teams(context, season.id),
     // Each division checked for long trips (step 2.357): staff only, as the list is.
     checkDivisions(context, { seasonId: season.id }, ports.adminTeams.deps),
+    listSchoolPlaces(context, { seasonId: season.id }, ports.adminTeams.deps),
   ]);
+  // While a school or team of the season has no place, the front door to say where they
+  // are (S-416); none for someone who may not manage its teams (the read refuses them).
+  const unplaced = places.ok
+    ? placedCount(places.value.schools, places.value.loneTeams)
+    : undefined;
   const notice = await takeNotice(context, 'divisions');
   const page = divisionsAddress(addressee, season.slug);
   const base = {
@@ -197,6 +205,15 @@ export async function DivisionsPage({
           </a>
         )}
       </PageHead>
+      {unplaced === undefined || unplaced.placed === unplaced.total ? null : (
+        <p data-places-link="">
+          {t.plural('adminDivisions.placesMissing', unplaced.total, {
+            placed: unplaced.placed,
+            count: unplaced.total,
+          })}{' '}
+          <a href={schoolPlacesUrl(addressee, season.slug)}>{t('adminTeams.places.link')}</a>
+        </p>
+      )}
       {/* An archived season (O-12): its divisions are listed, with no form to change one. */}
       {season.archived ? <ArchivedSeasonNotice season={season.name} /> : null}
       <div id={divisionsListAnchor} aria-label={t('adminDivisions.list')} role="region">

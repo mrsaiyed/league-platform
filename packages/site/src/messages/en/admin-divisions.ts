@@ -35,6 +35,9 @@ export const enAdminDivisions = {
     'A sketch of where the {count} placed teams are, one color a {word:division}, with no map behind it. The same facts are in the lists below.',
   'adminDivisions.picture.staffOnly': 'Staff only',
   'adminDivisions.picture.title': 'Where the teams are',
+  // While a school or team of the season has no place (step 2.354, S-416).
+  'adminDivisions.placesMissing_one': '{placed} of {count} school has a place.',
+  'adminDivisions.placesMissing_other': '{placed} of {count} schools have a place.',
   'adminDivisions.problem.changed-since-read':
     'Someone else changed this just now. The screen shows it as it is now: try again.',
   'adminDivisions.problem.division-has-subdivisions':

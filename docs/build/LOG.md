@@ -4,6 +4,12 @@ Moved out of `STATUS.md` on 2026-11-22 so that the status stays short (USAGE.md,
 
 ## Entries
 
+- 2026-12-17 01:51 UTC — Step 2.354 landed whole (part 2: lane/2.354-part2, 163c9dc; one GitHub pass, rule 17): the team page's Where the team is (staff only; home gym, ZIP or town, its school's place; Found, nearest and farthest with a rough time), the venue form's ZIP field; a removed court now answers at the venue's Courts heading with scripts off. S-434 Decided for you (a town of two states is typed on the team page).
+
+- 2026-12-17 00:15 UTC — Step 2.354 part 1 landed (lane/2.354-where-schools, e21217a; one GitHub pass, rule 17): the Where schools are page (S-416), its paste of places, its count; LOCAL_SCHOOLS for the made-up database. Part 2 (the team page's Where the team is, the venue form's ZIP field) builds in lane/2.354-part2.
+
+- 2026-12-17 00:01 UTC — Step 2.356 landed (thirty-third lead): the league's travel settings under Season (how far a trip must be to count as long, 30 miles to start; the school nights kept free of long trips, none to start). Also mended a race in the scoring-plays browser test (the public game page's own reload could cancel the standings load in the same tab): the standings now open in a new tab.
+
 - 2026-12-16 23:11 UTC — Step 2.361 landed (thirty-third lead): the demo league's 24 schools and the simulated association's schools are placed with the design's made-up points, towns and never-assigned ZIPs, written by the seed (never looked up); the seed refuses to start with fewer than 24 placed; District 4's longest trip computes to about 75 miles; the walk pages gain the travel steps, quoted in curly quotes until the screens land (straight quotes back then).
 
 - 2026-12-16 22:43 UTC — Step 2.353 landed (thirty-third lead): migration 0070 (clubs; a team's home gym, typed place and school; a venue's ZIP and point), commands to make a school, place it, put a team in it and place a team; get_team gives staff the place with nearest and farthest teams. Fix 2 from the strongest-model look (a purged home gym leaves the team none); fix 3 a test beside each command. Nothing on a screen until 2.354.

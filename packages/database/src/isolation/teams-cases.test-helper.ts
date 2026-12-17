@@ -11,6 +11,7 @@ import {
   countTeamGames,
   createTeam,
   getTeam as getTeamCommand,
+  listSchoolPlaces as listSchoolPlacesCommand,
   listRoster as listRosterCommand,
   listTablePlayers as listTablePlayersCommand,
   markLeft,
@@ -304,6 +305,11 @@ registerCommandCase(getTeamCommand, harnessTx, {
 // refused, and none of its teams' places or miles read.
 registerCommandCase(checkDivisionsCommand, harnessTx, {
   name: "check the target's season's divisions for long trips",
+  input: (target) => ({ seasonId: target.seasonId }),
+});
+
+registerCommandCase(listSchoolPlacesCommand, harnessTx, {
+  name: "list where the target season's schools are",
   input: (target) => ({ seasonId: target.seasonId }),
 });
 
