@@ -1,0 +1,10 @@
+# Brief: step 2.364, Room on the team page, and No place yet for a team in a school (builder, Opus)
+
+Read `/home/user/league-platform/.local/briefs/builder-common.md` and follow it. Folder `/home/user/league-platform/.local/lanes/2.364-team-room`, branch `lane/2.364-team-room` (from the build branch after 2.363 landed). Start every command with `. /home/user/league-platform/.local/env.sh &&`.
+
+Your step is the line `**2.364 ` in `docs/build/STAGE-2.md`: its Done test is your list, every sentence a test. The polish lines are the last line of `docs/build/polish.md` and the 2.310 line naming 199.4 KB. Lane notes `docs/build/handover/lanes/2.353.md` (migration 0070, where a place is stored), `2.354.md` and `2.363.md` (the team page's place cards) say where things live. The design is `docs/design/divisions-by-place.md` (section "No place yet").
+
+Do the room FIRST and commit it on its own: `npm run build:web` then `node scripts/page-size-budget.mjs`; find the team page's heaviest chunks (the build's output or `.next` chunk sizes); the trophy block (three.js, 2.310) must stay loaded only when used. Do not add an exception to `page-size-budget-allow.json`. Then the mark: the smallest migration (0071) that follows 0070's pattern, with its database guard, export, erase and copy tests as the other place columns have them. A "No place yet for a team in a school" is a product effect: write it as a pending decision "Decided for you" (your S number).
+
+Before your last commit: `npm test` WHOLE, `npm run check`, `npm run typecheck`, `npm run test:web`, the browser tests team-place, where-schools, division-check, walk-by-place, trophy (any whose name holds "trophy"), prettier on every file you commit, `node scripts/secret-scan.mjs`. Do not edit DECISIONS.md; new read fields go in `role-matrix-fields.test-helper.ts`. NEVER `npx playwright install`. At most 100 commands; at most these two lines.
+Your numbers: T-1151 to T-1154, S-450, S-451, migration 0071. Lane note `docs/build/handover/lanes/2.364.md`. Push with `node scripts/push-lane.mjs`. Report in at most 14 lines: the team page's size before and after, the 390 picture's path.
