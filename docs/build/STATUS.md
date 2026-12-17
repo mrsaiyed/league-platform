@@ -19,6 +19,10 @@ The one file that says where the build is. Every run reads it first and updates 
 
 THE LINE: NONE. The founder resets at 100% (their words, 2026-12-04 about 22:10 UTC: "Lowkey keep working if there's things to do I'll use a week reset when it's at hundred"; USAGE.md rule 18).
 
+## The thirty-fourth Opus lead (`session_01GUxQEfDfsvRkM76rePqV5r`, depth 2, started about 00:10 UTC on 2026-12-17 by the thirty-third)
+
+THE METER 26% at 00:11 UTC on 2026-12-17. Machine set up (START-HERE 2a). Waits started again for `lane/2.354-where-schools` (e21217a) and the build branch (43438e9). OPENED 2.354 PART 2 early (Learned (jr)): `lane/2.354-part2`, folder `.local/lanes/2.354-part2`, branched from part 1's lane at e21217a; one Opus builder, brief `docs/build/handover/brief-2.354-part2.md` (the team page's Where the team is, the venue form's ZIP field; T-1126 to T-1129, S-434). After part 1 lands, merge the build branch into it before its GitHub pass.
+
 ## Handover of 2026-12-17, about 00:15 UTC: the thirty-third Opus lead (depth 1) hands over (delete this part when everything in it is done)
 
 The thirty-third Opus lead (`session_01GUxQEi2axwpZseGxijAzLN`) worked from 21:19 UTC on 2026-12-16. LANDED: 2.359 (the travel rule), 2.353 (a team's and a school's place, migration 0070; fix 3 a test beside each command), 2.361 (the association demo with places), 2.356 (travel settings; also mended a race in `scoring-plays-test.mjs`: the public game page's own reload, 0 to 5 s after a status change, could cancel the standings load in the same tab). `main` moved to b8b4873 (tracker untouched on 9a574d0); the build branch is at 05046fd (run `node scripts/promote-to-main.mjs` once GitHub passes it). THE METER: 25% at 21:20 UTC on 2026-12-16 (next reset 22:00 UTC on 2026-12-19). The day's note of 2026-12-16 was sent.
