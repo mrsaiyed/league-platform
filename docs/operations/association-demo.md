@@ -172,16 +172,17 @@ The league has under-18s, so it cannot be published until its privacy choices ar
 
 Then look at a public page signed out (a private window): no full surname anywhere, no player page, and statistics only for Al-Hadi's school.
 
-## Places and travel (the seed has them; the screens come later)
+## Places and travel
 
-The practice run's made-up Larkvale league (`npm run seed`) has all its 24 schools placed: each school has an invented town (its first name word and “TX”, like “Rushfennel, TX”), its gym has an invented point and an invented ZIP code, and each team has its gym as its home. Nothing was looked up and no real town, ZIP code or street is used (design: `docs/design/divisions-by-place.md`, section 9). The seed counts 24 placed schools and refuses to load fewer. **The screens that show any of this are not built yet**: they come in steps 2.354 (Admin, Teams: where a team is, and “Where schools are”), 2.357 (the Districts page), 2.358 (Suggest and Use), 2.360 (the generate screen). Until then the points are only in the database; this is what the steps will show once those screens are in, and the words below are the design's, not yet on a screen:
+The practice run's made-up Larkvale league (`npm run seed`) has all its 24 schools placed: each school has an invented town (its first name word and “TX”, like “Rushfennel, TX”), its gym has an invented point and an invented ZIP code, and each team has its gym as its home. Nothing was looked up and no real town, ZIP code or street is used (design: `docs/design/divisions-by-place.md`, section 9). The seed counts 24 placed schools and refuses to load fewer. The screens are in (steps 2.354 to 2.362). Sign in as the Lark Owner and start on Admin home; every step below is a tap, never a typed address:
 
-1. **Districts.** Season, Districts says under each district its longest trip. District 4 is the long one: Vantmesa Collegiate to Rushfennel STEM, about 75 miles, past the league's long-trip figure, with a warning. The other districts' longest trips are about 50, 35 and 45 miles.
-2. **Suggest.** Choose the season 2026–27, the draft next season the seed adds with the same schools and no games (S-442): in the played season 2025–26 every school has games, so each is shown “Has games: stays”. Ask for 4 districts of even size. The page shows the longest trips of the suggestion (about 25, 35, 40 and 30 miles), beside today's, and that 13 of the 24 schools would move. Nothing changes yet.
-3. **Use.** Press the button that uses the suggestion: 13 schools move, and the longest trip of any district falls to about 40 miles. Only now is anything saved.
-4. **Generate.** Make a schedule for District 3 with travel on: each school's home games are at its own gym, the long trips are shared and kept off the school nights you choose, and a game between the two farthest schools is offered a gym in between.
+1. **The way in.** At the top of Admin home, choose the season 2026–27 (the draft next season the seed adds, with the same schools and no games, S-442): in the played season 2025–26 every school has games, so a suggestion shows each one “Has games: stays”. Then there are three ways to the Districts page: "Season settings" in the menu, and its “Districts” button; "Teams" in the menu, and the line "Districts: check the trips, or suggest by distance" beside "Where schools are"; or "Where schools are" itself, where "Next: check your districts" shows once at least one school has a place.
+2. **Districts.** The Districts page says under each district its longest trip. District 4 is the long one: Vantmesa Collegiate to Rushfennel STEM, about 75 miles (roughly 2 hours by car), past the league's long-trip figure, with a warning. The other districts' longest trips are about 50, 35 and 45 miles.
+3. **Suggest.** Tap “Suggest districts by distance”, ask for 4 districts and keep sizes even. The page shows “Longest trip: about 75 miles today, about 40 miles suggested.” and that 13 of the 24 schools would move. Nothing changes yet.
+4. **Use.** Tap “Use these districts”: 13 schools move, and the longest trip of any district falls to about 40 miles. Only now is anything saved.
+5. **Generate.** Back on Admin home, tap "Schedule" in the menu and open "Generate a schedule". The Travel card has "Share long trips fairly" and a gym in between on. Generate: each school's home games are at its own gym, each team's miles show with a rough time, the long trips are kept off the school nights, and "A gym in between?" offers Umberfell Prep Gym for Pebblewick Charter and Rushfennel STEM; "Play it there" moves that one game.
 
-Miles are in a straight line; driving is longer. All of this is staff only: no public page shows a place.
+Miles are in a straight line; driving is longer. All of this is staff only: no public page shows a place (a test opens every public page of the league to check, step 2.362).
 
 ## The practice run
 

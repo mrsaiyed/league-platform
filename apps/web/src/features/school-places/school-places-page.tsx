@@ -10,6 +10,7 @@ import { commandContextOf } from '../../server/context.ts';
 import { leagueLocked } from '../../server/league-locked.ts';
 import { loadLeaguePage } from '../../server/load-league-page.ts';
 import { t } from '../../server/messages.ts';
+import { divisionsAddress } from '../divisions-area/index.ts';
 import { askedSeason, chooseTeamsSeason } from '../teams-area/index.ts';
 import { pasteSchoolPlacesAction, saveSchoolPlaceAction } from './actions.ts';
 import { PasteForm, PlaceRowForm, type PlaceFormWords } from './place-forms.tsx';
@@ -123,6 +124,14 @@ export async function SchoolPlacesPage({
                 {needing.length === 0 ? null : (
                   <p className="places-teams">
                     {t('adminTeams.places.needing', { names: needing.join(', ') })}
+                  </p>
+                )}
+                {/* Once a place is in, the next stop: the season's divisions (step 2.362). */}
+                {placed === 0 || season === undefined || !view.areas.includes('season') ? null : (
+                  <p>
+                    <a data-divisions-link="" href={divisionsAddress(here, season.slug)}>
+                      {t('adminTeams.places.next')}
+                    </a>
                   </p>
                 )}
               </section>

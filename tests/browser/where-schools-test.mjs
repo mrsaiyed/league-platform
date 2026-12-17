@@ -141,6 +141,11 @@ if (browser !== null) {
         (await countSaid(page)) === '0 of 24 schools have a place',
         await countSaid(page),
       );
+      // Step 2.362: "Next: check your divisions" waits for the first place.
+      note(
+        'with no place in, no "Next: check your divisions"',
+        (await page.locator('main [data-divisions-link]').count()) === 0,
+      );
       const problems = await accessibilityProblems(page);
       note('the page passes the accessibility checks', problems.length === 0, problems.join('; '));
       const wide = await page.evaluate(() => document.documentElement.scrollWidth);
@@ -152,6 +157,13 @@ if (browser !== null) {
       await page.getByText('Saved 23 places.').waitFor();
       const main = page.locator('main');
       note('23 lines saved, said', (await main.getByText('Saved 23 places.').count()) === 1);
+      const next = main.locator('[data-divisions-link]');
+      note(
+        'once places are in: "Next: check your divisions", to the Divisions page',
+        (await next.count()) === 1 &&
+          (await next.innerText()).trim() === 'Next: check your divisions' &&
+          /\/admin\/season\/divisions\?season=/u.test((await next.getAttribute('href')) ?? ''),
+      );
       const unsaved = await main.innerText();
       note(
         'the line naming no school is listed back unsaved, with why',

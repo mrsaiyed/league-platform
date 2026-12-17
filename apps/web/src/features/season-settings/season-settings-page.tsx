@@ -60,6 +60,7 @@ import { mayShowSeason, mayStartSeason } from './may-show-season.ts';
 import { PartForm } from './part-form.tsx';
 import { partFacts, partGroups, partTexts, partValue, teamFoulsLine } from './part-words.ts';
 import { panelWords } from './panel-words.ts';
+import { divisionsAddress } from '../divisions-area/index.ts';
 import { SeasonStatePanel, StartSeasonPanel } from './season-start-panels.tsx';
 import { lastMinutesKeptNote } from './last-minutes-kept.ts';
 import {
@@ -71,8 +72,6 @@ import {
   type SeasonPart,
 } from './season-parts.ts';
 import {
-  divisionsAddress,
-  divisionsScreenBuilt,
   partAddress,
   seasonSettingsAddress,
   startSeasonAnchor,
@@ -321,13 +320,15 @@ export async function SeasonSettingsPage({
                 />
                 {/* The league's travel settings (step 2.356, T-1100), under Season. */}
                 <SeasonLeagueSettings view={view} league={league} />
-                {divisionsScreenBuilt ? (
-                  <p>
-                    <a className="ui-button" href={divisionsAddress(addressee, season.slug)}>
-                      {t('seasonSettings.divisions')}
-                    </a>
-                  </p>
-                ) : null}
+                <p>
+                  <a
+                    className="ui-button"
+                    data-divisions-link=""
+                    href={divisionsAddress(addressee, season.slug)}
+                  >
+                    {t('seasonSettings.divisions')}
+                  </a>
+                </p>
               </>
             ) : null}
             {startOpen ? (

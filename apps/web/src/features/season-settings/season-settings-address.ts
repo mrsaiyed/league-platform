@@ -30,18 +30,6 @@ export function partAddress(
   return `${seasonSettingsAddress(league, seasonSlug, { edit: part })}#${anchor}`;
 }
 
-/**
- * Whether Season settings' Divisions screen exists (step 2.49 builds it, under this area):
- * the link to it is drawn only once it does. Step 2.49 sets this when its page lands.
- */
-export const divisionsScreenBuilt = false;
-
-/** The address of the season's divisions (step 2.49), by the one address helper. */
-export function divisionsAddress(league: LeagueAddressee, seasonSlug: string): string {
-  const base = leagueUrl(league, 'admin-area', { area: 'season', subpath: ['divisions'] });
-  return `${base}?${new URLSearchParams({ season: seasonSlug }).toString()}`;
-}
-
 /** "Start a new season" (step 2.130): its panel's anchor, where Teams' sentence leads. */
 export const startSeasonAnchor = 'start-season';
 

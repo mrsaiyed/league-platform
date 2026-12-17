@@ -10,6 +10,7 @@ import { webPorts } from '../../server/container.ts';
 import { commandContextOf } from '../../server/context.ts';
 import { holdsAcrossLeague, loadLeaguePage } from '../../server/load-league-page.ts';
 import { binLinkFor } from '../bin-area/index.ts';
+import { divisionsAddress } from '../divisions-area/index.ts';
 import { schoolPlacesUrl } from '../school-places/index.ts';
 import { startSeasonAddress } from '../season-settings/index.ts';
 import { chooseSeason } from '../stats-pages/index.ts';
@@ -75,6 +76,16 @@ export async function TeamsPage({
       {season === undefined ? null : (
         <p>
           <a href={schoolPlacesUrl(here, season.slug)}>{t('adminTeams.places.link')}</a>
+          {/* The way to the season's divisions by distance (step 2.362), for one who may
+              open Season settings. */}
+          {view.areas.includes('season') ? (
+            <>
+              {' · '}
+              <a data-divisions-link="" href={divisionsAddress(here, season.slug)}>
+                {t('adminTeams.places.divisionsLink')}
+              </a>
+            </>
+          ) : null}
         </p>
       )}
       {binLink === undefined ? null : (

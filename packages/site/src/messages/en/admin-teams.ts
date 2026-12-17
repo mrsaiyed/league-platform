@@ -153,6 +153,7 @@ export const enAdminTeams = {
   'adminTeams.places.cleared': 'Saved: no place yet.',
   'adminTeams.places.count_one': '{placed} of {count} school has a place',
   'adminTeams.places.count_other': '{placed} of {count} schools have a place',
+  'adminTeams.places.divisionsLink': '{Word:divisions}: check the trips, or suggest by distance',
   'adminTeams.places.empty': 'This season has no teams yet.',
   'adminTeams.places.field': 'ZIP code or town of {name} (Town, ST)',
   'adminTeams.places.fieldShort': 'ZIP code or town',
@@ -163,6 +164,7 @@ export const enAdminTeams = {
   'adminTeams.places.link': 'Where schools are',
   'adminTeams.places.lone': 'Teams in no school',
   'adminTeams.places.needing': 'Still needing a place: {names}',
+  'adminTeams.places.next': 'Next: check your {word:divisions}',
   'adminTeams.places.none': 'No place yet',
   'adminTeams.places.notFound':
     'We don’t know “{text}”. Try the gym’s ZIP code, or the town as Town, ST.',
