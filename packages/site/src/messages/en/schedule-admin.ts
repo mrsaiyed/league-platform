@@ -252,6 +252,50 @@ export const enScheduleAdmin = {
   'schedule.admin.generate.timesEachPair': 'Each team plays each other team this many times',
   'schedule.admin.generate.timesHelp':
     'Separate them with commas, for example 6:00 PM, 7:30 PM or 18:00, 19:30.',
+  'schedule.admin.generate.travel.day.0': 'Sundays',
+  'schedule.admin.generate.travel.day.1': 'Mondays',
+  'schedule.admin.generate.travel.day.2': 'Tuesdays',
+  'schedule.admin.generate.travel.day.3': 'Wednesdays',
+  'schedule.admin.generate.travel.day.4': 'Thursdays',
+  'schedule.admin.generate.travel.day.5': 'Fridays',
+  'schedule.admin.generate.travel.day.6': 'Saturdays',
+  'schedule.admin.generate.travel.gym': 'Offer a gym in between',
+  'schedule.admin.generate.travel.gymHelp': 'For a long trip',
+  'schedule.admin.generate.travel.homeAway': 'Home–away',
+  'schedule.admin.generate.travel.hosts': 'Hosts {hosted} of its {count} long ones',
+  'schedule.admin.generate.travel.issue.homeGym':
+    '{team} plays a home game away from its home gym: no court there was free.',
+  'schedule.admin.generate.travel.issue.share':
+    '{team} makes all {count} of its long trips: there was no fairer way.',
+  'schedule.admin.generate.travel.longAll_one': 'The one long trip is on {days}.',
+  'schedule.admin.generate.travel.longAll_other': 'All {count} long trips are on {days}.',
+  'schedule.admin.generate.travel.longNone': 'No long trips.',
+  'schedule.admin.generate.travel.longOnSchoolNights_one':
+    '{count} long trip is on a school night: no other night was free.',
+  'schedule.admin.generate.travel.longOnSchoolNights_other':
+    '{count} long trips are on school nights: no other night was free.',
+  'schedule.admin.generate.travel.longTrips': 'Long trips',
+  'schedule.admin.generate.travel.miles': 'Miles',
+  'schedule.admin.generate.travel.milesNote':
+    "Miles: the season's away games, there and back, in a straight line. A long trip is over {miles} miles.",
+  'schedule.admin.generate.travel.noPlace': 'No place yet',
+  'schedule.admin.generate.travel.note':
+    'Travel is weighed beside your other rules. A schedule always comes out; what could not be kept is listed.',
+  'schedule.admin.generate.travel.offer.body':
+    '{venue} is {far} from {farTeam} and {near} from {nearTeam}.',
+  'schedule.admin.generate.travel.offer.game': '{home} v {away}',
+  'schedule.admin.generate.travel.offer.keep': 'Keep it',
+  'schedule.admin.generate.travel.offer.play': 'Play it there',
+  'schedule.admin.generate.travel.offer.when': '{when} · {miles} for {team}',
+  'schedule.admin.generate.travel.offers': 'A gym in between?',
+  'schedule.admin.generate.travel.report': "Each team's travel",
+  'schedule.admin.generate.travel.schoolNights': 'No long trips on school nights',
+  'schedule.admin.generate.travel.schoolNightsHelp': 'A league setting',
+  'schedule.admin.generate.travel.schoolNightsOff': 'Off',
+  'schedule.admin.generate.travel.share': 'Share long trips fairly',
+  'schedule.admin.generate.travel.shareHelp': 'Nobody always makes the long drive',
+  'schedule.admin.generate.travel.team': 'Team',
+  'schedule.admin.generate.travel.title': 'Travel',
   'schedule.admin.generate.unknownTeam': 'A team no longer in the season',
   'schedule.admin.generate.unplaced_one':
     '{count} game found no place. Add it by hand or change the inputs:',

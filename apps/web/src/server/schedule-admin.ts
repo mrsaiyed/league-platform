@@ -66,4 +66,12 @@ export type ScheduleAdminPorts = {
     leagueId: string,
     holder: AccessHolder | undefined,
   ) => Promise<readonly ScheduleSeason[]>;
+  /**
+   * The worker's `schedule.generate` turn, done by the app itself right after the request:
+   * given only on the made-up database, whose jobs no worker can reach (step 2.360). Left
+   * out, the worker (or the stand-in's own turn) generates it.
+   */
+  readonly generateQueued?:
+    | ((leagueId: string, seasonId: string, generationId: string) => Promise<void>)
+    | null;
 };

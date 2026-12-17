@@ -53,8 +53,11 @@ export function databaseScheduleAdmin(
   log: CommandDeps<VenuePlacesTx>['log'],
   /** What an account holds in a league, read fresh (the web ports' own accessOf). */
   accessOf: (context: CommandContext) => Promise<AccessHolder | undefined>,
+  /** The made-up database's own generation turn (step 2.360); null on a real database. */
+  generateQueued: ScheduleAdminPorts['generateQueued'] = null,
 ): ScheduleAdminPorts {
   return {
+    generateQueued,
     deps: {
       transaction: database.commandTransaction(db, (scope) => ({
         jobs: database.jobsStore(scope),

@@ -35,6 +35,11 @@ export {
   type SchoolPlace,
   type SchoolPlaces,
 } from './commands/list-school-places.ts';
+export {
+  readSeasonTravel,
+  type ReadSeasonTravelError,
+  type SeasonTravel,
+} from './commands/read-season-travel.ts';
 export { setTeamPlace, type SetTeamPlaceError } from './commands/set-team-place.ts';
 export { setClubPlace, type SetClubPlaceError } from './commands/set-club-place.ts';
 export { setTeamClub, type SetTeamClubError } from './commands/set-team-club.ts';

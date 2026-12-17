@@ -164,6 +164,8 @@ export type TravelReport = {
   /** Games with a long trip, and how many of them are on a school night (0 with the rule off). */
   longTrips: number;
   longTripsOnSchoolNights: number;
+  /** The games with a long trip, so a screen says which nights they fell on (step 2.360). */
+  longGameIds: string[];
   issues: TravelIssue[];
   offers: GymOffer[];
 };

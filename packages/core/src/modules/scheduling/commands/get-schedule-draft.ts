@@ -75,7 +75,10 @@ export type ScheduleGenerationView = Omit<ScheduleGeneration, 'requestedBy' | 'i
 /** The request without what only an editor is given: its inputs and who asked. */
 function withoutInputs(generation: ScheduleGeneration): ScheduleGenerationView {
   const { requestedBy: _asker, inputs: _inputs, ...seen } = generation;
-  return seen;
+  // Each team's miles are staff only (S-405, T-1147): an editor's alone, as the inputs.
+  if (seen.report?.travel === undefined) return seen;
+  const { travel: _travel, ...report } = seen.report;
+  return { ...seen, report };
 }
 
 export type GetScheduleDraftError = { readonly code: 'season-not-found' | 'draft-unreadable' };

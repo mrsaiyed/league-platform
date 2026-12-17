@@ -107,9 +107,15 @@ export const startScheduleGeneration = defineCommand({
     const rows = await store.teamDivisionsOfSeason(input.seasonId, teamIds);
     const divisionOf = new Map(rows.map((row) => [row.id, row.divisionId]));
     if (teamIds.some((id) => !divisionOf.has(id))) return fail({ code: 'unknown-team' });
+    const { travel, ...plain } = rest;
+    const askedIds = new Set(teamIds);
     const inputs: GenerationInputs = {
-      ...rest,
+      ...plain,
       teams: asked.map((id) => ({ id, divisionId: divisionOf.get(id) ?? null })),
+      // Only the teams generated for keep their places (T-1146).
+      ...(travel === undefined
+        ? {}
+        : { travel: { ...travel, teams: travel.teams.filter((p) => askedIds.has(p.teamId)) } }),
     };
     if ((await store.leftTeamsOfSeason(input.seasonId, teamIds)).length > 0) {
       return fail({ code: 'team-left' });

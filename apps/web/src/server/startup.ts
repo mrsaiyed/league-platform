@@ -48,6 +48,7 @@ import {
   describeSourceTransfer,
   exportsBuildJob,
   importsRunJob,
+  scheduleGenerateJob,
   leagueUrl,
   platformUrl,
 } from '@srleagues/core';
@@ -58,6 +59,7 @@ import {
 } from './config-schema.ts';
 import { databasePorts, type DatabaseQueries } from './database-ports.ts';
 import { madeUpExportBuild } from './made-up-export-build.ts';
+import { madeUpGeneration } from './made-up-generation.ts';
 import { madeUpImportRead } from './made-up-import-read.ts';
 import { madeUpInvitationMail } from './made-up-invitation-mail.ts';
 import { madeUpDatabaseTools, type SeedLeagueFacts } from './made-up-database-people.ts';
@@ -952,6 +954,15 @@ async function onMadeUpDatabase(
       activity: database.activityLogStore(scope),
     })),
   });
+  // Nor can it generate a schedule: the app does it right after Generate (step 2.360).
+  const generation = madeUpGeneration({
+    transaction: database.commandTransaction(db, (scope) => ({
+      jobs: database.jobsStore(scope),
+      scheduling: database.schedulingStore(scope),
+      access: database.accessStore(scope),
+      activity: database.activityLogStore(scope),
+    })),
+  });
   // Open for as long as the process runs; it holds nothing that must be kept.
   return databasePorts({
     database,
@@ -1013,6 +1024,7 @@ async function onMadeUpDatabase(
     // Nor can it build an export: the app does the worker's turn there too (step 2.132).
     buildQueuedExports: exportBuild.build,
     readQueuedImports: importRead.read,
+    generateQueued: generation.generate,
     sendQueuedInvitations: madeUpInvitationMail({
       transaction: database.commandTransaction(db, (scope) => ({
         jobs: database.jobsStore(scope),
@@ -1026,7 +1038,12 @@ async function onMadeUpDatabase(
       runDue: database.tableQueue(db).runDue,
       // An export's job it meets is built, never failed for want of a handler (S-144).
       // An import's job too (step 2.75 fix 2): found read, it does nothing.
-      alsoHandles: { [exportsBuildJob]: exportBuild.handler, [importsRunJob]: importRead.handler },
+      // A generation's job too (step 2.360): found done, it does nothing.
+      alsoHandles: {
+        [exportsBuildJob]: exportBuild.handler,
+        [importsRunJob]: importRead.handler,
+        [scheduleGenerateJob]: generation.handler,
+      },
     }),
   });
 }

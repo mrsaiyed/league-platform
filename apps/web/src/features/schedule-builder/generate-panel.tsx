@@ -3,7 +3,12 @@
 // place, and the games to keep where they are before generating again. The manual way of
 // adding rounds and games stays beside it on the same page. The form posts plainly, so it
 // works with no script in the page; while a request waits, a script draws the page again.
-import type { FairnessIssue, ScheduleGenerationView, VenueWithCourts } from '@srleagues/core';
+import type {
+  FairnessIssue,
+  ScheduleGenerationView,
+  SeasonTravel,
+  VenueWithCourts,
+} from '@srleagues/core';
 import { randomUUID } from 'node:crypto';
 import type { ReactNode } from 'react';
 import { weekdayText } from '../../server/game-when.ts';
@@ -13,6 +18,31 @@ import { generateAnchor } from './generate-anchor.ts';
 import { generationRules, unavailableField, wrongStartTime } from './generate-request.ts';
 import { RefreshWhileGenerating } from './refresh-while-generating.tsx';
 import type { GenerateTyped } from './run-schedule-action.ts';
+import {
+  TravelResult,
+  TravelSwitches,
+  type TravelGame,
+  type TravelVenue,
+} from './travel-panel.tsx';
+import type { TravelOffered } from './travel-request.ts';
+
+/** What the generator's travel draws (step 2.360): absent for anyone who may not read it. */
+export type GenerateTravel = {
+  readonly read: SeasonTravel;
+  readonly offered: TravelOffered;
+  /** League settings → Season, at "No long trips on school nights". */
+  readonly settingsHref: string;
+  /** The season's teams by division, in the divisions' order, then those in none. */
+  readonly groups: readonly {
+    readonly id: string;
+    readonly name: string | null;
+    readonly teamIds: readonly string[];
+  }[];
+  readonly games: readonly TravelGame[];
+  readonly venues: readonly TravelVenue[];
+  readonly kept: readonly string[];
+  readonly keepHref: (gameId: string) => string;
+};
 
 /** A game of the draft that can be kept where it is, as the list names it, with its round. */
 export type LockableGame = { readonly id: string; readonly text: string; readonly round: string };
@@ -85,10 +115,14 @@ function Outcome({
   generation,
   name,
   checkAgain,
+  travel,
+  basisFields,
 }: {
   readonly generation: ScheduleGenerationView;
   readonly name: (id: string) => string;
   readonly checkAgain: string;
+  readonly travel: GenerateTravel | undefined;
+  readonly basisFields: ReactNode;
 }) {
   if (generation.status === 'waiting') {
     return (
@@ -176,6 +210,19 @@ function Outcome({
           )}
         </details>
       )}
+      {report?.travel === undefined || travel === undefined ? null : (
+        <TravelResult
+          report={report.travel}
+          groups={travel.groups}
+          name={name}
+          games={travel.games}
+          venues={travel.venues}
+          schoolNights={generation.inputs?.travel?.schoolNights ?? travel.read.schoolNights}
+          kept={travel.kept}
+          keepHref={travel.keepHref}
+          basisFields={basisFields}
+        />
+      )}
     </div>
   );
 }
@@ -191,6 +238,7 @@ export function GeneratePanel({
   checkAgain,
   open,
   typed,
+  travel,
 }: {
   readonly generation: ScheduleGenerationView | null;
   /** The season's teams a game can be generated for (not in the bin, not left). */
@@ -209,6 +257,8 @@ export function GeneratePanel({
   readonly open: boolean;
   /** What was typed in the form when the server refused it: it fills the form again. */
   readonly typed?: GenerateTyped | undefined;
+  /** The generator's travel (step 2.360); undefined when it is not read or cannot be weighed. */
+  readonly travel?: GenerateTravel | undefined;
 }) {
   const allNames = new Map(teams.map((team) => [team.id, team.name]));
   const name = (id: string) => allNames.get(id) ?? t('schedule.admin.generate.unknownTeam');
@@ -298,7 +348,13 @@ export function GeneratePanel({
       ) : (
         <>
           {generation === null ? null : (
-            <Outcome generation={generation} name={name} checkAgain={checkAgain} />
+            <Outcome
+              generation={generation}
+              name={name}
+              checkAgain={checkAgain}
+              travel={travel}
+              basisFields={basisFields}
+            />
           )}
           <details open={open || typed !== undefined} data-generate-form="">
             <summary>
@@ -453,6 +509,26 @@ export function GeneratePanel({
                   </label>
                 ))}
               </fieldset>
+              {travel === undefined || !travel.offered.shown ? null : (
+                <TravelSwitches
+                  travel={travel.read}
+                  offered={travel.offered}
+                  asked={
+                    typed !== undefined
+                      ? {
+                          share: all('travel').includes('shareLongTripsFairly'),
+                          gym: all('travel').includes('offerGymInBetween'),
+                        }
+                      : asked?.travel === undefined
+                        ? undefined
+                        : {
+                            share: asked.travel.shareLongTripsFairly,
+                            gym: asked.travel.offerGymInBetween,
+                          }
+                  }
+                  settingsHref={travel.settingsHref}
+                />
+              )}
               <details data-team-requests="">
                 <summary>{t('schedule.admin.generate.requests')}</summary>
                 <p className="ui-field-help">{t('schedule.admin.generate.datesHelp')}</p>

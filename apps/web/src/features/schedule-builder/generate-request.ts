@@ -12,6 +12,7 @@ import {
 } from '@srleagues/core';
 import { parsePlace } from './build-grid.ts';
 import type { GenerateTyped, ScheduleActionOutcome } from './run-schedule-action.ts';
+import type { GenerationTravel } from './travel-request.ts';
 
 /** The fairness switches of P7 §4.1, in the order the form shows them. */
 export const generationRules = [
@@ -89,7 +90,11 @@ const whole = (value: string): number => {
 };
 
 /** What the form asks for, as the command takes it: the teams are given, not read from it. */
-export function generationRequestOf(form: FormData, teamIds: readonly string[]): GenerationRequest {
+export function generationRequestOf(
+  form: FormData,
+  teamIds: readonly string[],
+  travel?: GenerationTravel,
+): GenerationRequest {
   const rules = new Set(all(form, 'rule'));
   return {
     teamIds: [...teamIds],
@@ -119,12 +124,13 @@ export function generationRequestOf(form: FormData, teamIds: readonly string[]):
     ),
     arrangement: whole(text(form, 'arrangement')),
     lockedGameIds: all(form, 'lock'),
+    ...(travel === undefined ? {} : { travel }),
   };
 }
 
 /** The generator form's own fields: only these are kept from what was typed. */
 const typedName =
-  /^(?:firstDate|lastDate|playingDay|times|court|howMuch|timesEachPair|gamesPerTeam|skipDates|rule|lock|unavailable-[0-9a-f-]{36})$/;
+  /^(?:firstDate|lastDate|playingDay|times|court|howMuch|timesEachPair|gamesPerTeam|skipDates|rule|lock|travel|unavailable-[0-9a-f-]{36})$/;
 /** At most this many fields (a season's games to keep among them), each this long. */
 const typedFields = 800;
 const typedLength = 4400;
@@ -148,6 +154,8 @@ export async function runGenerateSchedule(
   teamIds: readonly string[],
   context: CommandContext,
   deps: CommandDeps<VenuePlacesTx>,
+  /** The season's travel as the server read it (step 2.360); undefined: none is weighed. */
+  travel?: GenerationTravel,
 ): Promise<ScheduleActionOutcome> {
   // Refused here, before any job starts, with the form kept as typed (S-264): the panel names
   // the time beside its box, and says teams come first.
@@ -172,7 +180,7 @@ export async function runGenerateSchedule(
       version: numberOrNull(text(form, 'version')),
       draftId: text(form, 'draftId') === '' ? null : text(form, 'draftId'),
       generationId: text(form, 'generationId'),
-      inputs: generationRequestOf(form, teamIds),
+      inputs: generationRequestOf(form, teamIds, travel),
     },
     deps,
   );

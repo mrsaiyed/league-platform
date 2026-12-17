@@ -73,6 +73,7 @@ import { shareFormAnswers } from './form-answer-store.ts';
 import { databaseSponsors, type SponsorsQueries } from './database-sponsors.ts';
 import { databasePublicTeams, type PublicTeamsQueries } from './database-public-teams.ts';
 import { databaseScheduleAdmin, type ScheduleAdminQueries } from './database-schedule-admin.ts';
+import type { ScheduleAdminPorts } from './schedule-admin.ts';
 import { databaseTracker, type TrackerQueries } from './database-tracker.ts';
 import { createPlayPublisher } from './publish-plays.ts';
 import type { LocalTools } from './local-tools.ts';
@@ -198,6 +199,11 @@ export type DatabasePortsOptions = {
    * sends them.
    */
   readonly sendQueuedInvitations?: SendQueuedInvitations | null;
+  /**
+   * The worker's turn for a generated schedule (step 2.360, made-up-generation.ts): given
+   * only on the made-up database. Left out, the worker generates it.
+   */
+  readonly generateQueued?: ScheduleAdminPorts['generateQueued'];
   /**
    * The worker's turn for exports (step 2.132, made-up-export-build.ts): given only on the
    * made-up database. Left out, the worker builds them.
@@ -501,7 +507,13 @@ export function databasePorts(options: DatabasePortsOptions): WebPorts {
     publicSchedule: databasePublicSchedule(database, db, now),
     // Its seasonsOf lists only what mayListSeason allows the holder, read again for the
     // league it lists (part 4).
-    scheduleAdmin: databaseScheduleAdmin(database, db, options.log, accessOf),
+    scheduleAdmin: databaseScheduleAdmin(
+      database,
+      db,
+      options.log,
+      accessOf,
+      options.generateQueued ?? null,
+    ),
     publicTeams: databasePublicTeams(database, db),
     logos: databaseLogos(database, db, options.log),
     awards: databaseAwards(database, db, options.log),

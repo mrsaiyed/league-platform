@@ -11,6 +11,10 @@ import {
   type SchedulingTx,
   type TransactionRunner,
 } from '@srleagues/core';
+import { createStraightLineEstimator } from '@srleagues/providers';
+
+/** Miles in a straight line (T-1091), worked out here: travel weighed as the request asks. */
+const estimator = createStraightLineEstimator();
 
 export type ScheduleGenerationJobDeps = {
   /** One transaction for the job's league with no account set; commits when its work returns. */
@@ -46,6 +50,6 @@ export function runScheduleGenerationJob(deps: ScheduleGenerationJobDeps): JobHa
     // No account: the worker acts for nobody (T-226). The job's id ties its log lines together.
     const context = { leagueId: job.leagueId, accountId: null, requestId: job.id };
     const ids = { seasonId: seasonId.toLowerCase(), generationId: generationId.toLowerCase() };
-    await deps.transaction(context, (tx) => runScheduleGeneration(tx, ids, deps.newId));
+    await deps.transaction(context, (tx) => runScheduleGeneration(tx, ids, deps.newId, estimator));
   };
 }

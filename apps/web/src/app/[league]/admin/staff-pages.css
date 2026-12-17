@@ -2049,3 +2049,118 @@ fieldset:disabled .league-setup-choice {
   margin: 0;
   overflow-wrap: anywhere;
 }
+
+/* The generator's travel (step 2.360): the switches, each team's travel, the long-trips line
+   and each gym in between as cards, as the mock `schedule-travel-390.png`. */
+.travel-card-set {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-inline-size: 0;
+}
+.travel-card-set > legend {
+  font-weight: 700;
+  padding: 0;
+  margin-block-end: 0.5rem;
+}
+.travel-card {
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius);
+  background: var(--color-panel);
+  overflow: hidden;
+}
+.travel-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-block-size: var(--tap);
+  padding: 0.625rem 1rem;
+  color: inherit;
+  text-decoration: none;
+}
+.travel-row + .travel-row {
+  border-block-start: 1px solid var(--color-line);
+}
+.travel-row > span:first-child {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+.travel-row-name {
+  font-weight: 600;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.travel-row-help {
+  display: block;
+  color: var(--color-muted);
+  font-size: 0.875em;
+  font-weight: 400;
+}
+.travel-row-value {
+  white-space: nowrap;
+  color: var(--color-muted);
+}
+.travel-result h3 {
+  margin-block: 1.25rem 0.5rem;
+}
+.travel-group h4 {
+  margin-block: 0.75rem 0.5rem;
+}
+.travel-table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.travel-table th,
+.travel-table td {
+  padding: 0.625rem 0.5rem;
+  border-block-start: 1px solid var(--color-line);
+  vertical-align: top;
+}
+.travel-table thead th {
+  border-block-start: 0;
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+  text-align: end;
+}
+.travel-table thead th:first-child,
+.travel-table tbody th {
+  text-align: start;
+  padding-inline-start: 1rem;
+}
+.travel-table tbody th {
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+.travel-table td {
+  text-align: end;
+}
+.travel-table td:last-child,
+.travel-table thead th:last-child {
+  padding-inline-end: 1rem;
+}
+.travel-line {
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius);
+  background: var(--color-panel);
+  padding: 0.75rem 1rem;
+  margin-block: 0.75rem 0;
+}
+.travel-line::before {
+  content: '\2713\00a0';
+}
+.travel-offer {
+  padding: 0.75rem 1rem;
+  margin-block: 0.75rem 0;
+}
+.travel-offer p {
+  margin: 0 0 0.5rem;
+  overflow-wrap: anywhere;
+}
+.travel-offer .staff-buttons {
+  margin: 0;
+}

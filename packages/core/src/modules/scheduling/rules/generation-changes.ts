@@ -14,10 +14,11 @@ export function generationChanges(
   placed: { readonly rounds: readonly PlannedRound[]; readonly games: readonly ScheduleGame[] },
   lockedIds: ReadonlySet<string>,
   newId: () => string,
+  /** Filled with each new game's and round's id in the draft, by its id in `placed`. */
+  ids: Map<string, string> = new Map(),
 ): DraftChange[] {
   const currentGames = new Set(current.games.map((g) => g.id));
   const currentRounds = new Map(current.rounds.map((r) => [r.id, r]));
-  const ids = new Map<string, string>();
   const idOf = (id: string): string => {
     let made = ids.get(id);
     if (made === undefined) {

@@ -3,8 +3,10 @@ import {
   getScheduleDraft,
   isLeagueHidden,
   leagueUrl,
+  listDivisions,
   listVenues,
   openAdminAreas,
+  readSeasonTravel,
   getBracket,
   previewSchedulePublish,
   type ScheduleGame,
@@ -53,7 +55,10 @@ import {
   removeTeamPartQuery,
 } from './back-to-team.ts';
 import { DragGames, type DragWords } from './drag-games.tsx';
-import { GeneratePanel } from './generate-panel.tsx';
+import { GeneratePanel, type GenerateTravel } from './generate-panel.tsx';
+import { generateAnchor } from './generate-anchor.ts';
+import { travelOffered } from './travel-request.ts';
+import { settingAddress } from '../settings-area/index.ts';
 import { MoveGamesPanel, type MoveRefusal } from './move-games-panel.tsx';
 import { PlaceSelect } from './place-select.tsx';
 import { waitingListAnchor } from './waiting-anchor.ts';
@@ -534,6 +539,64 @@ export async function ScheduleBuilderPage({
   const top =
     goneNotice !== undefined ? goneNotice : saidBeside || here !== undefined ? null : plainNotice;
   const noRounds = grid.rounds.length === 0;
+  // The generator's travel (step 2.360): read for whoever may change the schedule only; the
+  // places and miles are staff only (S-405).
+  const generateTravel = async (): Promise<GenerateTravel | undefined> => {
+    const [read, divisions] = await Promise.all([
+      readSeasonTravel(context, { seasonId: season.id }, ports.adminTeams.deps),
+      listDivisions(context, { seasonId: season.id }, ports.adminSettings.deps),
+    ]);
+    if (!read.ok) return undefined;
+    const asked = draft.generation?.inputs?.teams ?? [];
+    const named = divisions.ok ? divisions.value.filter((d) => !d.binned) : [];
+    const ids = [...new Set(asked.map((team) => team.divisionId ?? ''))];
+    const order = (id: string) => {
+      const at = named.findIndex((d) => d.id === id);
+      return at === -1 ? named.length : at;
+    };
+    const kept = [inAddress['kept']].flat().filter((v): v is string => typeof v === 'string');
+    return {
+      read: read.value,
+      offered: travelOffered(read.value),
+      settingsHref: settingAddress(addressee, 'season', 'school-nights'),
+      groups: ids
+        .sort((a, b) => order(a) - order(b))
+        .map((id) => ({
+          id: id === '' ? 'none' : id,
+          name: named.find((d) => d.id === id)?.name ?? null,
+          teamIds: asked.filter((team) => (team.divisionId ?? '') === id).map((team) => team.id),
+        })),
+      games: grid.allGames.map((game) => ({
+        id: game.id,
+        homeTeamId: game.homeTeamId,
+        awayTeamId: game.awayTeamId,
+        roundId: game.roundId,
+        date: game.date,
+        time: game.time,
+        place: game.place,
+        editable: game.editable,
+        when: t('schedule.admin.gameWhen', {
+          date: game.date === '' ? t('schedule.admin.noDate') : dayText(game.date),
+          time: game.time === null ? t('schedule.admin.noTime') : clockText(game.time),
+        }),
+      })),
+      venues: venues
+        .filter((venue) => !venue.binned)
+        .map((venue) => ({
+          id: venue.id,
+          name: venue.name,
+          court: venue.courts.find((court) => !court.binned)?.name ?? null,
+        })),
+      kept,
+      keepHref: (gameId) =>
+        `${action}?${new URLSearchParams([
+          ['season', season.slug],
+          ...kept.map((id) => ['kept', id]),
+          ['kept', gameId],
+        ]).toString()}#${generateAnchor}`,
+    };
+  };
+  const travel = basis.canEdit ? await generateTravel() : undefined;
   // A season with no rounds: a calm panel under the intro, the first round's form open in it.
   const firstRound = noRounds ? (
     <section className="staff-panel" aria-labelledby="no-rounds" data-no-rounds="">
@@ -682,6 +745,7 @@ export async function ScheduleBuilderPage({
           checkAgain={`${action}?${new URLSearchParams({ season: season.slug }).toString()}`}
           open={noRounds}
           typed={refusedAt?.form === 'generate' ? refusedAt.typed : undefined}
+          travel={travel}
         />
       ) : null}
       {/* Many games into a round in one save (step 2.237): only where there is a round to
